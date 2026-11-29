@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="manifest" href="./manifest.webmanifest">
+<script>
+window.mtaInstallPrompt=null;
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();window.mtaInstallPrompt=e;const help=document.getElementById("installHelp");if(help)help.hidden=true});
+window.addEventListener("appinstalled",()=>{window.mtaInstallPrompt=null;const card=document.getElementById("installCard");if(card)card.hidden=true});
+if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("./sw.js",{scope:"./"}).catch(e=>console.warn("MTA LAB: service worker",e));
+</script>
 <link rel="icon" type="image/png" sizes="32x32" href="./icons/icon-32.png">
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
 <meta name="theme-color" content="#0e1018">
@@ -3402,17 +3408,15 @@ load(0,0);drawScene();reading();rpDraw(true);lnDraw();cdDraw();cqDraw();coDraw()
 <script>
 /* instalar MTA LAB como app (icono en el móvil o en el escritorio) */
 (()=>{const card=document.getElementById('installCard');if(!card)return;
- if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(e=>console.warn('MTA LAB: service worker',e));
  const inApp=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;if(inApp)return;
- card.hidden=false;let evt=null;
- addEventListener('beforeinstallprompt',e=>{e.preventDefault();evt=e});
- addEventListener('appinstalled',()=>{card.hidden=true});
+ card.hidden=false;
  const ua=navigator.userAgent,help=document.getElementById('installHelp');
  const ios=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
  const android=/Android/.test(ua),ffDesk=/Firefox/.test(ua)&&!android&&!ios;
  const safariMac=!ios&&/Macintosh/.test(ua)&&/Safari/.test(ua)&&!/Chrome|Chromium|Edg|Firefox|OPR/.test(ua);
  document.getElementById('installBtn').onclick=async()=>{
-  if(evt){evt.prompt();const r=await evt.userChoice.catch(()=>({}));evt=null;if(r.outcome==='accepted'){card.hidden=true}return}
+  const evt=window.mtaInstallPrompt;
+  if(evt){window.mtaInstallPrompt=null;help.hidden=true;try{await evt.prompt();const r=await evt.userChoice;if(r.outcome==='accepted')card.hidden=true;return}catch(e){console.warn('MTA LAB: instalación no disponible',e)}}
   help.innerHTML=ios?'En el iPhone o el iPad: toca el botón <b>Compartir</b> (el cuadrado con una flecha hacia arriba) y elige <b>«Añadir a pantalla de inicio»</b>. Si no te aparece, abre esta página en <b>Safari</b>.'
    :safariMac?'En Safari del Mac: menú <b>Archivo → Añadir al Dock</b>.'
    :ffDesk?'Firefox para ordenador no instala webs como app. Abre esta página en <b>Chrome</b> o <b>Edge</b> y vuelve a pulsar «Añadir MTA LAB».'
