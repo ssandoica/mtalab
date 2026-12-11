@@ -130,20 +130,22 @@ export function cuerpo(tipo, lentes) {
   const g = new T.Group(), m = materiales(), t = texturas(), cat = F.FOCOS[tipo];
   const lenteMat = (map) => { const l = new T.MeshStandardMaterial({ color: '#d6dadd', roughness: 0.15, metalness: 0, map: map || null, emissive: '#fff1dc', emissiveIntensity: 0, emissiveMap: map || null }); lentes.push(l); return l };
   const asa = (y, w) => { tubo([-w, y, -0.06], [-w, y + 0.06, -0.06], 0.008, m.pintura, g); tubo([w, y, -0.06], [w, y + 0.06, -0.06], 0.008, m.pintura, g); tubo([-w, y + 0.06, -0.06], [w, y + 0.06, -0.06], 0.01, m.goma, g) };
-  if (tipo === 'fresnel' || tipo === 'pc') {
+  if (tipo === 'fresnel' || tipo === 'pc' || tipo === 'hmi') {
     // carcasa con aletas de refrigeración y anillo frontal
     malla(perfilRev([[0, -0.2], [0.1, -0.2], [0.125, -0.16], [0.13, 0.1], [0.135, 0.13], [0.118, 0.14]]), m.pintura, g);
     for (let k = 0; k < 5; k++) malla(new T.TorusGeometry(0.133, 0.006, 6, 40).translate(0, 0, -0.1 + k * 0.045), m.pinturaGris, g);
     malla(new T.TorusGeometry(0.115, 0.014, 10, 48).translate(0, 0, 0.14), m.pintura, g);
-    malla(new T.CircleGeometry(0.104, 48).translate(0, 0, 0.142), lenteMat(tipo === 'fresnel' ? t.fresnel : null), g, false);
+    malla(new T.CircleGeometry(0.104, 48).translate(0, 0, 0.142), lenteMat(tipo === 'fresnel' || tipo === 'hmi' ? t.fresnel : null), g, false);
     malla(new T.BoxGeometry(0.17, 0.035, 0.2).translate(0, 0.14, -0.04), m.rejilla, g); // chimenea
     asa(0.16, 0.06);
     malla(new T.CylinderGeometry(0.014, 0.014, 0.05, 12).translate(0, -0.15, -0.05), m.naranja, g); // mando del carro
-  } else if (tipo === 'par') {
+    if(tipo==='hmi'){ g.scale.setScalar(1.35); malla(new T.BoxGeometry(.12,.08,.14).translate(0,-.17,-.1),m.pintura,g); }
+  } else if (tipo === 'par' || tipo === 'hmipar') {
     malla(perfilRev([[0.06, -0.24], [0.11, -0.22], [0.13, -0.15], [0.13, 0.18], [0.14, 0.2], [0.122, 0.2]]), m.pintura, g);
     malla(new T.TorusGeometry(0.132, 0.009, 8, 40).translate(0, 0, 0.2), m.aluminio, g);
     malla(new T.CircleGeometry(0.122, 40).translate(0, 0, 0.19), lenteMat(), g, false);
     asa(0.14, 0.05);
+    if(tipo==='hmipar') g.scale.setScalar(1.25);
   } else if (tipo === 'recorte') {
     malla(perfilRev([[0.03, -0.32], [0.1, -0.28], [0.14, -0.16], [0.13, -0.06], [0.085, 0.0]]), m.pintura, g); // reflector elipsoidal
     malla(new T.CylinderGeometry(0.075, 0.075, 0.08, 24).rotateX(Math.PI / 2).translate(0, 0, 0.03), m.pinturaGris, g); // plano de cuchillas
@@ -158,17 +160,25 @@ export function cuerpo(tipo, lentes) {
     malla(new T.CylinderGeometry(0.007, 0.007, 0.1, 8).rotateZ(Math.PI / 2).translate(0, 0, 0.04), lenteMat(), g, false);
     tubo([-0.11, 0.08, 0.08], [0.11, 0.08, 0.08], 0.003, m.acero, g, 6); tubo([-0.11, -0.08, 0.08], [0.11, -0.08, 0.08], 0.003, m.acero, g, 6); // rejilla de protección
     asa(0.08, 0.05);
-  } else if (tipo === 'panel') {
+  } else if (cat.angular) {
+    const w=tipo==='pallas'?.46:.54, h=tipo==='pallas'?.27:.22;
+    malla(new T.BoxGeometry(w+.04,h+.04,.17).translate(0,0,-.09),m.pintura,g);
+    malla(new T.PlaneGeometry(w,h).translate(0,0,.005),lenteMat(),g,false);
+    for(const x of [-1,1]) malla(new T.BoxGeometry(.025,h+.05,.19).translate(x*(w/2+.012),0,-.08),m.pinturaGris,g);
+    const inclinacion=cat.angular[2];
+    if(inclinacion) { const reflector=malla(new T.BoxGeometry(w,.035,.15),m.aluminio,g); reflector.position.set(0,-Math.sign(inclinacion)*h/2,.055); reflector.rotation.x=Math.sign(inclinacion)*.45; }
+    if(tipo==='pallas') asa(h/2+.03,.09);
+  } else if (cat.extensa) {
     const w = cat.ancho, h = cat.alto;
     malla(new T.BoxGeometry(w + 0.05, h + 0.05, 0.045).translate(0, 0, -0.025), m.pintura, g);
     malla(new T.BoxGeometry(w * 0.6, h * 0.5, 0.03).translate(0, 0, -0.06), m.rejilla, g); // fuente/driver trasero
-    malla(new T.PlaneGeometry(w, h).translate(0, 0, 0.0), lenteMat(t.leds), g, false);
+    if(tipo==='tuboLed'||tipo==='fluorescente') { const n=tipo==='tuboLed'?1:4; for(let i=0;i<n;i++) malla(new T.CylinderGeometry(.025,.025,w,20).rotateZ(Math.PI/2).translate(0,(i-(n-1)/2)*h/n,.01),lenteMat(),g,false); } else malla(new T.PlaneGeometry(w, h).translate(0, 0, 0.0), lenteMat(t.leds), g, false);
     for (const s of [-1, 1]) malla(new T.BoxGeometry(0.012, h + 0.05, 0.05).translate(s * (w / 2 + 0.031), 0, -0.02), m.pinturaGris, g);
   }
   return g;
 }
 export function horquilla(tipo) {
-  const g = new T.Group(), m = materiales(), w = tipo === 'panel' ? F.FOCOS.panel.ancho / 2 + 0.06 : tipo === 'recorte' ? 0.16 : 0.155, h = tipo === 'panel' ? 0.24 : 0.2;
+  const g = new T.Group(), m = materiales(), w = F.FOCOS[tipo].extensa ? F.FOCOS[tipo].ancho / 2 + .06 : F.FOCOS[tipo].angular ? .31 : tipo==='hmi'||tipo==='hmipar' ? .19 : tipo === 'recorte' ? 0.16 : 0.155, h = F.FOCOS[tipo].extensa ? Math.max(.12,F.FOCOS[tipo].alto/2+.09) : .2;
   const forma = new T.Shape(); forma.moveTo(-w, 0.02); forma.lineTo(-w, -h); forma.lineTo(w, -h); forma.lineTo(w, 0.02); forma.lineTo(w - 0.018, 0.02); forma.lineTo(w - 0.018, -h + 0.018); forma.lineTo(-w + 0.018, -h + 0.018); forma.lineTo(-w + 0.018, 0.02);
   malla(new T.ExtrudeGeometry(forma, { depth: 0.03, bevelEnabled: false }).translate(0, 0, -0.015), m.pintura, g);
   for (const s of [-1, 1]) malla(new T.CylinderGeometry(0.022, 0.022, 0.02, 16).rotateZ(Math.PI / 2).translate(s * (w + 0.012), 0, 0), m.naranja, g); // mandos de tilt
@@ -178,7 +188,7 @@ export function horquilla(tipo) {
 // Palas: 'der' es la derecha vista desde detrás del foco (-x local). Misma convención que fisica.js.
 export function crearPalas(tipo) {
   const cat = F.FOCOS[tipo], m = materiales(), g = new T.Group(), hojas = {};
-  const zBoca = tipo === 'panel' ? 0.005 : tipo === 'par' ? 0.2 : tipo === 'butanito' ? 0.085 : 0.15;
+  const zBoca = cat.extensa || cat.angular ? 0.015 : tipo === 'par' ? 0.2 : tipo === 'butanito' ? 0.085 : tipo==='hmi' ? .2 : .15;
   const anillo = cat.extensa ? null : malla(new T.TorusGeometry(cat.apertura / 2 + 0.03, 0.008, 6, 4).rotateZ(Math.PI / 4).translate(0, 0, zBoca), m.pala, g, false);
   for (const [lado, [sx, sy]] of Object.entries({ sup: [0, 1], inf: [0, -1], der: [-1, 0], izq: [1, 0] })) {
     const R = cat.extensa ? (sy ? cat.alto / 2 : cat.ancho / 2) : cat.apertura / 2 + 0.03;
