@@ -388,7 +388,11 @@ export const SUJETO = { centro: [0, 1.5, 0] };
 export const PUNTOS = {
   izquierda: { pos: [-0.065, 1.48, 0.055], normal: [-0.7071, 0, 0.7071] },
   derecha: { pos: [0.065, 1.48, 0.055], normal: [0.7071, 0, 0.7071] },
-  sujeto: { pos: [0, 1.5, 0.11], normal: [0, 0, 1] } // fotómetro incidente apuntando a cámara
+  sujeto: { pos: [0, 1.5, 0.11], normal: [0, 0, 1] }, // fotómetro incidente apuntando a cámara
+  posterior: {pos:[0,1.5,-.11],normal:[0,0,-1]},
+  superior: {pos:[0,1.65,0],normal:[0,1,0]},
+  lateralIzq: {pos:[-.09,1.5,0],normal:[-1,0,0]},
+  lateralDer: {pos:[.09,1.5,0],normal:[1,0,0]}
 };
 export const ZONAS_DERRAME = {
   fondo: { centro: [0, 1.4, -2.5], normal: [0, 0, 1], ancho: 4, alto: 2.8, eu: [1, 0, 0], ev: [0, 1, 0] },
@@ -433,7 +437,7 @@ export function medir(estado, punto = 'sujeto', fuente = 'todas') {
     return medir(estado, lado, fuente);
   }
   const tabla = estado.geometria?.puntos || PUNTOS;
-  const P = typeof punto === 'string' ? tabla[punto] : punto; if (!P) throw new RangeError('Punto desconocido: ' + punto);
+  const P = typeof punto === 'string' ? (punto==='fondo' ? {pos:ZONAS_DERRAME.fondo.centro,normal:ZONAS_DERRAME.fondo.normal} : tabla[punto]) : punto; if (!P) throw new RangeError('Punto desconocido: ' + punto);
   return medirPunto(estado, P.pos, P.normal, fuente);
 }
 function derrame(estado, zona) {
