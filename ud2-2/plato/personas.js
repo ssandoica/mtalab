@@ -7,33 +7,27 @@ const BASE = new URL('./modelos/personas/', import.meta.url).href;
 const rad = d => d * Math.PI / 180;
 
 export const PERSONAS = {
-  Business_Female_01: { nombre: 'Mujer con traje negro' },
-  Business_Male_01: { nombre: 'Hombre con traje y corbata roja' },
-  Female_Adult_01: { nombre: 'Mujer con camisa rosa' },
-  Male_Adult_12: { nombre: 'Hombre con cazadora vaquera' },
   Business_Female_02: { nombre: 'Mujer con chaqueta granate' },
-  Male_Adult_08: { nombre: 'Hombre con camisa azul' },
-  Female_Adult_04: { nombre: 'Mujer con chaqueta marrón' },
   Business_Male_02: { nombre: 'Hombre con traje azul marino' },
+  Business_Female_01: { nombre: 'Mujer con traje negro' },
+  Male_Adult_12: { nombre: 'Hombre con cazadora vaquera' },
+  Female_Adult_01: { nombre: 'Mujer con camisa rosa' },
 };
 
-// Posiciones en metros respecto al centro del sujeto (donde está el busto); giro en grados alrededor
-// del eje vertical (0 = mirando a cámara, positivo = girado hacia +x).
+// Solo dos situaciones (decisión de Sergio): una entrevista y un grupo posando para una foto.
+// El grupo reutiliza a las dos personas de la entrevista para cargar menos archivos.
+// Posiciones en metros respecto al centro del sujeto; giro en grados alrededor del eje vertical
+// (0 = mirando a cámara, positivo = girado hacia +x).
 export const DISPOSICIONES = {
-  'una-pie': { nombre: 'Una persona de pie', miembros: [{ persona: 'Business_Female_01', x: 0, z: 0, giro: 0, postura: 'pie' }] },
-  'una-sentada': { nombre: 'Una persona sentada', miembros: [{ persona: 'Business_Male_01', x: 0, z: 0, giro: 0, postura: 'sentado' }] },
-  'dos-pie': { nombre: 'Dos personas de pie', miembros: [
-    { persona: 'Female_Adult_01', x: -0.4, z: 0, giro: 8, postura: 'pie' },
-    { persona: 'Male_Adult_08', x: 0.4, z: 0, giro: -8, postura: 'pie' }] },
   entrevista: { nombre: 'Entrevista (dos personas sentadas)', miembros: [
     { persona: 'Business_Female_02', x: -0.65, z: 0, giro: 40, postura: 'sentado' },
     { persona: 'Business_Male_02', x: 0.65, z: 0, giro: -40, postura: 'sentado' }] },
-  grupo: { nombre: 'Grupo de cinco personas', miembros: [
-    { persona: 'Business_Male_01', x: -1.0, z: 0.15, giro: 12, postura: 'pie' },
-    { persona: 'Female_Adult_04', x: -0.5, z: -0.25, giro: 6, postura: 'pie' },
-    { persona: 'Business_Female_01', x: 0, z: 0.2, giro: 0, postura: 'pie' },
-    { persona: 'Male_Adult_12', x: 0.5, z: -0.25, giro: -6, postura: 'pie' },
-    { persona: 'Female_Adult_01', x: 1.0, z: 0.15, giro: -12, postura: 'pie' }] },
+  grupo: { nombre: 'Grupo posando para una foto', miembros: [
+    { persona: 'Male_Adult_12', x: -0.9, z: -0.05, giro: 10, postura: 'pie' },
+    { persona: 'Business_Female_01', x: -0.45, z: 0.12, giro: 5, postura: 'pie' },
+    { persona: 'Business_Male_02', x: 0, z: -0.12, giro: 0, postura: 'pie' },
+    { persona: 'Female_Adult_01', x: 0.45, z: 0.12, giro: -5, postura: 'pie' },
+    { persona: 'Business_Female_02', x: 0.9, z: -0.05, giro: -10, postura: 'pie' }] },
 };
 
 // ---------- posturas ----------
