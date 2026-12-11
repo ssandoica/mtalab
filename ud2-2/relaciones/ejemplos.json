@@ -1,0 +1,428 @@
+{
+ "apartado": "2.2.7 Cálculo matemático de relaciones",
+ "fuente": "MTAE_UD2.2_Control_de_la_iluminacion.pptx, diapositivas 62-93. Enunciados, pistas y pasos copiados de las diapositivas.",
+ "formato": {
+  "aceptar": "[mín, máx] incluidos. Para los pasos se aceptan el valor de las diapositivas (cuatro decimales intermedios), el del método de clase (dos decimales sin redondear en cada operación) y el redondeo que da la diapositiva del resultado.",
+  "niveles": "Desvanecimiento: 1 = resuelto; 2 = falta el último paso; 3 = solo el planteamiento; 4 = solo el enunciado. Con dos pasos, el 2 y el 3 coinciden y se deja uno.",
+  "formato n:1": "El alumno escribe solo n (4) o n:1 (4:1); el corrector debe aceptar las dos formas."
+ },
+ "ejercicios": [
+  {
+   "id": 1,
+   "diapositivas": "62-65",
+   "enunciado": "La luz principal está 2 pasos por encima de la luz secundaria. ¿Qué relación de iluminación se obtiene?",
+   "pista": "Te dan pasos y te piden la relación: fórmula 1.",
+   "pasos": [
+    {
+     "titulo": "Plantear",
+     "texto": "Nos dan los pasos: Δ = 2. Usamos Relación = 2^Δ : 1"
+    },
+    {
+     "titulo": "Sustituir y operar",
+     "texto": "Relación = 2² = 2 × 2 = 4"
+    }
+   ],
+   "resultado": "Relación 4:1",
+   "respuestas": [
+    {
+     "nombre": "relación",
+     "valor": 4,
+     "formato": "n:1",
+     "aceptar": [
+      4,
+      4
+     ]
+    }
+   ],
+   "niveles": [
+    {
+     "nivel": 1,
+     "nombre": "Resuelto",
+     "pasosVisibles": 2,
+     "elAlumnoEscribe": "nada: lee la resolución"
+    },
+    {
+     "nivel": 2,
+     "nombre": "Falta el último paso",
+     "pasosVisibles": 1,
+     "elAlumnoEscribe": "el último cálculo y el resultado"
+    },
+    {
+     "nivel": 4,
+     "nombre": "Solo",
+     "pasosVisibles": 0,
+     "elAlumnoEscribe": "todo, con la pista si la pide"
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "diapositivas": "66-70",
+   "enunciado": "Se desea un ratio de 3:1. ¿Cuántos pasos deben separar la clave y el relleno?",
+   "pista": "Te dan la relación y te piden pasos: fórmula 3.",
+   "pasos": [
+    {
+     "titulo": "Plantear",
+     "texto": "Nos dan la relación y piden los pasos: cálculo inverso Δ = log₂(Relación)"
+    },
+    {
+     "titulo": "Sustituir",
+     "texto": "Δ = log₂(3)"
+    },
+    {
+     "titulo": "Operar en la calculadora",
+     "texto": "Δ = log(3) ÷ log(2) = 0,4771 ÷ 0,3010 = 1,585"
+    }
+   ],
+   "resultado": "Δ ≈ 1,6 pasos entre la clave y el relleno",
+   "respuestas": [
+    {
+     "nombre": "pasos",
+     "valor": 1.585,
+     "unidad": "pasos",
+     "aceptar": [
+      1.56,
+      1.605
+     ],
+     "metodoClase": "log(3) ÷ log(2) = 0,47 ÷ 0,30 = 1,56"
+    }
+   ],
+   "niveles": [
+    {
+     "nivel": 1,
+     "nombre": "Resuelto",
+     "pasosVisibles": 3,
+     "elAlumnoEscribe": "nada: lee la resolución"
+    },
+    {
+     "nivel": 2,
+     "nombre": "Falta el último paso",
+     "pasosVisibles": 2,
+     "elAlumnoEscribe": "el último cálculo y el resultado"
+    },
+    {
+     "nivel": 3,
+     "nombre": "Solo el planteamiento",
+     "pasosVisibles": 1,
+     "elAlumnoEscribe": "los cálculos y el resultado"
+    },
+    {
+     "nivel": 4,
+     "nombre": "Solo",
+     "pasosVisibles": 0,
+     "elAlumnoEscribe": "todo, con la pista si la pide"
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "diapositivas": "71-75",
+   "enunciado": "Medimos en el rostro: clave 240 lux y relleno 40 lux. ¿Qué relación de iluminación hay? Compruébalo en pasos.",
+   "pista": "Primero divide las dos medidas; después usa la fórmula 3 para los pasos.",
+   "pasos": [
+    {
+     "titulo": "Relación",
+     "texto": "Tenemos las dos medidas: dividimos clave entre relleno. 240 / 40 = 6 → 6:1"
+    },
+    {
+     "titulo": "Plantear la comprobación",
+     "texto": "Pasos para esa relación: Δ = log₂(6)"
+    },
+    {
+     "titulo": "Operar en la calculadora",
+     "texto": "Δ = log(6) ÷ log(2) = 0,7782 ÷ 0,3010 = 2,585"
+    }
+   ],
+   "resultado": "Relación 6:1 · unos 2,6 pasos de diferencia",
+   "respuestas": [
+    {
+     "nombre": "relación",
+     "valor": 6,
+     "formato": "n:1",
+     "aceptar": [
+      6,
+      6
+     ]
+    },
+    {
+     "nombre": "pasos",
+     "valor": 2.585,
+     "unidad": "pasos",
+     "aceptar": [
+      2.56,
+      2.605
+     ],
+     "metodoClase": "log(6) ÷ log(2) = 0,77 ÷ 0,30 = 2,56"
+    }
+   ],
+   "niveles": [
+    {
+     "nivel": 1,
+     "nombre": "Resuelto",
+     "pasosVisibles": 3,
+     "elAlumnoEscribe": "nada: lee la resolución"
+    },
+    {
+     "nivel": 2,
+     "nombre": "Falta el último paso",
+     "pasosVisibles": 2,
+     "elAlumnoEscribe": "el último cálculo y el resultado"
+    },
+    {
+     "nivel": 3,
+     "nombre": "Solo el planteamiento",
+     "pasosVisibles": 1,
+     "elAlumnoEscribe": "los cálculos y el resultado"
+    },
+    {
+     "nivel": 4,
+     "nombre": "Solo",
+     "pasosVisibles": 0,
+     "elAlumnoEscribe": "todo, con la pista si la pide"
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "diapositivas": "76-80",
+   "enunciado": "Clave: 300 unidades. Relleno: 100 unidades. Calcula la relación con el método ASC y la relación equivalente en pasos entre clave y relleno.",
+   "pista": "Fórmula 2 (ASC) para la primera parte; fórmula 3 para los pasos.",
+   "pasos": [
+    {
+     "titulo": "Método ASC",
+     "texto": "Relación = (Clave + Relleno) / Relleno = (300 + 100) / 100 = 400 / 100 = 4 → 4:1"
+    },
+    {
+     "titulo": "Clave entre relleno",
+     "texto": "300 / 100 = 3 → 3:1"
+    },
+    {
+     "titulo": "En pasos",
+     "texto": "Δ = log₂(3) = log(3) ÷ log(2) = 1,585 → 3 = 2^1,585"
+    }
+   ],
+   "resultado": "ASC: 4:1 · En pasos: 3:1 (unos 1,58 pasos). Los dos enfoques son correctos según la definición que se use.",
+   "respuestas": [
+    {
+     "nombre": "relación ASC",
+     "valor": 4,
+     "formato": "n:1",
+     "aceptar": [
+      4,
+      4
+     ]
+    },
+    {
+     "nombre": "relación clave/relleno",
+     "valor": 3,
+     "formato": "n:1",
+     "aceptar": [
+      3,
+      3
+     ]
+    },
+    {
+     "nombre": "pasos",
+     "valor": 1.585,
+     "unidad": "pasos",
+     "aceptar": [
+      1.56,
+      1.605
+     ],
+     "metodoClase": "log(3) ÷ log(2) = 0,47 ÷ 0,30 = 1,56"
+    }
+   ],
+   "niveles": [
+    {
+     "nivel": 1,
+     "nombre": "Resuelto",
+     "pasosVisibles": 3,
+     "elAlumnoEscribe": "nada: lee la resolución"
+    },
+    {
+     "nivel": 2,
+     "nombre": "Falta el último paso",
+     "pasosVisibles": 2,
+     "elAlumnoEscribe": "el último cálculo y el resultado"
+    },
+    {
+     "nivel": 3,
+     "nombre": "Solo el planteamiento",
+     "pasosVisibles": 1,
+     "elAlumnoEscribe": "los cálculos y el resultado"
+    },
+    {
+     "nivel": 4,
+     "nombre": "Solo",
+     "pasosVisibles": 0,
+     "elAlumnoEscribe": "todo, con la pista si la pide"
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "diapositivas": "81-84",
+   "enunciado": "Se establece que la clave debe estar 3 pasos por encima del relleno. ¿Qué relación de iluminación tenemos?",
+   "pista": null,
+   "pasos": [
+    {
+     "titulo": "Plantear",
+     "texto": "Nos dan los pasos: Δ = 3. Usamos Relación = 2^Δ : 1"
+    },
+    {
+     "titulo": "Sustituir y operar",
+     "texto": "Relación = 2³ = 2 × 2 × 2 = 8"
+    }
+   ],
+   "resultado": "Relación 8:1",
+   "respuestas": [
+    {
+     "nombre": "relación",
+     "valor": 8,
+     "formato": "n:1",
+     "aceptar": [
+      8,
+      8
+     ]
+    }
+   ],
+   "niveles": [
+    {
+     "nivel": 1,
+     "nombre": "Resuelto",
+     "pasosVisibles": 2,
+     "elAlumnoEscribe": "nada: lee la resolución"
+    },
+    {
+     "nivel": 2,
+     "nombre": "Falta el último paso",
+     "pasosVisibles": 1,
+     "elAlumnoEscribe": "el último cálculo y el resultado"
+    },
+    {
+     "nivel": 4,
+     "nombre": "Solo",
+     "pasosVisibles": 0,
+     "elAlumnoEscribe": "todo, con la pista si la pide"
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "diapositivas": "85-88",
+   "enunciado": "Se busca un ratio de 10:1. ¿Cuántos pasos deben separar las dos fuentes?",
+   "pista": null,
+   "pasos": [
+    {
+     "titulo": "Plantear",
+     "texto": "Nos dan la relación y piden los pasos: Δ = log₂(Relación) = log₂(10)"
+    },
+    {
+     "titulo": "Operar en la calculadora",
+     "texto": "Δ = log(10) ÷ log(2) = 1 ÷ 0,3010 = 3,32"
+    }
+   ],
+   "resultado": "Δ ≈ 3,32 pasos. El operador puede quedarse en 3,3 o aproximar a 3 o a 3,5 según la intención estética.",
+   "respuestas": [
+    {
+     "nombre": "pasos",
+     "valor": 3.3219,
+     "unidad": "pasos",
+     "aceptar": [
+      3.3,
+      3.335
+     ],
+     "metodoClase": "log(10) ÷ log(2) = 1 ÷ 0,30 = 3,33"
+    }
+   ],
+   "niveles": [
+    {
+     "nivel": 1,
+     "nombre": "Resuelto",
+     "pasosVisibles": 2,
+     "elAlumnoEscribe": "nada: lee la resolución"
+    },
+    {
+     "nivel": 2,
+     "nombre": "Falta el último paso",
+     "pasosVisibles": 1,
+     "elAlumnoEscribe": "el último cálculo y el resultado"
+    },
+    {
+     "nivel": 4,
+     "nombre": "Solo",
+     "pasosVisibles": 0,
+     "elAlumnoEscribe": "todo, con la pista si la pide"
+    }
+   ]
+  },
+  {
+   "id": 7,
+   "diapositivas": "89-93",
+   "enunciado": "Clave = 160 lux. Relleno = 80 lux. Luz ambiental indirecta por rebotes = 20 lux. ¿Qué relación total hay entre el lado iluminado y el lado en sombra? ¿A cuántos pasos equivale?",
+   "pista": "El ambiente llega a los dos lados; la clave solo al lado iluminado.",
+   "pasos": [
+    {
+     "titulo": "Sumar cada lado",
+     "texto": "Lado iluminado = 160 + 80 + 20 = 260 lux. Lado en sombra (solo relleno + ambiente) = 80 + 20 = 100 lux"
+    },
+    {
+     "titulo": "Dividir",
+     "texto": "260 / 100 = 2,6 → 2,6:1"
+    },
+    {
+     "titulo": "Pasar a pasos",
+     "texto": "Δ = log₂(2,6) = log(2,6) ÷ log(2) = 0,4150 ÷ 0,3010 = 1,38"
+    }
+   ],
+   "resultado": "Relación total ≈ 2,6:1 · unos 1,4 pasos de diferencia",
+   "respuestas": [
+    {
+     "nombre": "relación",
+     "valor": 2.6,
+     "formato": "n:1",
+     "aceptar": [
+      2.6,
+      2.6
+     ]
+    },
+    {
+     "nombre": "pasos",
+     "valor": 1.3785,
+     "unidad": "pasos",
+     "aceptar": [
+      1.36,
+      1.405
+     ],
+     "metodoClase": "log(2,6) ÷ log(2) = 0,41 ÷ 0,30 = 1,36"
+    }
+   ],
+   "niveles": [
+    {
+     "nivel": 1,
+     "nombre": "Resuelto",
+     "pasosVisibles": 3,
+     "elAlumnoEscribe": "nada: lee la resolución"
+    },
+    {
+     "nivel": 2,
+     "nombre": "Falta el último paso",
+     "pasosVisibles": 2,
+     "elAlumnoEscribe": "el último cálculo y el resultado"
+    },
+    {
+     "nivel": 3,
+     "nombre": "Solo el planteamiento",
+     "pasosVisibles": 1,
+     "elAlumnoEscribe": "los cálculos y el resultado"
+    },
+    {
+     "nivel": 4,
+     "nombre": "Solo",
+     "pasosVisibles": 0,
+     "elAlumnoEscribe": "todo, con la pista si la pide"
+    }
+   ]
+  }
+ ]
+}

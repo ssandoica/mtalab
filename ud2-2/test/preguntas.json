@@ -1,0 +1,399 @@
+{
+ "apartado": "2.2 Control de la iluminación",
+ "fuente": "MTAE_UD2.2_Control_de_la_iluminacion.pptx. Solo contenido de las diapositivas.",
+ "formato": "correcta = letra; respuestas repartidas por igual entre a, b, c y d, sin tres iguales seguidas. «Todas son correctas» va siempre en la d.",
+ "preguntas": [
+  {
+   "id": "p01",
+   "apartado": "2.2.1",
+   "diapositivas": "4",
+   "enunciado": "¿Qué describe la «calidad» de la luz?",
+   "opciones": {
+    "a": "Cuánta luz llega al sujeto, medida en lux.",
+    "b": "La temperatura de color de la fuente.",
+    "c": "Si una luz es mejor que otra para la cámara.",
+    "d": "Cómo interactúa la luz con los objetos: cómo define sombras, contraste y textura."
+   },
+   "correcta": "d",
+   "explicacion": "La calidad no habla de cantidad ni de que una luz sea mejor: habla del dibujo de sombras, contraste y textura."
+  },
+  {
+   "id": "p02",
+   "apartado": "2.2.1",
+   "diapositivas": "5-6",
+   "enunciado": "¿Cuándo se produce luz dura?",
+   "opciones": {
+    "a": "Cuando la fuente está muy cerca del sujeto.",
+    "b": "Cuando la fuente tiene una temperatura de color alta.",
+    "c": "Cuando la fuente es pequeña en relación con el objeto que ilumina.",
+    "d": "Cuando la fuente es muy potente, aunque sea grande."
+   },
+   "correcta": "c",
+   "explicacion": "Lo que manda es el tamaño aparente de la fuente respecto al objeto. Acercarla la haría más suave, no más dura."
+  },
+  {
+   "id": "p03",
+   "apartado": "2.2.1",
+   "diapositivas": "7",
+   "enunciado": "Alejamos del sujeto la misma luminaria, sin tocar nada más. ¿Qué pasa con la calidad de la luz?",
+   "opciones": {
+    "a": "La luz se suaviza porque llega menos cantidad.",
+    "b": "El tamaño aparente no cambia: solo baja la iluminancia.",
+    "c": "Su tamaño aparente disminuye y la luz se endurece.",
+    "d": "Su tamaño aparente aumenta y la luz se suaviza."
+   },
+   "correcta": "c",
+   "explicacion": "Regla práctica de la diapositiva 7: al alejar, la fuente se ve más pequeña y la luz es más dura."
+  },
+  {
+   "id": "p04",
+   "apartado": "2.2.1",
+   "diapositivas": "7",
+   "enunciado": "El sol es enorme. ¿Por qué da luz dura?",
+   "opciones": {
+    "a": "Porque está tan lejos que lo vemos como un punto pequeño: su tamaño aparente es pequeño.",
+    "b": "Porque su luz es muy intensa.",
+    "c": "Porque su temperatura de color es muy alta.",
+    "d": "Porque su luz atraviesa la atmósfera sin difundirse nunca."
+   },
+   "correcta": "a",
+   "explicacion": "La dureza depende del tamaño aparente, no del tamaño real ni de la potencia."
+  },
+  {
+   "id": "p05",
+   "apartado": "2.2.1",
+   "diapositivas": "9",
+   "enunciado": "¿Cuál de estas acciones NO ayuda a conseguir luz suave?",
+   "opciones": {
+    "a": "Alejar mucho la fuente del sujeto.",
+    "b": "Difundir la luz o rebotarla sobre una superficie amplia.",
+    "c": "Acercar mucho la fuente al sujeto.",
+    "d": "Usar una fuente grande respecto al sujeto."
+   },
+   "correcta": "a",
+   "explicacion": "Alejar la fuente reduce su tamaño aparente y la endurece. Las otras tres son las formas de suavizar que dan los apuntes."
+  },
+  {
+   "id": "p06",
+   "apartado": "2.2.2",
+   "diapositivas": "13",
+   "enunciado": "Una fuente direccional tiende a dar luz dura. ¿Cómo se puede suavizar sin cambiar de aparato?",
+   "opciones": {
+    "a": "Llevando el carro a la posición spot.",
+    "b": "Cerrando las palas alrededor del haz.",
+    "c": "Pasando el haz por un difusor o rebotándolo sobre una superficie amplia.",
+    "d": "Subiendo su intensidad con el dimmer."
+   },
+   "correcta": "c",
+   "explicacion": "La calidad depende también de cómo se manipula la luz: difusores y rebotes la suavizan. Spot y palas no la hacen más suave."
+  },
+  {
+   "id": "p07",
+   "apartado": "2.2.2",
+   "diapositivas": "14",
+   "enunciado": "Sobre las fuentes difusas, ¿qué afirmación es correcta?",
+   "opciones": {
+    "a": "No permiten un control del haz tan exacto como las direccionales.",
+    "b": "Suelen dar luz suave, con sombras atenuadas.",
+    "c": "Pueden ganar direccionalidad con modificadores que concentren parte de la luz.",
+    "d": "Todas son correctas."
+   },
+   "correcta": "d",
+   "explicacion": "Las tres afirmaciones aparecen en la diapositiva 14."
+  },
+  {
+   "id": "p08",
+   "apartado": "2.2.3",
+   "diapositivas": "18",
+   "enunciado": "Con el mismo flujo, estrechamos el ángulo del haz. ¿Qué ocurre?",
+   "opciones": {
+    "a": "Sube la intensidad y la luz es más direccional.",
+    "b": "La luminaria emite más flujo luminoso.",
+    "c": "La intensidad no cambia; solo cambia la cobertura.",
+    "d": "Baja la intensidad, pero cubre más superficie."
+   },
+   "correcta": "a",
+   "explicacion": "Intensidad = flujo / ángulo sólido: el mismo flujo en menos ángulo da más intensidad."
+  },
+  {
+   "id": "p09",
+   "apartado": "2.2.3",
+   "diapositivas": "20",
+   "enunciado": "En una Fresnel, ¿qué pasa en la posición spot?",
+   "opciones": {
+    "a": "Se cambia la lente por otra de menos ángulo.",
+    "b": "El carro con la lámpara y el reflector se acerca a la lente: haz estrecho.",
+    "c": "Se cierran las palas para estrechar el haz.",
+    "d": "El carro con la lámpara y el reflector se aleja de la lente: haz estrecho y denso."
+   },
+   "correcta": "d",
+   "explicacion": "Spot: el carro se aleja de la lente. Flood: se acerca y los rayos divergen."
+  },
+  {
+   "id": "p10",
+   "apartado": "2.2.3",
+   "diapositivas": "24",
+   "enunciado": "Cerramos una pala sobre el haz. ¿Qué pasa con la luz que bloquea?",
+   "opciones": {
+    "a": "Se convierte en luz suave alrededor del haz.",
+    "b": "Se pierde: no se concentra en el resto del haz.",
+    "c": "Se concentra en el centro y sube el pico.",
+    "d": "Se refleja hacia el sujeto y aumenta la iluminancia."
+   },
+   "correcta": "b",
+   "explicacion": "Las palas recortan el contorno útil del haz; la luz bloqueada no se concentra."
+  },
+  {
+   "id": "p11",
+   "apartado": "2.2.3",
+   "diapositivas": "23",
+   "enunciado": "¿Qué reflector deja la luz lista para una óptica posterior, con haces recortados y bordes muy limpios?",
+   "opciones": {
+    "a": "Plateado de rebote.",
+    "b": "Esférico (circular).",
+    "c": "Elipsoidal.",
+    "d": "Parabólico."
+   },
+   "correcta": "c",
+   "explicacion": "El parabólico da haces concentrados y robustos; el esférico, una distribución más homogénea."
+  },
+  {
+   "id": "p12",
+   "apartado": "2.2.3",
+   "diapositivas": "26",
+   "enunciado": "En un proyector elipsoidal, ¿qué pieza define un patrón dentro del haz?",
+   "opciones": {
+    "a": "El gobo.",
+    "b": "La lente Fresnel.",
+    "c": "El carro.",
+    "d": "Las cuchillas."
+   },
+   "correcta": "a",
+   "explicacion": "Las cuchillas delimitan la forma del haz; el gobo define el patrón."
+  },
+  {
+   "id": "p13",
+   "apartado": "2.2.3",
+   "diapositivas": "29",
+   "enunciado": "¿Cómo se llama el ritmo de caída de la intensidad desde el centro hasta los bordes del haz?",
+   "opciones": {
+    "a": "Soft edge.",
+    "b": "Fall-off.",
+    "c": "Peak.",
+    "d": "Field."
+   },
+   "correcta": "b",
+   "explicacion": "Peak es la zona central de máxima intensidad; field, el área de caída alrededor; fall-off, el ritmo de esa caída."
+  },
+  {
+   "id": "p14",
+   "apartado": "2.2.3",
+   "diapositivas": "30",
+   "enunciado": "Acercamos la luminaria al sujeto. Según los apuntes, ¿qué se nota en el haz?",
+   "opciones": {
+    "a": "Los bordes se degradan y la luz es más uniforme.",
+    "b": "Gana estructura: aumentan los contrastes internos y los bordes se ven más.",
+    "c": "El fall-off se nota menos.",
+    "d": "La iluminancia varía más despacio de un punto a otro."
+   },
+   "correcta": "b",
+   "explicacion": "A menor distancia, el haz gana estructura y, por el cuadrado inverso, la luz cae más deprisa."
+  },
+  {
+   "id": "p15",
+   "apartado": "2.2.3",
+   "diapositivas": "27",
+   "enunciado": "¿Qué le pasa a un haz al atravesar un difusor?",
+   "opciones": {
+    "a": "Mantiene el ángulo, pero baja la intensidad puntual.",
+    "b": "Se estrecha y se vuelve más suave.",
+    "c": "Sube la intensidad puntual, porque la fuente se hace más grande.",
+    "d": "Aumenta su ángulo y baja la intensidad puntual."
+   },
+   "correcta": "d",
+   "explicacion": "La energía se reparte en más superficie: más ángulo, menos intensidad puntual, menos direccionalidad."
+  },
+  {
+   "id": "p16",
+   "apartado": "2.2.3",
+   "diapositivas": "25",
+   "enunciado": "Quieres iluminar solo un objeto pequeño, sin que la luz se derrame alrededor. ¿Qué accesorio usas?",
+   "opciones": {
+    "a": "Un snoot.",
+    "b": "Un paraguas blanco.",
+    "c": "Una seda.",
+    "d": "Un domo difusor."
+   },
+   "correcta": "a",
+   "explicacion": "Snoots y tubos canalizan la luz en un haz muy estrecho para un detalle u objeto aislado."
+  },
+  {
+   "id": "p17",
+   "apartado": "2.2.4",
+   "diapositivas": "33",
+   "enunciado": "¿En qué se diferencian un difusor y un reflector?",
+   "opciones": {
+    "a": "En el recorrido de la luz: atraviesa el difusor y rebota en el reflector.",
+    "b": "El reflector genera luz nueva y el difusor no.",
+    "c": "El difusor solo se usa en exteriores y el reflector en plató.",
+    "d": "El difusor cambia la cantidad de luz y el reflector solo su dirección."
+   },
+   "correcta": "a",
+   "explicacion": "Los dos cambian sobre todo el «cómo», no el «cuánto». El reflector no genera luz: reorganiza la que hay."
+  },
+  {
+   "id": "p18",
+   "apartado": "2.2.4",
+   "diapositivas": "35",
+   "enunciado": "Quieres suavizar bordes y brillos sin que la luz pierda su dirección. ¿Qué pones delante del foco?",
+   "opciones": {
+    "a": "Una seda densa.",
+    "b": "Un snoot.",
+    "c": "Un rebote dorado.",
+    "d": "Una gasa."
+   },
+   "correcta": "d",
+   "explicacion": "La gasa atenúa la dureza y conserva la direccionalidad; la seda dispersa mucho y convierte la fuente en una superficie amplia."
+  },
+  {
+   "id": "p19",
+   "apartado": "2.2.4",
+   "diapositivas": "40",
+   "enunciado": "¿Qué rebote da más intensidad, un carácter especular y un tono algo más frío?",
+   "opciones": {
+    "a": "El de porexpán.",
+    "b": "El plateado.",
+    "c": "El blanco.",
+    "d": "El dorado."
+   },
+   "correcta": "b",
+   "explicacion": "El blanco es mate y neutro; el dorado tiñe de cálido; el porexpán rompe los reflejos."
+  },
+  {
+   "id": "p20",
+   "apartado": "2.2.4",
+   "diapositivas": "42",
+   "enunciado": "¿Cuál de estas superficies da el rebote más suave?",
+   "opciones": {
+    "a": "El foamcore.",
+    "b": "El porexpán.",
+    "c": "La cartulina blanca.",
+    "d": "El reflector plateado."
+   },
+   "correcta": "b",
+   "explicacion": "Su textura granulada rompe los reflejos. En la diapositiva 42 van del más suave al más duro: porexpán, cartulina blanca y foamcore."
+  },
+  {
+   "id": "p21",
+   "apartado": "2.2.5",
+   "diapositivas": "45",
+   "enunciado": "¿Qué significa una relación de 4:1 entre clave y relleno?",
+   "opciones": {
+    "a": "Que la clave aporta cuatro veces la luz del relleno.",
+    "b": "Que el relleno aporta cuatro veces la luz de la clave.",
+    "c": "Que hay cuatro pasos de diferencia entre clave y relleno.",
+    "d": "Que la clave está a cuatro metros del sujeto."
+   },
+   "correcta": "a",
+   "explicacion": "4:1 se lee «cuatro a uno»: la clave da cuatro veces más luz. Cuatro veces son dos pasos, no cuatro."
+  },
+  {
+   "id": "p22",
+   "apartado": "2.2.6",
+   "diapositivas": "51",
+   "enunciado": "Vas a medir una relación con el fotómetro incidente. ¿Qué haces primero?",
+   "opciones": {
+    "a": "Medir con todas las fuentes encendidas.",
+    "b": "Ajustar el diafragma de la cámara.",
+    "c": "Apagar o bloquear todas las fuentes menos una.",
+    "d": "Pasar el fotómetro a modo de luz reflejada."
+   },
+   "correcta": "c",
+   "explicacion": "Primero se aísla cada fuente; luego se mide la clave, después el relleno y se comparan."
+  },
+  {
+   "id": "p23",
+   "apartado": "2.2.6",
+   "diapositivas": "52",
+   "enunciado": "El fotómetro marca f/8 con la clave sola y f/2.8 con el relleno solo. ¿Qué relación hay?",
+   "opciones": {
+    "a": "3:1",
+    "b": "8:1",
+    "c": "4:1",
+    "d": "6:1"
+   },
+   "correcta": "b",
+   "explicacion": "De f/2.8 a f/8 hay tres pasos (f/2.8 · f/4 · f/5.6 · f/8): 2³ = 8."
+  },
+  {
+   "id": "p24",
+   "apartado": "2.2.5",
+   "diapositivas": "49",
+   "enunciado": "¿Qué combinación da un aspecto envolvente y equilibrado?",
+   "opciones": {
+    "a": "Luz dura con relación alta.",
+    "b": "Luz dura con relación baja.",
+    "c": "Luz suave con relación baja.",
+    "d": "Luz suave con relación alta."
+   },
+   "correcta": "c",
+   "explicacion": "Luz dura con relación alta da el efecto más contrastado; suave con baja, el más envolvente."
+  },
+  {
+   "id": "p25",
+   "apartado": "2.2.7",
+   "diapositivas": "58",
+   "enunciado": "Con 1 paso de diferencia entre clave y relleno, ¿qué relación da la fórmula de pasos y cuál el método ASC?",
+   "opciones": {
+    "a": "2:1 con las dos.",
+    "b": "3:1 con la fórmula de pasos y 2:1 con el método ASC.",
+    "c": "1:1 con la fórmula de pasos y 2:1 con el método ASC.",
+    "d": "2:1 con la fórmula de pasos y 3:1 con el método ASC."
+   },
+   "correcta": "d",
+   "explicacion": "Pasos: 2¹ = 2. ASC: (2 + 1) / 1 = 3. Por eso hay que decir siempre qué método se usa."
+  },
+  {
+   "id": "p26",
+   "apartado": "2.2.7",
+   "diapositivas": "59",
+   "enunciado": "Quieres una relación de 6:1. ¿Cómo calculas los pasos que deben separar las dos luces?",
+   "opciones": {
+    "a": "Δ = (6 + 1) / 1 = 7 pasos.",
+    "b": "Δ = 6 ÷ 2 = 3 pasos.",
+    "c": "Δ = log₂(6) = log(6) ÷ log(2) ≈ 2,58 pasos.",
+    "d": "Δ = 2⁶ = 64 pasos."
+   },
+   "correcta": "c",
+   "explicacion": "Se busca el exponente al que hay que elevar 2 para obtener 6: el logaritmo en base 2."
+  },
+  {
+   "id": "p27",
+   "apartado": "2.2.7",
+   "diapositivas": "58",
+   "enunciado": "Clave: 120 lux. Relleno: 40 lux. ¿Qué relación da el método ASC?",
+   "opciones": {
+    "a": "3:1",
+    "b": "4:1",
+    "c": "2:1",
+    "d": "5:1"
+   },
+   "correcta": "b",
+   "explicacion": "ASC = (clave + relleno) / relleno = (120 + 40) / 40 = 4. Clave entre relleno daría 3:1."
+  },
+  {
+   "id": "p28",
+   "apartado": "2.2.7",
+   "diapositivas": "89-93",
+   "enunciado": "Clave: 200 lux. Relleno: 40 lux. Ambiente: 10 lux, que llega a los dos lados. ¿Qué relación hay entre el lado iluminado y el lado en sombra?",
+   "opciones": {
+    "a": "6:1",
+    "b": "4:1",
+    "c": "5,25:1",
+    "d": "5:1"
+   },
+   "correcta": "d",
+   "explicacion": "Lado iluminado: 200 + 40 + 10 = 250 lux. Lado en sombra: 40 + 10 = 50 lux. 250 / 50 = 5."
+  }
+ ]
+}
