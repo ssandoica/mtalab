@@ -23,3 +23,21 @@ licencia CC0 1.0 indicada en la página de descarga («$0 · CC0»). Reducidos p
 | mothman | Mothman | https://grab3d.com/models/creatures/mothman/ | ≈ 50 000 |
 | mammoth | Woolly Mammoth | https://grab3d.com/models/creatures/mammoth/ | ≈ 50 000 |
 | velociraptor | Velociraptor | https://grab3d.com/models/creatures/velociraptor/ | ≈ 52 000 |
+
+## Personas: Microsoft Rocketbox (licencia MIT)
+Carpeta `personas/`. Cinco avatares de la Microsoft Rocketbox Avatar Library (https://github.com/microsoft/Microsoft-Rocketbox),
+publicada por Microsoft con licencia MIT desde diciembre de 2020 (copia de la licencia en `personas/LICENCIA-Rocketbox-MIT.md`,
+que hay que conservar junto a los archivos). La MIT permite usar, modificar y redistribuir con el aviso de copyright.
+Copyright (c) 2020 Microsoft.
+
+Conversión hecha por Claude: FBX de la carpeta `Export/` de cada avatar → GLB con three.js 0.170 (FBXLoader y GLTFExporter),
+materiales PBR (color y normal a 1024 px en JPEG; pelo y pestañas con transparencia a 512 px en PNG), escala en metros.
+Se conserva el esqueleto para colocar la postura (de pie o sentado) al cargar. Mallas de 6 700 a 9 000 triángulos. Solo se descargan si se elige la entrevista o el grupo.
+
+| Archivo | Avatar original | Carpeta en el repositorio | Altura |
+|---|---|---|---|
+| Business_Female_01.glb | Business_Female_01 | Assets/Avatars/Professions | 1,74 m |
+| Business_Female_02.glb | Business_Female_02 | Assets/Avatars/Professions | 1,73 m |
+| Business_Male_02.glb | Business_Male_02 | Assets/Avatars/Professions | 1,82 m |
+| Female_Adult_01.glb | Female_Adult_01 | Assets/Avatars/Adults | 1,74 m |
+| Male_Adult_12.glb | Male_Adult_12 | Assets/Avatars/Adults | 1,81 m |

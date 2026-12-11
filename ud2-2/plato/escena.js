@@ -5,6 +5,7 @@
 // Sombras: VSM con desenfoque según el tamaño aparente de la fuente (aproximación documentada).
 import * as T from '../comun3d/vendor/three-mtalab.js';
 import * as F from './fisica.js';
+import { DISPOSICIONES, montarDisposicion } from './personas.js';
 import { materiales, malla, estudio, peana, pieTripode, cuerpo, horquilla, crearPalas, orientarPalas, bastidorDifusor, panelRebote, materialHaz } from './atrezo.js';
 
 export { T };
@@ -30,6 +31,8 @@ export const MODELOS = {
 // Colores de papel de fondo. Solo cambian el aspecto: el fotómetro no cuenta la luz que rebota en el fondo.
 export const FONDOS = { blanco: { nombre: 'Blanco', color: '#d6d7d9' }, gris: { nombre: 'Gris medio', color: '#7b7c7f' }, negro: { nombre: 'Negro', color: '#1c1c1e' }, verde: { nombre: 'Croma verde', color: '#2f9a4c' }, azul: { nombre: 'Croma azul', color: '#2a55b0' }, rojo: { nombre: 'Rojo', color: '#a8262b' } };
 export const MATERIALES = { original: 'Original', escayola: 'Blanco mate (escayola)', gris: 'Gris neutro mate' };
+// Disposiciones de personas como sujetos más (sin peana). Clave 'p:<disposición>'.
+for (const [k, d] of Object.entries(DISPOSICIONES)) MODELOS['p:' + k] = { nombre: 'Personas · ' + d.nombre, personas: k };
 const ALTURA_PEANA = 1.1; // la base de cada modelo se apoya aquí; la cara queda hacia 1,4-1,6 m
 
 // ---------- atrezo (aspecto) ----------
@@ -167,26 +170,34 @@ class Rebote {
 
 // ---------- sujeto: carga bajo demanda, escala, encuadre y puntos de medida ----------
 class Sujeto {
-  constructor(v) { this.v = v; this.grupo = new T.Group(); v.scene.add(this.grupo); this.cache = new Map(); this.id = null; this.material = 'original'; this.neutros = {}; this.gen = 0; this.vivo = true }
+  // pivote: grupo que gira el modelo sobre el eje vertical de la peana
+  constructor(v) { this.v = v; this.grupo = new T.Group(); v.scene.add(this.grupo); this.pivote = new T.Group(); this.grupo.add(this.pivote); this.giro = 0; this.cache = new Map(); this.id = null; this.material = 'original'; this.neutros = {}; this.gen = 0; this.vivo = true }
   async cargar(id) {
     const cfg = MODELOS[id]; if (!cfg) throw new RangeError('Modelo desconocido: ' + id);
     const gen = ++this.gen; let entrada = this.cache.get(id);
+    if (!entrada && cfg.personas) {
+      const cont = new T.Group(), g = await montarDisposicion(cont, cfg.personas, [0, 0, 0], { separacion: this.separacion });
+      if (gen !== this.gen || !this.vivo) { g.quitar(); return null }
+      const mallas = []; cont.traverse(o => { if (o.isSkinnedMesh) { o.userData.original = o.material; mallas.push(o) } });
+      entrada = { obj: cont, mallas, cfg, personas: g }; this.cache.set(id, entrada);
+    }
     if (!entrada) {
       const gltf = await new T.GLTFLoader().loadAsync(BASE + cfg.archivo);
       if (gen !== this.gen || !this.vivo) { gltf.scene.traverse(o => { if (o.isMesh) { o.geometry.dispose(); for (const m of [o.material].flat()) { for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) m[k]?.dispose(); m.dispose() } } }); return null } // carga antigua: se descarta
       const obj = gltf.scene; obj.rotation.y = rad(cfg.giro);
       let box = new T.Box3().setFromObject(obj); const s = cfg.altura / box.getSize(new T.Vector3()).y; obj.scale.setScalar(s);
-      box = new T.Box3().setFromObject(obj); const c = box.getCenter(new T.Vector3());
+      box = new T.Box3().setFromObject(obj); const c = apoyo(obj, box);
       obj.position.set(-c.x, ALTURA_PEANA - box.min.y, -c.z);
       const mallas = []; obj.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.userData.original = o.material; mallas.push(o) } });
       entrada = { obj, mallas, cfg }; this.cache.set(id, entrada);
     }
     if (gen !== this.gen || !this.vivo) return null;
-    if (this.id && this.id !== id) { const prev = this.cache.get(this.id); if (prev) this.grupo.remove(prev.obj); this.liberar(this.id) }
-    this.id = id; this.grupo.add(entrada.obj); this.ponerMaterial(this.material); this.calcularPuntos(); return entrada;
+    if (this.id && this.id !== id) { const prev = this.cache.get(this.id); if (prev) this.pivote.remove(prev.obj); this.liberar(this.id) }
+    this.id = id; this.pivote.add(entrada.obj); if (this.v.isla) this.v.isla.visible = !cfg.personas; this.ponerMaterial(this.material); this.calcularPuntos(); return entrada;
   }
   liberar(id) { // solo guardamos en memoria el modelo actual
     const e = this.cache.get(id); if (!e) return;
+    if (e.personas) { for (const k of Object.keys(this.neutros)) if (e.mallas.some(m => k.endsWith('|' + m.uuid))) { this.neutros[k].dispose(); delete this.neutros[k] } e.personas.quitar(); this.cache.delete(id); return }
     for (const m of e.mallas) { m.geometry.dispose(); for (const mat of [m.userData.original].flat()) { for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) mat[k]?.dispose(); mat.dispose() } }
     for (const k of Object.keys(this.neutros)) if (e.mallas.some(m => k.endsWith('|' + m.uuid))) { this.neutros[k].dispose(); delete this.neutros[k] }
     this.cache.delete(id);
@@ -206,14 +217,17 @@ class Sujeto {
   // Puntos de medida: se buscan sobre la superficie del modelo lanzando rayos hacia la cara.
   calcularPuntos() {
     this.grupo.updateMatrixWorld(true);
+    if (this.cache.get(this.id)?.personas) return this.puntosPersonas(this.cache.get(this.id));
     const e = this.cache.get(this.id), box = new T.Box3().setFromObject(e.obj), size = box.getSize(new T.Vector3());
-    const yc = box.min.y + size.y * e.cfg.cara, centro = new T.Vector3((box.min.x + box.max.x) / 2, yc, (box.min.z + box.max.z) / 2);
+    // Centro = eje de la peana (no la caja del modelo): así girar el sujeto no mueve el punto al que apuntan las luces.
+    const eje = this.pivote.getWorldPosition(new T.Vector3()), g = this.giro;
+    const yc = box.min.y + size.y * e.cfg.cara, centro = new T.Vector3(eje.x, yc, eje.z);
     const ray = new T.Raycaster(), puntos = {};
     const tirar = (az, nombre) => {
       // Si el rayo no toca el modelo (cuellos finos, animales girados), se prueba algo más arriba o abajo.
       for (const dy of [0, 0.04, -0.04, 0.08, -0.08, 0.14, -0.14, 0.2, -0.2]) {
         const o = centro.clone(); o.y += dy * size.y;
-        const dir = new T.Vector3(Math.sin(rad(az)), 0, Math.cos(rad(az)));
+        const dir = new T.Vector3(Math.sin(rad(az + g)), 0, Math.cos(rad(az + g)));
         ray.set(o.clone().addScaledVector(dir, 3), dir.clone().negate()); const hit = ray.intersectObject(e.obj, true)[0];
         if (!hit) continue;
         const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
@@ -221,15 +235,54 @@ class Sujeto {
         puntos[nombre] = { pos: hit.point.toArray(), normal: n.toArray() }; return;
       }
       // Último recurso: un punto en la caja del modelo con la normal hacia el observador
-      const dir = [Math.sin(rad(az)), 0, Math.cos(rad(az))];
+      const dir = [Math.sin(rad(az + g)), 0, Math.cos(rad(az + g))];
       puntos[nombre] = { pos: [centro.x + dir[0] * size.x / 2, centro.y, centro.z + dir[2] * size.z / 2], normal: dir };
     };
     tirar(0, 'sujeto'); tirar(-40, 'izquierda'); tirar(40, 'derecha');
-    if (puntos.sujeto) puntos.sujeto.normal = [0, 0, 1]; // fotómetro incidente mirando a cámara
-    this.centro = centro.toArray(); this.puntos = puntos; this.v.centro = this.centro;
+    if (puntos.sujeto) puntos.sujeto.normal = [0, 0, 1]; // fotómetro incidente mirando a cámara (aunque el sujeto esté girado)
+    this.centro = centro.toArray(); this.puntos = puntos; this.personas = null; this.v.centro = this.centro;
     this.medio = box.getCenter(new T.Vector3());
     this.alto = size.y; this.ancho = Math.max(size.x, size.z * 0.6); this.cara = centro.clone();
   }
+  // Personas: un punto delante de cada cara (mirando hacia donde mira la persona). La persona más cercana al eje
+  // hace de «sujeto» para el fotómetro, las relaciones y los retos; sus mejillas son los puntos izquierda/derecha.
+  puntosPersonas(e) {
+    const eje = this.pivote.getWorldPosition(new T.Vector3());
+    const lista = e.personas.miembros.map((m, i) => ({ id: 'persona-' + i, nombre: m.nombre, punto: m.punto() }));
+    let ci = 0, mejor = Infinity;
+    lista.forEach((p, i) => { const d = Math.hypot(p.punto.pos[0] - eje.x, p.punto.pos[2] - eje.z); if (d < mejor) { mejor = d; ci = i } });
+    const pc = lista[ci].punto, n = pc.normal, cabeza = [pc.pos[0] - n[0] * 0.11, pc.pos[1] - 0.03, pc.pos[2] - n[2] * 0.11];
+    const mejilla = grados => { const a = rad(grados), d = [n[0] * Math.cos(a) + n[2] * Math.sin(a), 0, -n[0] * Math.sin(a) + n[2] * Math.cos(a)];
+      return { pos: [cabeza[0] + d[0] * 0.085, cabeza[1], cabeza[2] + d[2] * 0.085], normal: d } };
+    const puntos = { sujeto: { pos: pc.pos.slice(), normal: [0, 0, 1] }, izquierda: mejilla(-40), derecha: mejilla(40) };
+    for (const p of lista) puntos[p.id] = p.punto;
+    const yc = lista.reduce((a, p) => a + p.punto.pos[1], 0) / lista.length;
+    const box = new T.Box3().setFromObject(e.obj, true), size = box.getSize(new T.Vector3());
+    this.centro = [eje.x, yc, eje.z]; this.puntos = puntos; this.personas = lista; this.v.centro = this.centro;
+    this.medio = box.getCenter(new T.Vector3()); this.alto = size.y; this.ancho = Math.max(size.x, size.z * 0.6);
+    this.cara = new T.Vector3(...pc.pos);
+  }
+  // Separación del grupo (factor sobre las distancias de la disposición).
+  separar(f) {
+    this.separacion = f; const e = this.cache.get(this.id);
+    if (e?.personas) { e.personas.separar(f); this.calcularPuntos(); this.v.necesita = true }
+  }
+  // Gira el modelo sobre el eje vertical de la peana (grados, 0 = orientación original). Las luces no se mueven.
+  girar(grados) {
+    this.giro = +grados || 0; this.pivote.rotation.y = rad(this.giro);
+    if (this.id && this.cache.get(this.id)) this.calcularPuntos();
+    this.v.necesita = true;
+  }
+}
+
+// Punto de apoyo del modelo: centro de los vértices más bajos (patas, base del busto), no el de la caja entera.
+// Así un animal con cola o cuello largo queda con las patas en el centro de la peana.
+function apoyo(obj, box) {
+  const lim = box.min.y + (box.max.y - box.min.y) * 0.03, v = new T.Vector3(), suma = new T.Vector3(); let n = 0;
+  obj.updateMatrixWorld(true);
+  obj.traverse(o => { if (!o.isMesh) return; const p = o.geometry.attributes.position; const paso = Math.max(1, Math.floor(p.count / 20000));
+    for (let i = 0; i < p.count; i += paso) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); if (v.y <= lim) { suma.add(v); n++ } } });
+  return n ? suma.divideScalar(n) : box.getCenter(new T.Vector3());
 }
 
 // ---------- visor ----------
@@ -254,11 +307,13 @@ export function crearPlato(host) {
   const v = { renderer, scene, camera, controls, luminarias: new Map(), vista: 'plato', haces: false, necesita: true, diafragma: 4, ev: 0, centro: F.SUJETO.centro.slice(), ganancias: [1, 1, 1] };
   // Balance de blancos de la cámara: ganancias por canal (verde = 1) para que una fuente a esa temperatura salga neutra.
   v.fondo = k => { const c = FONDOS[k]?.color || (/^#[0-9a-f]{6}$/i.test(k) ? k : null); if (!c) return; const m = materiales().papel; m.color.set(c); v.necesita = true };
+  v.girarSujeto = g => v.sujeto.girar(g);
   v.moverSujeto = (x, z) => {
     const s = v.sujeto, dx = x - s.grupo.position.x, dz = z - s.grupo.position.z; if (!dx && !dz) return;
     s.grupo.position.set(x, 0, z); isla.position.set(x, 0, z); s.grupo.updateMatrixWorld(true);
     const mv = p => { p[0] += dx; p[2] += dz };
-    if (s.centro) { mv(s.centro); for (const q of Object.values(s.puntos)) mv(q.pos); s.medio.x += dx; s.medio.z += dz; s.cara.x += dx; s.cara.z += dz }
+    if (s.id && s.cache.get(s.id)) s.calcularPuntos();
+    else if (s.centro) { mv(s.centro); for (const q of Object.values(s.puntos)) mv(q.pos); s.medio.x += dx; s.medio.z += dz; s.cara.x += dx; s.cara.z += dz }
     v.centro = s.centro || [F.SUJETO.centro[0] + x, F.SUJETO.centro[1], F.SUJETO.centro[2] + z]; v.necesita = true;
   };
   // Marcador del punto donde mide el fotómetro: esfera pequeña y una varilla en la dirección del receptor.
@@ -268,11 +323,11 @@ export function crearPlato(host) {
   v.marcar = (pt) => { v.punto = pt; if (pt) { marcador.position.set(...pt.pos); marcador.lookAt(pt.pos[0] + pt.normal[0], pt.pos[1] + pt.normal[1], pt.pos[2] + pt.normal[2]) } v.necesita = true };
   v.seleccionar = id => { v.seleccion = id; v.necesita = true };
   v.balance = K => { const w = F.rgbDeCCT(K); v.ganancias = [w[1] / w[0], 1, w[1] / w[2]] };
-  v.matHaz = materialHaz(); v.sujeto = new Sujeto(v); v.rebote = new Rebote(v);
+  v.matHaz = materialHaz(); v.isla = isla; v.sujeto = new Sujeto(v); v.sujeto.separacion = 1; v.rebote = new Rebote(v);
   v.ponerVista = (nombre) => {
     v.vista = nombre; const c = new T.Vector3(...v.centro), alto = v.sujeto.alto || 0.5;
     if (nombre === 'plato') { camera.fov = 40; camera.position.set(0.4, 4.1, 5.0); controls.target.set(-0.2, 0.95, -0.6) }
-    else { const ancho = v.sujeto.ancho || alto, base = Math.max(alto, ancho / Math.max(0.6, camera.aspect)), enc = nombre === 'rostro' ? alto * 0.45 : base * 1.25; const t = nombre === 'rostro' ? c : (v.sujeto.medio || c); camera.fov = 2 * Math.atan(enc / 2 / 3) * 180 / Math.PI; camera.position.set(t.x, t.y, c.z + 3); controls.target.copy(t) }
+    else { const ancho = v.sujeto.ancho || alto, base = Math.max(alto, ancho / Math.max(0.6, camera.aspect)), enc = nombre === 'rostro' ? (v.sujeto.personas ? 0.5 : alto * 0.45) : base * 1.25; const t = nombre === 'rostro' ? (v.sujeto.personas ? v.sujeto.cara.clone() : c) : (v.sujeto.medio || c); camera.fov = 2 * Math.atan(enc / 2 / 3) * 180 / Math.PI; camera.position.set(t.x, t.y, c.z + 3); controls.target.copy(t) }
     camera.updateProjectionMatrix(); controls.update(); controls.enabled = nombre === 'plato'; v.necesita = true;
   };
   v.ajustar = () => { const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); v.necesita = true };
