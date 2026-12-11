@@ -1,6 +1,6 @@
 # API del plató 3D (`ud2-2/plato/lab.js`)
 
-Versión 1 · 11/12/2026 · la mantiene Claude. Los números de ejemplo salen de `fisica.js` con el estado inicial; son valores didácticos, no medidas de focos reales.
+Versión 2 · 11/12/2026 (con las correcciones de la revisión de GPT) · la mantiene Claude. Los números de ejemplo salen de `fisica.js` con el estado inicial; son valores didácticos, no medidas de focos reales.
 
 ```js
 const m = await import('./plato/lab.js');
@@ -114,12 +114,12 @@ Receptor plano con ley del coseno. No cuenta la sombra de la propia nariz o los 
 Unidades y rangos:
 - `pos`, `apunta`: metros. Suelo en y = 0, sujeto en (0, 1.5, 0) mirando a +z, cámara hacia +z.
 - `nivel`: 0 a 100 % del flujo (dimmer lineal, simplificación).
-- `carro`: 0 (spot) a 1 (flood). Solo `fresnel`, `pc` y `butanito`. En los demás es `null`.
+- `carro`: 0 (spot) a 1 (flood). Solo `fresnel` y `pc`. En los demás es `null` (el butanito queda fijo a 50° para no complicar).
 - `lampara`: solo `par`: `'estrecha'` 12°, `'media'` 24°, `'ancha'` 50° (didácticos).
 - `enfoque`: solo `recorte`, 0 (borde duro) a 1 (borde blando).
-- `palas`: `{sup, inf, izq, der}`, ángulo de cada hoja en grados respecto al eje: 90 abierta, 0 paralela al eje, -90 cerrada. Solo `fresnel`, `pc`, `butanito` y `panel`. Izquierda y derecha se ven desde detrás del foco.
-- `cuchillas`: solo `recorte`, `{sup, inf, izq, der}` de 0 (fuera) a 0,5 (hasta el eje).
-- `modificador`: `null`, `{tipo:'snoot'}` o `{tipo:'gasa'|'seda', distancia: m, tam: m}`.
+- `palas`: `{sup, inf, izq, der}`, ángulo de cada hoja en grados respecto al eje: 90 plegada (no toca el haz), 0 paralela al eje, -90 cerrada. Solo `fresnel`, `pc`, `butanito` y `panel`. Izquierda y derecha se ven desde detrás del foco.
+- `cuchillas`: solo `recorte`, `{sup, inf, izq, der}` de 0 (fuera, no toca el haz) a 0,5 (hasta el eje).
+- `modificador`: `null`, `{tipo:'snoot'}` o `{tipo:'gasa'|'seda', distancia: m, tam: m}`. Solo los compatibles (`ACCESORIOS` en fisica.js): snoot en Fresnel y PC; gasa y seda en todas menos el panel; el panel no lleva accesorios, solo palas. El laboratorio no muestra controles sin efecto.
 - `rebotes[].tipo`: `'blanco'`, `'plata'` u `'oro'`. `activo` true/false.
 - `ambiente`: lux que se suman a todos los puntos (ejercicio 7).
 - `exposicion.fija`: true por defecto. La cámara no se autoajusta al comparar.
@@ -172,9 +172,24 @@ Ejemplo: `ctl.setState({luminarias:[{id:'clave', carro:0, palas:{der:-20}}]})`.
     }
   },
   "relacion": {
-    "medidas": 7.75,
-    "pasos": 2.95,
-    "pasosEnteros": 3
+    "fuentes": {
+      "valor": 4.87,
+      "pasos": 2.28,
+      "estado": "ok",
+      "clave": 2168.38,
+      "relleno": 445.11
+    },
+    "asc": {
+      "valor": 5.87,
+      "pasos": 2.55,
+      "estado": "ok",
+      "ambiente": 0
+    },
+    "mejillas": {
+      "valor": 7.75,
+      "pasos": 2.95,
+      "estado": "ok"
+    }
   },
   "luminarias": {
     "clave": {
@@ -199,8 +214,9 @@ Ejemplo: `ctl.setState({luminarias:[{id:'clave', carro:0, palas:{der:-20}}]})`.
       "haz": {
         "lambertiana": true,
         "beamDeg": 120,
-        "fieldDeg": 168.5,
-        "picoCd": null
+        "fieldDeg": 168.52,
+        "picoCd": 2546.48,
+        "nota": "fuente extensa: pico en el eje visto de lejos"
       },
       "diametroHazEnSujetoM": null
     }
@@ -219,9 +235,16 @@ Ejemplo: `ctl.setState({luminarias:[{id:'clave', carro:0, palas:{der:-20}}]})`.
 }
 ```
 
-- `relacion.medidas` = clave/sombra en la cara (incluye todas las fuentes, rebotes y ambiente). Con un relleno que llega a los dos lados equivale al método ASC.
-- `relacion.pasos` = log₂ de lo anterior. `pasosEnteros` lo redondea: en las prácticas Sergio pide pasos enteros.
-- Para la relación entre fuentes (K/F), medir en `sujeto` cada fuente por separado: `ctl.medir('sujeto','clave') / ctl.medir('sujeto','relleno')`.
-- `haz.beamDeg` = ángulo al 50 % del pico; `fieldDeg` = ángulo al 10 %. `exponente` describe la caída (más alto, borde más duro). En el panel (`lambertiana: true`) no hay pico.
-- `tamanoAparenteDeg`: ángulo que ocupa la superficie emisora vista desde el sujeto. Es lo que decide la dureza de la sombra, no el borde del haz.
-- `derrame`: lux máximos y medios en una rejilla del fondo (4 × 2,8 m) y del suelo, solo con luz directa.
+- `relacion` trae tres magnitudes distintas. No son intercambiables:
+  - `fuentes`: K/F con cada fuente sola medida en `sujeto` (fórmulas 1 y 3). Es la del reto 6.
+  - `asc`: (K + F + A) / (F + A) con esas mismas lecturas (fórmula 2, diap. 58; ejercicio 7 con ambiente).
+  - `mejillas`: contraste medido entre el lado de luz y el de sombra con todo encendido.
+  Cada una trae `valor`, `pasos` (log₂) y `estado`: `'ok'`, `'sin lectura'` (todo apagado) o `'sin luz en el denominador'`. En esos dos casos `valor` y `pasos` son `null`: nunca llega NaN ni Infinity.
+- Para aceptar un reto de 4:1 no basta con redondear los pasos (4,87:1 también redondea a 2). Comparar el valor con el objetivo, por ejemplo dentro de ±0,1 pasos.
+- El receptor plano es una aproximación docente a la calota de la diap. 51, no una equivalencia exacta.
+- `haz.beamDeg` = ángulo al 50 % del pico; `fieldDeg` = ángulo al 10 %. `exponente` describe la caída (más alto, borde más duro). En el panel (`lambertiana: true`) `picoCd` es la intensidad en el eje vista de lejos (Φ/π): es una fuente extensa y de cerca no se comporta como un punto.
+- `tamanoAparenteDeg`: ángulo aproximado que ocupa la superficie emisora vista desde el sujeto (boca del foco, panel o marco del difusor si dispersa mucho). No tiene en cuenta la inclinación ni qué parte del marco está iluminada. Indica la tendencia de la dureza de la sombra; no la certifica.
+- `derrame`: máximo y media muestreados (rejilla 9 × 9) de la luz directa en el fondo (4 × 2,8 m) y el suelo. Sin rebotes, ambiente ni sombra del sujeto. Para un reto de derrame, comparar con la luz útil en el sujeto (umbral relativo) y exigir un mínimo en el sujeto, para que no se gane apagando el foco.
+
+## Gráfica del haz (`curvaPerfil` en fisica.js)
+Devuelve `[ángulo, nominal, efectiva]` en el plano horizontal o vertical de la luminaria. La nominal es la óptica (beam y field no cambian con las palas, diap. 24). La efectiva incluye palas, cuchillas y snoot, relativa al pico nominal. El rango se adapta al campo de cada luminaria.

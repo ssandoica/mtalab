@@ -63,5 +63,37 @@ e.luminarias[1].encendida=false;near(f.medir(e,'derecha','relleno'),0,0,'relleno
 // Regulando la clave con el dimmer se llega a 4:1 entre fuentes en el sujeto (reto 6)
 const e2=f.estadoInicial();e2.luminarias[0].nivel=100;e2.luminarias[1].nivel=100;const F=f.medir(e2,'sujeto','relleno'),K100=f.medir(e2,'sujeto','clave');
 e2.luminarias[0].nivel=100*4*F/K100;ok(e2.luminarias[0].nivel<=100,'4:1 alcanzable');near(f.medir(e2,'sujeto','clave')/f.medir(e2,'sujeto','relleno'),4,1e-6,'4:1 K/F en el sujeto');
-const m0=f.metricas(f.estadoInicial());ok(m0.iluminancia.porFuente.relleno.izquierda>0&&m0.iluminancia.porFuente.relleno.derecha>0,'el relleno llega a los dos lados');
+var rad85;const m0=f.metricas(f.estadoInicial());ok(m0.iluminancia.porFuente.relleno.izquierda>0&&m0.iluminancia.porFuente.relleno.derecha>0,'el relleno llega a los dos lados');
+
+// --- Casos de la revisión de GPT (docs/revision-gpt-fisica-plato.md) ---
+// P1.1 Difusor en spot y flood: el flujo que llega al difusor de 1 × 1 m a 0,6 m es casi todo el emitido
+for(const c of [0,1]){const L={tipo:'fresnel',carro:c,nivel:100,pos:[0,0,3],apunta:[0,0,0],modificador:{tipo:'seda',distancia:0.6,tam:1}};
+  const Fi=f.flujoSobreDifusor(L);const p=f.perfil(L);const esperado=c===0?12000:null;
+  if(esperado)near(Fi,12000,12000*0.01,'flujo sobre difusor spot');else ok(Fi>0.5*12000&&Fi<12000,'flujo sobre difusor flood (parte del haz se sale del marco)');}
+// P1.2 Panel: no admite seda ni snoot (se ignoran) y el laboratorio no debe ofrecerlos
+const pan0={tipo:'panel',nivel:100,pos:[0,0,3],apunta:[0,0,0]};
+ok(!f.admite('panel','seda')&&!f.admite('panel','snoot'),'panel sin accesorios');
+// P1.3 Recorte: cuchillas en 0 no tocan el haz
+const rec={tipo:'recorte',enfoque:1,nivel:100,pos:[0,0,0],apunta:[0,0,1]};const pr=f.perfil(rec);const dirCampo=[0,Math.sin(pr.hf),Math.cos(pr.hf)];
+near(f.intensidad({...rec,cuchillas:{sup:0,inf:0,izq:0,der:0}},dirCampo),f.intensidad(rec,dirCampo),1e-9,'cuchillas fuera');
+ok(f.intensidad({...rec,cuchillas:{sup:0.3}},dirCampo)<0.1*f.intensidad(rec,dirCampo),'cuchilla superior corta');
+// P1.3 Curva efectiva: refleja la pala, la nominal no cambia
+const frc={tipo:'fresnel',carro:1,nivel:100,pos:[0,0,0],apunta:[0,0,1]};
+const cN=f.curvaPerfil(frc),cP=f.curvaPerfil({...frc,palas:{der:-20}});
+ok(cN.puntos.every((q,i)=>Math.abs(q[1]-cP.puntos[i][1])<1e-12),'nominal igual con palas');
+ok(cP.puntos.some((q,i)=>q[2]<0.5*cN.puntos[i][2]),'efectiva muestra la pala');
+ok(f.curvaPerfil({tipo:'panel',nivel:100,pos:[0,0,0],apunta:[0,0,1]}).maxDeg>=84,'el panel muestra su campo');
+// P1.4 Tres relaciones distintas, y sin luz no hay lectura
+const m4=f.metricas(f.estadoInicial());
+near(m4.relacion.asc.valor,m4.relacion.fuentes.valor+1,1e-9,'ASC = K/F + 1 sin ambiente');
+ok(Math.abs(m4.relacion.mejillas.valor-m4.relacion.fuentes.valor)>0.5,'mejillas distinto de K/F');
+const eOff=f.estadoInicial();eOff.luminarias.forEach(l=>l.encendida=false);const mOff=f.metricas(eOff);
+ok(mOff.relacion.fuentes.valor===null&&mOff.relacion.fuentes.estado==='sin lectura','0/0 sin lectura');
+const eK=f.estadoInicial();eK.luminarias[1].encendida=false;ok(f.metricas(eK).relacion.fuentes.estado==='sin luz en el denominador','sin relleno');
+// P2 Palas a 90° no tocan nada; butanito fijo
+const but={tipo:'butanito',nivel:100,pos:[0,0,0],apunta:[0,0,1]};const d85=[Math.sin(rad85=85*Math.PI/180),0,Math.cos(85*Math.PI/180)];
+near(f.intensidad({...but,palas:{sup:90,inf:90,izq:90,der:90}},d85),f.intensidad(but,d85),1e-12,'palas abiertas no cortan');
+near(f.perfil({tipo:'butanito',carro:1}).beamDeg,50,0,'butanito sin carro');
+// Posición coincidente: sin NaN
+near(f.iluminanciaFoco({...frc,pos:[0,0,0]},[0,0,0],[0,0,1]),0,0,'punto en la fuente');
 console.log('fisica.js:',n,'comprobaciones correctas');
