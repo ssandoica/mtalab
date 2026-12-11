@@ -3,6 +3,7 @@
 import * as F from './fisica.js';
 import { PAPEL } from './atrezo.js';
 import * as G from './grupo.js';
+import { lamina } from './planta.js';
 import { crearPlato, MODELOS, MATERIALES, FONDOS, numeroF, luxCorrecto, CAMARA } from './escena.js';
 
 const css = new URL('./plato.css', import.meta.url).href;
@@ -63,7 +64,13 @@ export function montar(host) {
     <div class="pl-bar"><div class="pl-seg" role="group" aria-label="Vista">
       <button data-vista="plato" aria-pressed="true">Plató</button><button data-vista="camara" aria-pressed="false">Cámara</button><button data-vista="rostro" aria-pressed="false">Rostro</button></div>
      <label class="pl-chk"><input type="checkbox" data-k="haces"> Haces</label>
-     <label class="pl-chk"><input type="checkbox" data-k="limpio"> Imagen limpia</label></div>
+     <label class="pl-chk"><input type="checkbox" data-k="limpio"> Imagen limpia</label>
+     <div class="pl-seg pl-seg-planta" role="group" aria-label="Planta"><button data-planta aria-pressed="false" title="Planta de iluminación del esquema actual">Planta</button></div></div>
+    <div class="pl-planta" hidden><div class="pl-planta-bar">
+      <label>Práctica <input type="text" data-planta-k="titulo" maxlength="60" placeholder="Esquema de iluminación"></label>
+      <label>Alumno/a <input type="text" data-planta-k="alumno" maxlength="60"></label>
+      <button type="button" data-planta-pdf>Descargar PDF</button><button type="button" data-planta-png>Descargar PNG</button></div>
+     <div class="pl-planta-hoja"></div></div>
     <div class="pl-hud"></div><div class="pl-live" aria-live="polite"></div></div>
     <div class="pl-block pl-perfil"><h3>Perfil del haz</h3><div class="pl-seg pl-tabs" role="group" aria-label="Corte"><button data-corte="horizontal" aria-pressed="true">Horizontal</button><button data-corte="vertical" aria-pressed="false">Vertical</button></div><canvas class="pl-chart" width="900" height="220"></canvas>
      <p class="pl-note" data-o="haz"></p></div></div>
@@ -205,7 +212,34 @@ export function montar(host) {
   function emitir() { const m = ctl.getMetrics(); for (const fn of oyentes) try { fn(ctl.getState(), m) } catch (e) { console.error(e) } }
   function pintar() {
     if (v) { v.diafragma = estado.camara.diafragma; v.ev = estado.camara.ev; v.balance(estado.camara.balance); v.seleccionar(sel); v.actualizar(estado) }
-    sincronizarLuces(); leer(); controles(); perfil();
+    sincronizarLuces(); leer(); controles(); perfil(); if (planta.abierta) dibujarPlanta();
+  }
+  // Planta de iluminación: lámina A4 (SVG) con la planta a escala y la ficha técnica. Se redibuja con cada cambio.
+  const planta = { abierta: false, titulo: '', alumno: '' };
+  const hoy = () => new Date().toLocaleDateString('es-ES');
+  const laminaActual = () => lamina(estado, { titulo: planta.titulo, alumno: planta.alumno, fecha: hoy(), nombreLum, papel: PAPEL });
+  function dibujarPlanta() { $('.pl-planta-hoja').innerHTML = laminaActual().svg }
+  function abrirPlanta(si) {
+    planta.abierta = si; $('.pl-planta').hidden = !si; $('[data-planta]').setAttribute('aria-pressed', String(si));
+    $('.pl-view').classList.toggle('pl-con-planta', si); if (si) dibujarPlanta();
+  }
+  const nombreArchivo = ext => 'planta-iluminacion' + (planta.alumno ? '-' + planta.alumno.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') : '') + '.' + ext;
+  function descargarPNG() {
+    const { svg } = laminaActual(), img = new Image(), url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+    img.onload = () => {
+      const c = document.createElement('canvas'); c.width = 2480; c.height = 3508; // A4 a 300 ppp
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      c.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = nombreArchivo('png'); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000) }, 'image/png');
+    };
+    img.src = url;
+  }
+  // PDF: se imprime la lámina en un marco oculto; el navegador ofrece «Guardar como PDF» en A4.
+  function descargarPDF() {
+    const { svg } = laminaActual(), fr = document.createElement('iframe');
+    fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.append(fr);
+    const d = fr.contentDocument; d.open();
+    d.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${nombreArchivo('pdf').replace('.pdf', '')}</title><style>@page{size:A4 portrait;margin:0}html,body{margin:0}svg{display:block;width:210mm;height:297mm}</style></head><body>${svg}</body></html>`);
+    d.close(); setTimeout(() => { fr.contentWindow.focus(); fr.contentWindow.print(); setTimeout(() => fr.remove(), 60000) }, 150);
   }
   function leer() {
     const P = medida.punto, E = F.medir(estado, P, medida.fuente), L = lecturaF(E);
@@ -289,6 +323,7 @@ export function montar(host) {
   const cambio = () => { pintar(); emitir() };
   host.addEventListener('input', e => {
     const t = e.target, f = lum(sel), d = t.dataset;
+    if (d.plantaK) { planta[d.plantaK] = t.value; dibujarPlanta(); return }
     if (d.f === 'nivel') f.nivel = +t.value;
     else if (d.f === 'carro') f.carro = +t.value;
     else if (d.f === 'enfoque') f.enfoque = +t.value;
@@ -358,7 +393,11 @@ export function montar(host) {
     caja.addEventListener('pointerup', soltar, opt); caja.addEventListener('pointercancel', soltar, opt); }
   host.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.vista && planta.abierta) abrirPlanta(false);
     if (b.dataset.vista) { $$('[data-vista]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); v?.ponerVista(b.dataset.vista) }
+    if (b.hasAttribute('data-planta')) { abrirPlanta(!planta.abierta); return }
+    if (b.hasAttribute('data-planta-png')) { descargarPNG(); return }
+    if (b.hasAttribute('data-planta-pdf')) { descargarPDF(); return }
     if (b.hasAttribute('data-del-lum')) { eliminarLuz(); return }
     if (b.hasAttribute('data-giro-original')) { estado.giroSujeto = 0; girarSujeto(); cambio(); return }
     if (b.dataset.lum) { sel = b.dataset.lum; pintar() }
