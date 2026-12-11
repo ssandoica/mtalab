@@ -40,6 +40,15 @@ const ALTURA_PEANA = 1.1; // la base de cada modelo se apoya aquí; la cara qued
 // ---------- textura de perfil (map) calculada con la física ----------
 // Se muestrea fisica.intensidadEfectiva() a la distancia del sujeto: así el render incluye palas (también las
 // del panel), cuchillas, snoot, difusor y el tamaño real del panel, igual que el fotómetro.
+// Ángulo (grados) más allá del cual la luminaria ya no da luz apreciable (< 1 % del pico; a la vista no se nota).
+function alcanceAngular(f, D) {
+  const g = { ...f, pos: [0, 0, 0], apunta: [0, 0, 1], nivel: 100 }, { r, u } = F.marco(g); let pico = 0, alcance = 0;
+  const muestras = [];
+  for (let t = 0; t <= 88; t += 1) for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, s = Math.sin(rad(t)), c = Math.cos(rad(t));
+    const d = [r[0] * s * Math.cos(a) + u[0] * s * Math.sin(a), r[1] * s * Math.cos(a) + u[1] * s * Math.sin(a), c]; const I = F.intensidadEfectiva(g, d, D); muestras.push([t, I]); if (I > pico) pico = I }
+  for (const [t, I] of muestras) if (I > pico * 0.01) alcance = Math.max(alcance, t);
+  return alcance;
+}
 function mapaPerfil(f, angulo, D, rapido = false) {
   const n = F.FOCOS[f.tipo].extensa || f.modificador?.tipo === 'seda' ? 48 : f.tipo === 'recorte' && !rapido ? (f.gobo ? 512 : 256) : 96, data = new Uint8Array(n * n * 4), g = Object.freeze({ ...f, pos: [0, 0, 0], apunta: [0, 0, 1], nivel: 100 });
   const tn = Math.tan(angulo), { r, u } = F.marco(g), vals = new Float32Array(n * n); let max = 0;
@@ -65,7 +74,7 @@ const UMBRAL_EXTENSA = 8; // grados de tamaño aparente a partir de los que se r
 class Emisor {
   constructor(scene) { this.scene = scene; this.luces = [] }
   ajustar(n, mapa, mapSize) {
-    while (this.luces.length < n) { const l = new T.SpotLight('#fff', 0, 0, rad(30), 0, 2); l.castShadow = true; l.shadow.mapSize.set(mapSize, mapSize); l.shadow.bias = -0.0015; l.shadow.normalBias = 0.02; l.shadow.camera.near = 0.05; l.shadow.camera.far = 14; this.scene.add(l, l.target); this.luces.push(l) }
+    while (this.luces.length < n) { const l = new T.SpotLight('#fff', 0, 0, rad(30), 0, 2); l.castShadow = true; l.shadow.mapSize.set(mapSize, mapSize); l.shadow.bias = -0.0015; l.shadow.normalBias = 0.02; l.shadow.camera.near = 0.3; l.shadow.camera.far = 14; this.scene.add(l, l.target); this.luces.push(l) }
     while (this.luces.length > n) { const l = this.luces.pop(); this.scene.remove(l, l.target); l.dispose() }
     for (const l of this.luces) l.map = mapa;
   }
@@ -86,7 +95,7 @@ class Luminaria {
   constructor(v, f) {
     this.v = v; this.id = f.id; this.raiz = new T.Group(); v.scene.add(this.raiz); this.lentes = [];
     this.luz = new T.SpotLight('#ffffff', 0, 0, rad(30), 0, 2);
-    this.luz.castShadow = true; this.luz.shadow.mapSize.set(1024, 1024); this.luz.shadow.bias = -0.0015; this.luz.shadow.normalBias = 0.02; this.luz.shadow.camera.near = 0.05; this.luz.shadow.camera.far = 14; // cerca del emisor para cubrir también rayos muy oblicuos
+    this.luz.castShadow = true; this.luz.shadow.mapSize.set(1024, 1024); this.luz.shadow.bias = -0.0015; this.luz.shadow.normalBias = 0.02; this.luz.shadow.camera.near = 0.5; this.luz.shadow.camera.far = 14; // cerca del emisor para cubrir también rayos muy oblicuos
     v.scene.add(this.luz, this.luz.target); this.tipo = null; this.firma = ''; this.mapa = null; this.emisor = new Emisor(v.scene);
   }
   construir(tipo) {
@@ -109,7 +118,11 @@ class Luminaria {
     this.cuerpoG.rotation.set(-Math.asin(Math.max(-1, Math.min(1, a[1]))), 0, 0);
     if (this.palas) orientarPalas(this.palas, f.palas);
     const p = F.perfil(f), D = Math.max(0.3, F.vec.len(F.vec.sub(this.v.centro, f.pos)));
-    const mt = f.modificador?.tipo, angulo = F.FOCOS[f.tipo].angular || p.lambertiana || mt === 'seda' ? rad(85) : mt === 'gasa' ? Math.min(rad(80), rad(Math.max(60, p.fieldDeg))) : Math.min(rad(85), rad(Math.max(6, p.fieldDeg * 0.85)));
+    const mt = f.modificador?.tipo, angulo0 = F.FOCOS[f.tipo].angular || p.lambertiana || mt === 'seda' ? rad(85) : mt === 'gasa' ? Math.min(rad(80), rad(Math.max(60, p.fieldDeg))) : Math.min(rad(85), rad(Math.max(6, p.fieldDeg * 0.85)));
+    // El cono que dibuja three.js no pasa del ángulo hasta donde la física da luz (más 2°).
+    // Fuera de la cámara de sombras (puntos muy abiertos y cercanos a la boca) three.js ilumina sin máscara;
+    // con el cono recortado ahí no llega luz. Así el límite cercano puede seguir en 0,5 m sin el aro del VSM.
+    const angulo = Math.min(angulo0, rad(Math.max(6, alcanceAngular(f, D) + 2)));
     const firma = JSON.stringify([f.tipo, f.carro, f.lampara, f.enfoque, f.palas, f.cuchillas, f.gobo, f.goboGiro, f.iris, f.modificador, Math.round(D * 20)]);
     if (firma !== this.firma) {
       // El recorte necesita un mapa fino (bordes de cuchillas, iris y gobos) que tarda ~0,1 s: mientras se arrastra
@@ -325,6 +338,16 @@ export function crearPlato(host) {
   marcador.add(new T.Mesh(new T.SphereGeometry(0.007, 16, 10), matM), new T.Mesh(new T.CylinderGeometry(0.0018, 0.0018, 0.04, 8).translate(0, 0.02, 0).rotateX(Math.PI / 2), matM));
   marcador.visible = false; scene.add(marcador);
   v.marcar = (pt) => { v.punto = pt; if (pt) { marcador.position.set(...pt.pos); marcador.lookAt(pt.pos[0] + pt.normal[0], pt.pos[1] + pt.normal[1], pt.pos[2] + pt.normal[2]) } v.necesita = true };
+  // Qué foco hay bajo el puntero (coordenadas normalizadas de -1 a 1). Ignora el haz visible.
+  const rayo = new T.Raycaster();
+  v.focoEn = (x, y) => {
+    rayo.setFromCamera(new T.Vector2(x, y), camera); let mejor = null, dmin = Infinity;
+    for (const [id, L] of v.luminarias) {
+      const objs = []; L.raiz.traverse(o => { if (o.isMesh && o !== L.haz && o.visible) objs.push(o) });
+      const hit = rayo.intersectObjects(objs, false)[0]; if (hit && hit.distance < dmin) { dmin = hit.distance; mejor = id }
+    }
+    return mejor;
+  };
   v.seleccionar = id => { v.seleccion = id; v.necesita = true };
   v.balance = K => { const w = F.rgbDeCCT(K); v.ganancias = [w[1] / w[0], 1, w[1] / w[2]] };
   v.matHaz = materialHaz(); v.isla = isla; v.sujeto = new Sujeto(v); v.sujeto.separacion = 1; v.rebote = new Rebote(v);
