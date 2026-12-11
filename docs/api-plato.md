@@ -1,12 +1,20 @@
 # API del plató 3D (`ud2-2/plato/lab.js`)
 
-Versión 3 · 11/12/2026 (laboratorio montado: modelos, materiales, cámara y fotómetro en f) · la mantiene Claude. Los números de ejemplo salen de `fisica.js` con el estado inicial; son valores didácticos, no medidas de focos reales.
+Versión 4 · 11/12/2026 (laboratorio montado: modelos, materiales, cámara y fotómetro en f) · la mantiene Claude. Los números de ejemplo salen de `fisica.js` con el estado inicial; son valores didácticos, no medidas de focos reales.
 
 ```js
 const m = await import('./plato/lab.js');
 const ctl = m.montar(document.getElementById('platoMount'));
 ```
 
+
+## Novedades de la versión 4 (revisión de GPT aplicada)
+- `setState` es atómico: valida todo sobre una copia y, si algo falla, lanza `RangeError` sin cambiar nada. Solo existen `clave`, `relleno` y `contraluz`; no se pueden añadir ni quitar luminarias (para apagar: `encender(id, false)`). Cambiar `tipo` normaliza los campos (carro, lámpara, palas, cuchillas, accesorio incompatible fuera). Con `pos`/`apunta`, el pan y el tilt de la interfaz se calculan a partir de la orientación real.
+- `ctl.cargando()` indica si hay un modelo cargándose. Solo cuenta la última petición de modelo; las cargas antiguas se descartan. No validar retos mientras `cargando()` sea true; esperar `listo()`.
+- `desmontar()` quita todos los listeners (AbortController), invalida cargas pendientes y libera la escena. Montar, desmontar y volver a montar en el mismo host da un solo evento por interacción (comprobado).
+- `rebotes[0]` (`id: 'rebote'`): `activo` y `tipo` (`blanco`, `plata`, `oro`) desde `setState`; la posición la pone el laboratorio frente a la clave, a 0,9 m.
+- Puntos de medida: se obtienen lanzando rayos sobre el modelo (normales reales de la malla). `sujeto` usa un receptor plano mirando a cámara. Si un rayo no toca el modelo, se prueba a otras alturas y, si aun así falla, se usa un punto de su caja: en animales es una aproximación.
+- `relacion` incluye `asc` y la interfaz lo muestra aparte de K/F y del contraste de mejillas.
 
 ## Novedades de la versión 3 (lab.js ya funciona)
 - `ctl.listo()` devuelve una promesa que se cumple cuando el modelo actual ha cargado. Esperarla antes de medir tras cambiar de modelo.
@@ -36,7 +44,7 @@ const ctl = m.montar(document.getElementById('platoMount'));
 
 Receptor plano con ley del coseno. No cuenta la sombra de la propia nariz o los pómulos: esa solo se ve en el render.
 
-## Estado (`getState()`) · estado inicial
+## Estado (`getState()`) · estado inicial real del laboratorio (busto, tras `listo()`)
 
 ```json
 {
@@ -58,9 +66,9 @@ Receptor plano con ley del coseno. No cuenta la sombra de la propia nariz o los 
         1.6
       ],
       "apunta": [
-        0,
-        1.5,
-        0
+        -0.921,
+        1.821,
+        0.921
       ],
       "carro": 0.5,
       "lampara": null,
@@ -78,21 +86,48 @@ Receptor plano con ley del coseno. No cuenta la sombra de la propia nariz o los 
       "id": "relleno",
       "tipo": "panel",
       "encendida": true,
-      "nivel": 100,
+      "nivel": 50,
       "pos": [
         0.9,
         1.55,
         2.2
       ],
       "apunta": [
-        0,
-        1.5,
-        0
+        0.522,
+        1.505,
+        1.275
       ],
       "carro": null,
       "lampara": null,
       "enfoque": 0,
       "palas": null,
+      "cuchillas": null,
+      "modificador": null
+    },
+    {
+      "id": "contraluz",
+      "tipo": "fresnel",
+      "encendida": false,
+      "nivel": 60,
+      "pos": [
+        1.6,
+        2.2,
+        -1.5
+      ],
+      "apunta": [
+        0.906,
+        1.894,
+        -0.849
+      ],
+      "carro": 0.3,
+      "lampara": null,
+      "enfoque": 0,
+      "palas": {
+        "sup": 90,
+        "inf": 90,
+        "izq": 90,
+        "der": 90
+      },
       "cuchillas": null,
       "modificador": null
     }
@@ -103,20 +138,72 @@ Receptor plano con ley del coseno. No cuenta la sombra de la propia nariz o los 
       "tipo": "blanco",
       "activo": false,
       "pos": [
-        1,
-        1.3,
-        0.6
+        0.636,
+        1.343,
+        0.636
       ],
       "normal": [
-        -0.85,
-        0.15,
-        -0.5
+        -0.703,
+        0.11,
+        -0.703
       ],
-      "ancho": 1,
-      "alto": 1
+      "ancho": 0.9,
+      "alto": 0.9
     }
   ],
-  "modelo": "cabeza"
+  "modelo": "marble_bust_01",
+  "material": "original",
+  "camara": {
+    "diafragma": 4,
+    "ev": 0,
+    "iso": 100,
+    "t": 0.02
+  },
+  "geometria": {
+    "centro": [
+      0,
+      1.443,
+      0
+    ],
+    "puntos": {
+      "sujeto": {
+        "pos": [
+          -0.0,
+          1.443,
+          0.104
+        ],
+        "normal": [
+          0,
+          0,
+          1
+        ]
+      },
+      "izquierda": {
+        "pos": [
+          -0.089,
+          1.443,
+          0.106
+        ],
+        "normal": [
+          -0.793,
+          0.095,
+          0.601
+        ]
+      },
+      "derecha": {
+        "pos": [
+          0.039,
+          1.443,
+          0.047
+        ],
+        "normal": [
+          0.854,
+          -0.099,
+          0.511
+        ]
+      }
+    }
+  }
 }
 ```
 
@@ -144,7 +231,7 @@ Tipos de luminaria: `fresnel`, `pc`, `par`, `recorte`, `butanito`, `panel`.
 
 Ejemplo: `ctl.setState({luminarias:[{id:'clave', carro:0, palas:{der:-20}}]})`.
 
-## Métricas (`getMetrics()`) · estado inicial
+## Métricas (`getMetrics()`) · estado inicial real del laboratorio
 
 ```json
 {
@@ -159,19 +246,24 @@ Ejemplo: `ctl.setState({luminarias:[{id:'clave', carro:0, palas:{der:-20}}]})`.
     "sombra": "derecha"
   },
   "iluminancia": {
-    "clave": 3360.67,
-    "sombra": 433.43,
-    "sujeto": 2613.48,
+    "clave": 3397.697,
+    "sombra": 183.246,
+    "sujeto": 2344.61,
     "porFuente": {
       "clave": {
-        "izquierda": 3199.5,
+        "izquierda": 3348.589,
         "derecha": 0,
-        "sujeto": 2168.38
+        "sujeto": 2123.575
       },
       "relleno": {
-        "izquierda": 161.16,
-        "derecha": 433.43,
-        "sujeto": 445.11
+        "izquierda": 49.107,
+        "derecha": 183.246,
+        "sujeto": 221.035
+      },
+      "contraluz": {
+        "izquierda": 0,
+        "derecha": 0,
+        "sujeto": 0
       },
       "rebote": {
         "izquierda": 0,
@@ -182,21 +274,21 @@ Ejemplo: `ctl.setState({luminarias:[{id:'clave', carro:0, palas:{der:-20}}]})`.
   },
   "relacion": {
     "fuentes": {
-      "valor": 4.87,
-      "pasos": 2.28,
+      "valor": 9.607,
+      "pasos": 3.264,
       "estado": "ok",
-      "clave": 2168.38,
-      "relleno": 445.11
+      "clave": 2123.575,
+      "relleno": 221.035
     },
     "asc": {
-      "valor": 5.87,
-      "pasos": 2.55,
+      "valor": 10.607,
+      "pasos": 3.407,
       "estado": "ok",
       "ambiente": 0
     },
     "mejillas": {
-      "valor": 7.75,
-      "pasos": 2.95,
+      "valor": 18.542,
+      "pasos": 4.213,
       "estado": "ok"
     }
   },
@@ -204,40 +296,54 @@ Ejemplo: `ctl.setState({luminarias:[{id:'clave', carro:0, palas:{der:-20}}]})`.
     "clave": {
       "tipo": "fresnel",
       "encendida": true,
-      "distanciaM": 2.34,
-      "tamanoAparenteDeg": 3.67,
+      "distanciaM": 2.356,
+      "tamanoAparenteDeg": 3.646,
       "haz": {
         "lambertiana": false,
         "beamDeg": 30,
         "fieldDeg": 51,
-        "exponente": 2.26,
-        "picoCd": 17087.01
+        "exponente": 2.262,
+        "picoCd": 17087.007
       },
-      "diametroHazEnSujetoM": 1.25
+      "diametroHazEnSujetoM": 1.263
     },
     "relleno": {
       "tipo": "panel",
       "encendida": true,
-      "distanciaM": 2.38,
-      "tamanoAparenteDeg": 16.06,
+      "distanciaM": 2.379,
+      "tamanoAparenteDeg": 16.048,
       "haz": {
         "lambertiana": true,
         "beamDeg": 120,
-        "fieldDeg": 168.52,
-        "picoCd": 2546.48,
+        "fieldDeg": 168.522,
+        "picoCd": 1273.24,
         "nota": "fuente extensa: pico en el eje visto de lejos"
       },
       "diametroHazEnSujetoM": null
+    },
+    "contraluz": {
+      "tipo": "fresnel",
+      "encendida": false,
+      "distanciaM": 2.32,
+      "tamanoAparenteDeg": 3.703,
+      "haz": {
+        "lambertiana": false,
+        "beamDeg": 22,
+        "fieldDeg": 37.4,
+        "exponente": 2.262,
+        "picoCd": 47364.45
+      },
+      "diametroHazEnSujetoM": 0.902
     }
   },
   "derrame": {
     "fondo": {
-      "maxLx": 494.27,
-      "mediaLx": 214.28
+      "maxLx": 441.659,
+      "mediaLx": 163.728
     },
     "suelo": {
-      "maxLx": 316.62,
-      "mediaLx": 164.36
+      "maxLx": 308.18,
+      "mediaLx": 128.147
     }
   },
   "nota": "Valores didácticos calculados con el modelo de fisica.js; no son medidas de focos reales."

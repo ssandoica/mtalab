@@ -149,18 +149,24 @@ function crearPalas(tipo) {
 function orientarPalas(p, palas) { for (const [lado, hoja] of Object.entries(p.hojas)) hoja.rotation.x = rad(90 - Math.max(-90, Math.min(90, palas?.[lado] ?? 90))) }
 
 // ---------- textura de perfil (map) calculada con la física ----------
-const MAPA = 96;
-function mapaPerfil(f, angulo) {
-  const data = new Uint8Array(MAPA * MAPA * 4), g = { ...f, pos: [0, 0, 0], apunta: [0, 0, 1], nivel: 100 };
-  const extensa = F.FOCOS[f.tipo].extensa, I0 = extensa ? 1 : F.intensidadPico(g), tn = Math.tan(angulo), { r, u } = F.marco(g);
-  for (let j = 0; j < MAPA; j++) for (let i = 0; i < MAPA; i++) {
-    const x = ((i + 0.5) / MAPA * 2 - 1) * tn, y = ((j + 0.5) / MAPA * 2 - 1) * tn;
+// Se muestrea fisica.intensidadEfectiva() a la distancia del sujeto: así el render incluye palas (también las
+// del panel), cuchillas, snoot, difusor y el tamaño real del panel, igual que el fotómetro.
+function mapaPerfil(f, angulo, D) {
+  const n = F.FOCOS[f.tipo].extensa || f.modificador ? 48 : 96, data = new Uint8Array(n * n * 4), g = { ...f, pos: [0, 0, 0], apunta: [0, 0, 1], nivel: 100 };
+  const tn = Math.tan(angulo), { r, u } = F.marco(g), vals = new Float32Array(n * n); let max = 0;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const x = ((i + 0.5) / n * 2 - 1) * tn, y = ((j + 0.5) / n * 2 - 1) * tn;
     const d = F.vec.norm([r[0] * x + u[0] * y, r[1] * x + u[1] * y, 1]);
-    const v = extensa ? Math.max(0, d[2]) : F.intensidad(g, d) / I0;
-    const k = 4 * (j * MAPA + i), c = Math.round(255 * Math.min(1, v)); data[k] = data[k + 1] = data[k + 2] = c; data[k + 3] = 255;
+    const I = F.intensidadEfectiva(g, d, D); vals[j * n + i] = I; if (I > max) max = I;
   }
-  const tex = new T.DataTexture(data, MAPA, MAPA); tex.colorSpace = T.NoColorSpace; tex.magFilter = T.LinearFilter; tex.minFilter = T.LinearFilter; tex.needsUpdate = true;
-  return tex;
+  for (let k = 0; k < n * n; k++) { const c = max > 0 ? Math.round(255 * vals[k] / max) : 0; data[4 * k] = data[4 * k + 1] = data[4 * k + 2] = c; data[4 * k + 3] = 255 }
+  const tex = new T.DataTexture(data, n, n); tex.colorSpace = T.NoColorSpace; tex.magFilter = T.LinearFilter; tex.minFilter = T.LinearFilter; tex.needsUpdate = true;
+  return { tex, max }; // max en candelas al 100 % del dimmer
+}
+function mapaCoseno() {
+  const n = 32, data = new Uint8Array(n * n * 4), tn = Math.tan(rad(85));
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = ((i + .5) / n * 2 - 1) * tn, y = ((j + .5) / n * 2 - 1) * tn, c = Math.round(255 / Math.hypot(x, y, 1)), k = 4 * (j * n + i); data[k] = data[k + 1] = data[k + 2] = c; data[k + 3] = 255 }
+  const t = new T.DataTexture(data, n, n); t.colorSpace = T.NoColorSpace; t.magFilter = t.minFilter = T.LinearFilter; t.needsUpdate = true; return t;
 }
 
 // ---------- una luminaria ----------
@@ -168,16 +174,20 @@ class Luminaria {
   constructor(v, f) {
     this.v = v; this.id = f.id; this.raiz = new T.Group(); v.scene.add(this.raiz); this.lentes = [];
     this.luz = new T.SpotLight('#ffffff', 0, 0, rad(30), 0, 2);
-    this.luz.castShadow = true; this.luz.shadow.mapSize.set(1024, 1024); this.luz.shadow.bias = -0.0015; this.luz.shadow.normalBias = 0.02; this.luz.shadow.camera.near = 0.15; this.luz.shadow.camera.far = 14;
+    this.luz.castShadow = true; this.luz.shadow.mapSize.set(1024, 1024); this.luz.shadow.bias = -0.0015; this.luz.shadow.normalBias = 0.02; this.luz.shadow.camera.near = 0.5; // por delante de la boca de cualquier foco (el recorte llega a 0,42 m) this.luz.shadow.camera.far = 14;
     v.scene.add(this.luz, this.luz.target); this.tipo = null; this.firma = '';
   }
   construir(tipo) {
-    this.raiz.traverse(o => { if (o.isMesh) o.geometry.dispose() }); this.raiz.clear(); this.lentes = []; this.tipo = tipo;
+    this.raiz.traverse(o => { if (o.isMesh) o.geometry.dispose() }); this.lentes.forEach(l => l.dispose()); this.raiz.clear(); this.lentes = []; this.tipo = tipo;
     this.pie = pie(); this.raiz.add(this.pie.g);
     this.cuerpoG = new T.Group(); this.cuerpoG.add(cuerpo(tipo, this.lentes));
     this.palas = F.FOCOS[tipo].palas ? crearPalas(tipo) : null; if (this.palas) this.cuerpoG.add(this.palas.grupo);
     this.giro = new T.Group(); this.giro.add(horquilla(tipo), this.cuerpoG); this.raiz.add(this.giro);
     this.haz = new T.Mesh(new T.ConeGeometry(1, 1, 48, 1, true).translate(0, -0.5, 0).rotateX(-Math.PI / 2), mats().haz); this.raiz.add(this.haz);
+    this.difusor = new T.Group(); const marco = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshStandardMaterial({ color: '#f3f1ea', roughness: 1, transparent: true, opacity: 0.55, side: T.DoubleSide, depthWrite: false }));
+    const borde = new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(1, 1, 0.001)), new T.LineBasicMaterial({ color: '#2a2b2e' })); this.difusor.add(marco, borde); this.difusor.visible = false; this.raiz.add(this.difusor); this.difusorMat = marco.material;
+    // Las piezas del propio foco no proyectan sombra: la luz sale de dentro de la carcasa y se taparía a sí misma.
+    this.raiz.traverse(o => { if (o.isMesh) o.castShadow = false });
   }
   actualizar(f) {
     if (this.tipo !== f.tipo) this.construir(f.tipo);
@@ -186,13 +196,16 @@ class Luminaria {
     this.giro.position.set(x, y, z); this.giro.rotation.set(0, Math.atan2(a[0], a[2]), 0);
     this.cuerpoG.rotation.set(-Math.asin(Math.max(-1, Math.min(1, a[1]))), 0, 0);
     if (this.palas) orientarPalas(this.palas, f.palas);
-    const p = F.perfil(f), angulo = p.lambertiana ? rad(85) : Math.min(rad(85), rad(Math.max(6, p.fieldDeg * 0.85)));
-    const firma = JSON.stringify([f.tipo, f.carro, f.lampara, f.enfoque, f.palas, f.cuchillas, f.modificador?.tipo]);
-    if (firma !== this.firma) { this.luz.map?.dispose(); this.luz.map = mapaPerfil(f, angulo); this.firma = firma }
+    const p = F.perfil(f), D = Math.max(0.3, F.vec.len(F.vec.sub(this.v.centro, f.pos)));
+    const angulo = p.lambertiana || f.modificador?.tipo === 'gasa' || f.modificador?.tipo === 'seda' ? rad(85) : Math.min(rad(85), rad(Math.max(6, p.fieldDeg * 0.85)));
+    const firma = JSON.stringify([f.tipo, f.carro, f.lampara, f.enfoque, f.palas, f.cuchillas, f.modificador, Math.round(D * 20)]);
+    if (firma !== this.firma) { this.luz.map?.dispose(); const m = mapaPerfil(f, angulo, D); this.luz.map = m.tex; this.pico = m.max; this.firma = firma }
     this.luz.angle = angulo; this.luz.penumbra = 0;
     this.luz.position.set(x, y, z); this.luz.target.position.set(...f.apunta); this.luz.target.updateMatrixWorld();
-    this.luz.intensity = on ? F.intensidadPico(f) : 0; // candelas (three.js r155+ usa unidades físicas)
+    this.luz.intensity = on ? this.pico * (f.nivel ?? 100) / 100 : 0; // candelas (three.js r155+ usa unidades físicas)
     this.luz.color.set(f.color || '#ffffff');
+    const md = f.modificador, dif = md && F.DIFUSORES[md.tipo] && F.admite(f.tipo, md.tipo);
+    this.difusor.visible = !!dif; if (dif) { const t = md.tam ?? 1; this.difusor.position.set(...F.vec.add(f.pos, F.vec.mul(a, md.distancia ?? 0.6))); this.difusor.lookAt(...f.pos); this.difusor.scale.set(t, t, 1); this.difusorMat.opacity = md.tipo === 'seda' ? 0.75 : 0.45 }
     const tam = F.tamanoAparente(f, this.v.centro);
     this.luz.shadow.radius = Math.min(28, 1.5 + tam * 1.1); this.luz.shadow.blurSamples = 20;
     this.brillo = on ? (f.nivel ?? 100) / 100 : 0;
@@ -202,14 +215,36 @@ class Luminaria {
   quitar() { this.raiz.traverse(o => { if (o.isMesh) o.geometry.dispose() }); this.lentes.forEach(l => l.dispose()); this.v.scene.remove(this.raiz, this.luz, this.luz.target); this.luz.map?.dispose(); this.luz.dispose() }
 }
 
+// ---------- rebote: panel visible y fuente secundaria lambertiana (un solo rebote, como en fisica.js) ----------
+class Rebote {
+  constructor(v) {
+    this.v = v; this.malla = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9, side: T.DoubleSide }));
+    this.malla.receiveShadow = true; this.marco = new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(1, 1, 0.001)), new T.LineBasicMaterial({ color: '#333' })); this.malla.add(this.marco);
+    this.luz = new T.SpotLight('#ffffff', 0, 0, rad(85), 0, 2); this.luz.map = mapaCoseno(); v.scene.add(this.malla, this.luz, this.luz.target);
+  }
+  actualizar(rb, luminarias) {
+    const on = rb && rb.activo !== false; this.malla.visible = on; this.luz.intensity = 0; if (!on) return;
+    const R = F.REBOTES[rb.tipo], n = F.vec.norm(rb.normal);
+    this.malla.position.set(...rb.pos); this.malla.lookAt(...F.vec.add(rb.pos, n)); this.malla.scale.set(rb.ancho, rb.alto, 1);
+    this.malla.material.color.setRGB(...(rb.tipo === 'oro' ? [0.95, 0.75, 0.4] : rb.tipo === 'plata' ? [0.85, 0.87, 0.9] : [0.95, 0.95, 0.93]));
+    this.malla.material.metalness = rb.tipo === 'blanco' ? 0 : 0.6; this.malla.material.roughness = rb.tipo === 'blanco' ? 0.95 : 0.45;
+    let Ein = 0; for (const f of luminarias) Ein += F.iluminanciaFoco(f, rb.pos, n);
+    this.luz.position.set(...F.vec.add(rb.pos, F.vec.mul(n, 0.01))); this.luz.target.position.set(...F.vec.add(rb.pos, n)); this.luz.target.updateMatrixWorld();
+    this.luz.intensity = R.reflectancia * Ein * rb.ancho * rb.alto / Math.PI; // I0 = L·A con L = ρE/π
+    this.luz.color.setRGB(...R.color);
+  }
+  quitar() { this.v.scene.remove(this.malla, this.luz, this.luz.target); this.malla.geometry.dispose(); this.malla.material.dispose(); this.luz.map.dispose(); this.luz.dispose() }
+}
+
 // ---------- sujeto: carga bajo demanda, escala, encuadre y puntos de medida ----------
 class Sujeto {
-  constructor(v) { this.v = v; this.grupo = new T.Group(); v.scene.add(this.grupo); this.cache = new Map(); this.id = null; this.material = 'original'; this.neutros = {} }
+  constructor(v) { this.v = v; this.grupo = new T.Group(); v.scene.add(this.grupo); this.cache = new Map(); this.id = null; this.material = 'original'; this.neutros = {}; this.gen = 0; this.vivo = true }
   async cargar(id) {
     const cfg = MODELOS[id]; if (!cfg) throw new RangeError('Modelo desconocido: ' + id);
-    let entrada = this.cache.get(id);
+    const gen = ++this.gen; let entrada = this.cache.get(id);
     if (!entrada) {
       const gltf = await new T.GLTFLoader().loadAsync(BASE + cfg.archivo);
+      if (gen !== this.gen || !this.vivo) { gltf.scene.traverse(o => { if (o.isMesh) { o.geometry.dispose(); for (const m of [o.material].flat()) { for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) m[k]?.dispose(); m.dispose() } } }); return null } // carga antigua: se descarta
       const obj = gltf.scene; obj.rotation.y = rad(cfg.giro);
       let box = new T.Box3().setFromObject(obj); const s = cfg.altura / box.getSize(new T.Vector3()).y; obj.scale.setScalar(s);
       box = new T.Box3().setFromObject(obj); const c = box.getCenter(new T.Vector3());
@@ -217,12 +252,14 @@ class Sujeto {
       const mallas = []; obj.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.userData.original = o.material; mallas.push(o) } });
       entrada = { obj, mallas, cfg }; this.cache.set(id, entrada);
     }
-    if (this.id && this.id !== id) { const prev = this.cache.get(this.id); this.grupo.remove(prev.obj); this.liberar(this.id) }
+    if (gen !== this.gen || !this.vivo) return null;
+    if (this.id && this.id !== id) { const prev = this.cache.get(this.id); if (prev) this.grupo.remove(prev.obj); this.liberar(this.id) }
     this.id = id; this.grupo.add(entrada.obj); this.ponerMaterial(this.material); this.calcularPuntos(); return entrada;
   }
   liberar(id) { // solo guardamos en memoria el modelo actual
     const e = this.cache.get(id); if (!e) return;
     for (const m of e.mallas) { m.geometry.dispose(); for (const mat of [m.userData.original].flat()) { for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) mat[k]?.dispose(); mat.dispose() } }
+    for (const k of Object.keys(this.neutros)) if (e.mallas.some(m => k.endsWith('|' + m.uuid))) { this.neutros[k].dispose(); delete this.neutros[k] }
     this.cache.delete(id);
   }
   ponerMaterial(tipo) {
@@ -267,7 +304,7 @@ class Sujeto {
 
 // ---------- visor ----------
 export function crearPlato(host) {
-  const renderer = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  const renderer = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: !!window.__capturas });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.VSMShadowMap;
   renderer.toneMapping = T.NeutralToneMapping; renderer.outputColorSpace = T.SRGBColorSpace;
@@ -281,7 +318,7 @@ export function crearPlato(host) {
   // Luz de trabajo: solo en la vista del plató, para ver el equipo. No cuenta en el fotómetro ni en la vista de cámara.
   const trabajo = new T.HemisphereLight('#d8dde3', '#2a2b2d', 0); scene.add(trabajo);
   const v = { renderer, scene, camera, controls, luminarias: new Map(), vista: 'plato', haces: false, necesita: true, diafragma: 4, ev: 0, centro: F.SUJETO.centro.slice() };
-  v.sujeto = new Sujeto(v);
+  v.sujeto = new Sujeto(v); v.rebote = new Rebote(v);
   v.ponerVista = (nombre) => {
     v.vista = nombre; const c = new T.Vector3(...v.centro), alto = v.sujeto.alto || 0.5;
     if (nombre === 'plato') { camera.fov = 45; camera.position.set(3.4, 2.3, 1.6); controls.target.set(-0.2, 1.2, -0.4) }
@@ -293,6 +330,7 @@ export function crearPlato(host) {
     const vivos = new Set();
     for (const f of estado.luminarias) { let L = v.luminarias.get(f.id); if (!L) { L = new Luminaria(v, f); v.luminarias.set(f.id, L) } L.actualizar(f); vivos.add(f.id) }
     for (const [id, L] of v.luminarias) if (!vivos.has(id)) { L.quitar(); v.luminarias.delete(id) }
+    v.rebote.actualizar(estado.rebotes?.[0], estado.luminarias.filter(f => f.encendida !== false));
     ambiente.intensity = estado.ambiente || 0; // con unidades físicas, AmbientLight de intensidad E da la misma salida que E lux sobre un difusor
     v.necesita = true;
   };
@@ -309,7 +347,7 @@ export function crearPlato(host) {
   v.arrancar = () => { v.ajustar(); v.ponerVista(v.vista); if (!raf) bucle() };
   v.parar = () => { cancelAnimationFrame(raf); raf = 0 };
   v.desmontar = () => {
-    v.parar(); ro.disconnect(); controls.dispose();
+    v.parar(); ro.disconnect(); controls.dispose(); v.sujeto.vivo = false; v.sujeto.gen++; v.rebote.quitar();
     for (const L of v.luminarias.values()) L.quitar();
     if (v.sujeto.id) v.sujeto.liberar(v.sujeto.id); Object.values(v.sujeto.neutros).forEach(m => m.dispose());
     scene.traverse(o => { if (o.isMesh) o.geometry.dispose() });

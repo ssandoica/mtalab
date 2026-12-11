@@ -190,15 +190,22 @@ export function iluminanciaFoco(f, punto, n) {
   const t = D.distancia / dot(dir, a); const hit = add(f.pos, mul(dir, t));
   const dentro = dot(dir, a) > 0 && Math.abs(dot(sub(hit, c), r)) <= D.tam / 2 && Math.abs(dot(sub(hit, c), u)) <= D.tam / 2 && t < d;
   if (cr > 0) E += intensidad(f, dir) * cr / (d * d) * (dentro ? D.transmision * (1 - D.dispersion) : 1);
-  const dA = D.tam * D.tam / PARCHES ** 2, M = submuestras(f, D);
-  for (const q of rejilla(c, r, u, D.tam, D.tam, PARCHES)) {
-    const Ein = irradianciaMedia(f, q, r, u, D.tam / PARCHES, M, a);
-    const Lq = D.transmision * D.dispersion * Ein / Math.PI;
+  const dA = D.tam * D.tam / PARCHES ** 2;
+  for (const [q, Lq] of parchesDifusor(f, D, c, r, u, a)) {
     const vo = sub(punto, q), dout = len(vo); if (dout < 1e-3) continue; const diro = mul(vo, 1 / dout);
     const ce = dot(diro, a), crr = -dot(diro, nn); if (ce <= 0 || crr <= 0) continue;
     E += Lq * dA * ce * crr / (dout * dout);
   }
   return E;
+}
+// Luminancia de cada parche del difusor. Solo depende de la luminaria, así que se guarda en caché.
+const cacheDifusor = new Map();
+function parchesDifusor(f, D, c, r, u, a) {
+  const key = JSON.stringify([f.tipo, f.carro, f.lampara, f.enfoque, f.nivel, f.palas, f.cuchillas, f.modificador, f.pos, f.apunta]);
+  let v = cacheDifusor.get(key); if (v) return v;
+  const M = submuestras(f, D); v = [];
+  for (const q of rejilla(c, r, u, D.tam, D.tam, PARCHES)) v.push([q, D.transmision * D.dispersion * irradianciaMedia(f, q, r, u, D.tam / PARCHES, M, a) / Math.PI]);
+  if (cacheDifusor.size > 64) cacheDifusor.clear(); cacheDifusor.set(key, v); return v;
 }
 // Submuestreo del difusor: cada parche se divide hasta que la huella del haz quede bien muestreada.
 function submuestras(f, D) {
@@ -239,6 +246,14 @@ export function iluminanciaRebote(rb, luminarias, punto, n) {
     E += Lq * dA * ce * cr / (d * d);
   }
   return E;
+}
+
+// ---------- intensidad efectiva (la misma para el render y para la gráfica) ----------
+// Intensidad equivalente (cd) en la dirección dir vista a la distancia D: I = E·D², con un receptor
+// perpendicular a la dirección. Incluye palas, cuchillas, snoot, difusor y el tamaño real del panel.
+export function intensidadEfectiva(f, dir, D) {
+  const d = norm(dir), P = add(f.pos, mul(d, D));
+  return iluminanciaFoco({ ...f, encendida: true }, P, mul(d, -1)) * D * D;
 }
 
 // ---------- tamaño aparente ----------
@@ -358,13 +373,14 @@ function relaciones(estado, Ec, Es) {
 // Muestras del perfil para la gráfica 2D: I/Ipico frente al ángulo.
 // 'nominal' = solo la óptica (beam y field no cambian con palas, diap. 24).
 // 'efectiva' = con palas, cuchillas y snoot, en el plano horizontal o vertical de la luminaria, relativa al pico nominal.
-export function curvaPerfil(f, plano = 'horizontal', pasos = 121) {
+export function curvaPerfil(f, plano = 'horizontal', pasos = 121, D = 3) {
   const p = perfil(f), maxDeg = Math.min(90, Math.max(30, p.fieldDeg / 2 + 10)), out = [];
-  const g = { ...f, pos: [0, 0, 0], apunta: [0, 0, 1], nivel: 100 }, I0 = intensidadPico(g);
+  const g = { ...f, pos: [0, 0, 0], apunta: [0, 0, 1], nivel: 100, encendida: true };
+  const ref = intensidadEfectiva({ ...g, palas: null, cuchillas: null, modificador: null }, [0, 0, 1], D) || 1;
   const { r, u } = marco(g), eje = plano === 'vertical' ? u : r;
   for (let i = 0; i < pasos; i++) {
     const t = -maxDeg + 2 * maxDeg * i / (pasos - 1), d = add(mul([0, 0, 1], Math.cos(rad(t))), mul(eje, Math.sin(rad(t))));
-    out.push([t, forma(p, Math.abs(rad(t))), p.lambertiana ? forma(p, Math.abs(rad(t))) * (f.palas ? palasPanel(g, d) : 1) : intensidad(g, d) / I0]);
+    out.push([t, forma(p, Math.abs(rad(t))), intensidadEfectiva(g, d, D) / ref]);
   }
-  return { plano, beamDeg: p.beamDeg, fieldDeg: p.fieldDeg, maxDeg, columnas: ['angulo', 'nominal', 'efectiva'], puntos: out };
+  return { plano, beamDeg: p.beamDeg, fieldDeg: p.fieldDeg, maxDeg, distancia: D, columnas: ['angulo', 'nominal', 'efectiva'], puntos: out };
 }
