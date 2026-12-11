@@ -148,7 +148,12 @@ export function transmisionGobo(f, ph, pv) {
 }
 
 // ---------- perfil del haz ----------
-export function perfil(f) {
+// Memoria para objetos congelados: el mapa de la escena llama miles de veces con la misma luminaria
+// (un objeto congelado no puede cambiar, así que el resultado guardado sigue valiendo).
+const memo = new WeakMap();
+function recordar(f, k, fn) { if (!Object.isFrozen(f)) return fn(); let m = memo.get(f); if (!m) memo.set(f, m = {}); return k in m ? m[k] : (m[k] = fn()) }
+export function perfil(f) { return recordar(f, 'perfil', () => perfilSin(f)) }
+function perfilSin(f) {
   const cat = FOCOS[f.tipo]; if (!cat) throw new RangeError('Luminaria desconocida: ' + f.tipo);
   if (cat.extensa) return { lambertiana: true, beamDeg: 120, fieldDeg: 2 * deg(Math.acos(0.1)), n: null };
   let beam;
@@ -171,10 +176,12 @@ function integralForma(p) {
 export function flujoEfectivo(f) { return FOCOS[f.tipo].flujo * clamp((f.nivel ?? 100) / 100, 0, 1) }
 // Intensidad de pico en cd: conserva el flujo al cambiar el ángulo.
 // Panel (lambertiano): intensidad en el eje vista de lejos, I(0) = Φ/π.
-export function intensidadPico(f) { const p = perfil(f); return p.lambertiana ? flujoEfectivo(f) / Math.PI : flujoEfectivo(f) / integralForma(p) }
+export function intensidadPico(f) { return recordar(f, 'pico', () => picoSin(f)) }
+function picoSin(f) { const p = perfil(f); return p.lambertiana ? flujoEfectivo(f) / Math.PI : flujoEfectivo(f) / integralForma(p) }
 
 // ---------- marco local de la luminaria ----------
-export function marco(f) {
+export function marco(f) { return recordar(f, 'marco', () => marcoSin(f)) }
+function marcoSin(f) {
   const a = norm(sub(f.apunta, f.pos)); let r = cross(a, [0, 1, 0]);
   if (len(r) < 1e-6) r = [1, 0, 0]; r = norm(r); const u = cross(r, a); return { a, r, u };
 }
@@ -319,7 +326,7 @@ export function iluminanciaRebote(rb, luminarias, punto, n) {
 // perpendicular a la dirección. Incluye palas, cuchillas, snoot, difusor y el tamaño real del panel.
 export function intensidadEfectiva(f, dir, D) {
   const d = norm(dir), P = add(f.pos, mul(d, D));
-  return iluminanciaFoco({ ...f, encendida: true }, P, mul(d, -1)) * D * D;
+  return iluminanciaFoco(f.encendida === false ? { ...f, encendida: true } : f, P, mul(d, -1)) * D * D; // sin copiar si no hace falta: así vale la memoria de objetos congelados
 }
 
 // ---------- tamaño aparente ----------

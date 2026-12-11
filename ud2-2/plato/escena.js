@@ -37,8 +37,8 @@ const ALTURA_PEANA = 1.1; // la base de cada modelo se apoya aquí; la cara qued
 // ---------- textura de perfil (map) calculada con la física ----------
 // Se muestrea fisica.intensidadEfectiva() a la distancia del sujeto: así el render incluye palas (también las
 // del panel), cuchillas, snoot, difusor y el tamaño real del panel, igual que el fotómetro.
-function mapaPerfil(f, angulo, D) {
-  const n = F.FOCOS[f.tipo].extensa || f.modificador?.tipo === 'seda' ? 48 : f.tipo === 'recorte' ? 256 : 96, data = new Uint8Array(n * n * 4), g = { ...f, pos: [0, 0, 0], apunta: [0, 0, 1], nivel: 100 };
+function mapaPerfil(f, angulo, D, rapido = false) {
+  const n = F.FOCOS[f.tipo].extensa || f.modificador?.tipo === 'seda' ? 48 : f.tipo === 'recorte' && !rapido ? (f.gobo ? 512 : 256) : 96, data = new Uint8Array(n * n * 4), g = Object.freeze({ ...f, pos: [0, 0, 0], apunta: [0, 0, 1], nivel: 100 });
   const tn = Math.tan(angulo), { r, u } = F.marco(g), vals = new Float32Array(n * n); let max = 0;
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const x = ((i + 0.5) / n * 2 - 1) * tn, y = ((j + 0.5) / n * 2 - 1) * tn;
@@ -108,7 +108,14 @@ class Luminaria {
     const p = F.perfil(f), D = Math.max(0.3, F.vec.len(F.vec.sub(this.v.centro, f.pos)));
     const mt = f.modificador?.tipo, angulo = p.lambertiana || mt === 'seda' ? rad(85) : mt === 'gasa' ? Math.min(rad(80), rad(Math.max(60, p.fieldDeg))) : Math.min(rad(85), rad(Math.max(6, p.fieldDeg * 0.85)));
     const firma = JSON.stringify([f.tipo, f.carro, f.lampara, f.enfoque, f.palas, f.cuchillas, f.gobo, f.goboGiro, f.iris, f.modificador, Math.round(D * 20)]);
-    if (firma !== this.firma) { this.luz.map?.dispose(); const m = mapaPerfil(f, angulo, D); this.luz.map = m.tex; this.pico = m.max; this.firma = firma }
+    if (firma !== this.firma) {
+      // El recorte necesita un mapa fino (bordes de cuchillas, iris y gobos) que tarda ~0,1 s: mientras se arrastra
+      // un control se usa uno de 96 px y, cuando para, se afina. El pico (cd) sale igual en los dos.
+      const fino = f.tipo === 'recorte', rapido = fino && this.firma && this.tipoMapa === f.tipo;
+      this.luz.map?.dispose(); const m = mapaPerfil(f, angulo, D, rapido); this.luz.map = m.tex; this.pico = m.max; this.firma = firma; this.tipoMapa = f.tipo;
+      clearTimeout(this.afinar);
+      if (rapido) this.afinar = setTimeout(() => { if (this.firma !== firma || !this.luz.map) return; const mf = mapaPerfil(f, angulo, D); this.luz.map.dispose(); this.luz.map = mf.tex; for (const l of this.emisor.luces) l.map = mf.tex; this.v.necesita = true }, 180);
+    }
     this.luz.angle = angulo; this.luz.penumbra = 0;
     this.luz.position.set(x, y, z); this.luz.target.position.set(...f.apunta); this.luz.target.updateMatrixWorld();
     this.luz.intensity = on ? this.pico * (f.nivel ?? 100) / 100 : 0; // candelas (three.js r155+ usa unidades físicas)
@@ -133,7 +140,7 @@ class Luminaria {
     const d = Math.max(1, D * 1.05), ang = p.lambertiana ? 50 : (f.modificador?.tipo === 'snoot' ? Math.min(p.beamDeg / 2, 8) : p.beamDeg / 2), k = Math.tan(rad(ang)) * d; // el haz visible llega hasta el sujeto
     this.haz.visible = this.v.haces && on; this.haz.position.set(x, y, z); this.haz.lookAt(...f.apunta); this.haz.scale.set(k, k, d);
   }
-  quitar() { this.emisor.quitar(); this.raiz.traverse(o => { if (o.isMesh) o.geometry.dispose() }); this.lentes.forEach(l => l.dispose()); this.v.scene.remove(this.raiz, this.luz, this.luz.target); this.luz.map?.dispose(); this.luz.dispose() }
+  quitar() { clearTimeout(this.afinar); this.emisor.quitar(); this.raiz.traverse(o => { if (o.isMesh) o.geometry.dispose() }); this.lentes.forEach(l => l.dispose()); this.v.scene.remove(this.raiz, this.luz, this.luz.target); this.luz.map?.dispose(); this.luz.dispose() }
 }
 
 // ---------- rebote: panel visible y fuente secundaria lambertiana (un solo rebote, como en fisica.js) ----------
