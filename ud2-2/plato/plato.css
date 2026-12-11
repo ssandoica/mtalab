@@ -52,3 +52,7 @@
 .pl-lab .pl-focos button small{font-size:10.5px;color:var(--pl-muted);white-space:nowrap}
 .pl-lab .pl-focos button[aria-pressed=true]{border-color:#ff8a2a;background:#2a1d12;box-shadow:inset 0 0 0 1px #ff8a2a}
 .pl-lab .pl-focos button:focus-visible{outline:2px solid #ff8a2a;outline-offset:2px}
+.pl-lab .pl-gestion{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;margin:4px 0 6px}
+.pl-lab .pl-gestion select{width:100%;min-width:0}
+.pl-lab .pl-gestion button{padding:0 12px;border-radius:7px;border:1px solid var(--pl-line);background:#15181d;color:var(--pl-text);cursor:pointer}
+.pl-lab .pl-gestion button:disabled{opacity:.45;cursor:default}
