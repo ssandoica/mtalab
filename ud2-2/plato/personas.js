@@ -19,9 +19,9 @@ export const PERSONAS = {
 // Posiciones en metros respecto al centro del sujeto; giro en grados alrededor del eje vertical
 // (0 = mirando a cámara, positivo = girado hacia +x).
 export const DISPOSICIONES = {
-  entrevista: { nombre: 'Entrevista (dos personas sentadas)', miembros: [
-    { persona: 'Business_Female_02', x: -0.65, z: 0, giro: 40, postura: 'sentado' },
-    { persona: 'Business_Male_02', x: 0.65, z: 0, giro: -40, postura: 'sentado' }] },
+  entrevista: { nombre: 'Entrevista (dos personas frente a frente)', atrezo: [{ tipo: 'mesa', x: 0, z: 0 }], miembros: [
+    { persona: 'Business_Female_02', x: -0.78, z: 0, giro: 70, postura: 'sentado' },
+    { persona: 'Business_Male_02', x: 0.78, z: 0, giro: -70, postura: 'sentado' }] },
   grupo: { nombre: 'Grupo posando para una foto', miembros: [
     { persona: 'Male_Adult_12', x: -0.9, z: -0.05, giro: 10, postura: 'pie' },
     { persona: 'Business_Female_01', x: -0.45, z: 0.12, giro: 5, postura: 'pie' },
@@ -68,6 +68,16 @@ export function silla(altoAsiento = 0.46) {
   add(new T.BoxGeometry(0.46, 0.05, 0.44), 'tela', 0, altoAsiento - 0.025, 0);
   add(new T.BoxGeometry(0.46, 0.42, 0.04), 'tela', 0, altoAsiento + 0.24, -0.22).rotation.x = rad(-8);
   for (const [x, z] of [[-0.2, -0.19], [0.2, -0.19], [-0.2, 0.19], [0.2, 0.19]]) add(new T.CylinderGeometry(0.014, 0.012, altoAsiento - 0.05, 10), 'metal', x, (altoAsiento - 0.05) / 2, z);
+  return g;
+}
+
+// ---------- mesa de pie central (entrevista) ----------
+export function mesa(alto = 0.74, radio = 0.32) {
+  const g = new T.Group(); g.name = 'mesa';
+  const add = (geo, m, y) => { const o = new T.Mesh(geo, mat(m)); o.position.y = y; o.castShadow = o.receiveShadow = true; g.add(o); return o };
+  add(new T.CylinderGeometry(radio, radio, 0.03, 40), 'madera', alto - 0.015);
+  add(new T.CylinderGeometry(0.03, 0.03, alto - 0.05, 16), 'metal', (alto - 0.05) / 2 + 0.02);
+  add(new T.CylinderGeometry(0.22, 0.24, 0.02, 32), 'metal', 0.01);
   return g;
 }
 
@@ -120,6 +130,7 @@ export async function montarDisposicion(escena, nombre, centro = [0, 0, 0], opci
   const lista = (opciones.miembros || d.miembros).map(m => ({ postura: 'pie', giro: 0, x: 0, z: 0, ...m }));
   for (const m of lista) if (!PERSONAS[m.persona]) throw new RangeError('Persona desconocida: ' + m.persona);
   const raiz = new T.Group(); raiz.name = 'personas:' + nombre;
+  for (const a of d?.atrezo || []) if (a.tipo === 'mesa') { const m = mesa(); m.position.set(a.x * (opciones.separacion ?? 1), 0, a.z); raiz.add(m) }
   raiz.position.set(centro[0], 0, centro[2]); raiz.rotation.y = rad(opciones.giro || 0);
   let sep = opciones.separacion ?? 1;
   const objs = await Promise.all(lista.map(m => cargarArchivo(m.persona)));
