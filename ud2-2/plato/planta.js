@@ -10,7 +10,7 @@ const fmt = (x, d = 2) => Number.isFinite(x) ? x.toFixed(d).replace('.', ',').re
 // Recorta un texto para que quepa en un ancho (mm) con un tamaño de letra dado (aprox. 0,52 em por carácter).
 const cortaMm = (t, ancho, tam) => { t = String(t ?? ''); const max = Math.max(2, Math.floor(ancho / (tam * 0.52))); return t.length > max ? t.slice(0, max - 1) + '…' : t };
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const FUENTE = 'Helvetica, Arial, sans-serif';
+const FUENTE = 'Arial, Helvetica, sans-serif';
 
 // Familias de símbolos (simbología propia del laboratorio; ver la leyenda de la lámina).
 function familia(tipo) {
@@ -22,7 +22,7 @@ function familia(tipo) {
   if (tipo === 'fresnel' || tipo === 'hmi') return 'fresnel';
   return 'abierta'; // butanito, pallas, panoramas
 }
-const NOMBRE_FAMILIA = { fresnel: 'Fresnel / HMI Fresnel', pc: 'PC (plano-convexo)', recorte: 'Recorte (perfil)', par: 'PAR / HMI PAR', abierta: 'Cara abierta (cuarzo, pallas, panorama)', extensa: 'Fuente extensa (panel, tubo, pantalla)' };
+const NOMBRE_FAMILIA = { fresnel: 'Fresnel / HMI Fresnel', pc: 'PC (plano-convexo)', recorte: 'Recorte (perfil)', par: 'PAR / HMI PAR', abierta: 'Cara abierta / panorama', extensa: 'Panel / tubo / pantalla' };
 
 // Orientación absoluta del eje. Pan: 0° = hacia el fondo, positivo hacia la derecha de cámara (+x).
 // Tilt: ángulo sobre la horizontal, negativo hacia abajo.
@@ -94,7 +94,7 @@ export function ficha(estado, { nombreLum = f => f.nombre || f.id, zPared = -2.6
 }
 
 // Símbolo de una luminaria, con el frente hacia +x (se gira con el pan).
-function simbolo(fam, on, color, anchoMm) {
+function siluetaFoco(fam, on, color, anchoMm) {
   const st = on ? `fill="${color}" stroke="#111" stroke-width="0.3"` : `fill="#fff" stroke="#888" stroke-width="0.3" stroke-dasharray="0.8 0.6"`;
   const ln = on ? '#111' : '#888';
   switch (fam) {
@@ -105,6 +105,16 @@ function simbolo(fam, on, color, anchoMm) {
     case 'abierta': return `<path d="M-3 -1.6L2.6 -2.8L2.6 2.8L-3 1.6Z" ${st}/><path d="M2.6 -2.8V2.8" stroke="${ln}" stroke-width="0.5"/>`;
     default: { const h = Math.max(4, anchoMm) / 2; return `<rect x="-1" y="${-h}" width="2" height="${2 * h}" ${st}/><path d="M1 ${-h}V${h}" stroke="${ln}" stroke-width="0.55"/>` }
   }
+}
+// Iconos cenitales de estudio: trípode, cuerpo, lente y modificadores. Tamaño gráfico de los cuerpos no a escala.
+function simbolo(fam,on,color,anchoMm,f=null,s=20){
+ const tinta=on?'#475662':'#a0a5aa', pies='<path d="M0 0L-4.8 0M0 0L2.4 -4.15M0 0L2.4 4.15" stroke="'+tinta+'" stroke-width=".6" stroke-linecap="round" fill="none"/>';
+ let extra='';
+ if(f?.palas&&F.FOCOS[f.tipo]?.palas){
+ const a=Object.values(f.palas).some(v=>v<90);
+ extra='<path d="M3 -2.2L'+(a?4.6:5.2)+' -3.2L'+(a?5.0:5.6)+' -2.6L3 -1.7ZM3 2.2L'+(a?4.6:5.2)+' 3.2L'+(a?5.0:5.6)+' 2.6L3 1.7Z" fill="#43505a" stroke="'+tinta+'" stroke-width=".2"/>';
+ }
+ return pies+siluetaFoco(fam,on,color,anchoMm)+extra;
 }
 const colorHex = f => { const c = F.colorLuz(f).map(x => Math.min(1, x)), m = Math.max(...c), t = c.map(x => 0.55 + 0.45 * (x / m)); return '#' + t.map(x => Math.round(Math.min(1, x) * 255).toString(16).padStart(2, '0')).join('') };
 
@@ -124,7 +134,7 @@ export function lamina(estado, opciones = {}) {
   const o = [];
   o.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${A4.w} ${A4.h}" width="${A4.w}mm" height="${A4.h}mm" font-family="${FUENTE}">`);
   o.push(`<rect width="${A4.w}" height="${A4.h}" fill="#fff"/>`);
-  o.push(`<text x="${M}" y="15" font-size="6" font-weight="700" fill="#111">Planta de iluminación</text>`);
+  o.push(`<rect x="${M}" y="7" width="1.7" height="9" fill="#176879"/><text x="${M+4}" y="9.5" font-size="2.3" font-weight="700" letter-spacing=".3" fill="#176879">MTA LAB · ESTUDIO FOTOGRÁFICO</text><text x="${M+4}" y="16" font-size="5" font-weight="700" fill="#142a35">Planta de iluminación</text>`);
   o.push(`<text x="${A4.w - M}" y="15" font-size="3.4" text-anchor="end" fill="#333">${esc(opciones.titulo || 'Esquema de iluminación')}</text>`);
   o.push(`<line x1="${M}" y1="18" x2="${A4.w - M}" y2="18" stroke="#111" stroke-width="0.4"/>`);
   o.push(`<defs><clipPath id="pl-clip"><rect x="${caja.x}" y="${caja.y}" width="${caja.w}" height="${caja.h}"/></clipPath>
@@ -134,17 +144,19 @@ export function lamina(estado, opciones = {}) {
   for (let x = Math.ceil((x0 - c[0]) * 2) / 2; x <= x1 - c[0]; x += 0.5) { const g = Math.abs(x % 1) < 1e-6; o.push(`<line x1="${X(x + c[0])}" y1="${caja.y}" x2="${X(x + c[0])}" y2="${caja.y + caja.h}" stroke="${g ? '#cfd3d8' : '#e8eaed'}" stroke-width="${g ? 0.25 : 0.15}"/>`) }
   for (let z = Math.ceil((z0 - c[2]) * 2) / 2; z <= z1 - c[2]; z += 0.5) { const g = Math.abs(z % 1) < 1e-6; o.push(`<line x1="${caja.x}" y1="${Y(z + c[2])}" x2="${caja.x + caja.w}" y2="${Y(z + c[2])}" stroke="${g ? '#cfd3d8' : '#e8eaed'}" stroke-width="${g ? 0.25 : 0.15}"/>`) }
   // Fondo: papel y comienzo de la escocia.
-  o.push(`<rect x="${X(-papel.ancho / 2)}" y="${Y(zP) - 1.2}" width="${papel.ancho * s}" height="1.2" fill="#555"/>`);
+  o.push(`<rect x="${X(-papel.ancho/2)}" y="${Y(zP)}" width="${papel.ancho*s}" height="${Math.max(0,Y(Math.min(z1,zP+5.5))-Y(zP))}" fill="#e6edf0" opacity=".28"/>`);
+  o.push(`<rect x="${X(-papel.ancho / 2)}" y="${Y(zP) - 1.2}" width="${papel.ancho * s}" height="1.2" fill="#344955"/>`);
   o.push(`<line x1="${X(-papel.ancho / 2)}" y1="${Y(zP + papel.radio)}" x2="${X(papel.ancho / 2)}" y2="${Y(zP + papel.radio)}" stroke="#888" stroke-width="0.25" stroke-dasharray="1.2 0.8"/>`);
   o.push(`<text x="${X(0)}" y="${Y(zP) - 2}" font-size="2.6" text-anchor="middle" fill="#333">Fondo (ciclorama) · línea discontinua: comienzo de la curva</text>`);
   // Conos del haz (proyección en planta), primero los de luces apagadas.
   const orden = filas.map((r, i) => i).sort((a, b) => filas[a].on - filas[b].on);
   for (const i of orden) {
     const f = estado.luminarias[i], r = filas[i], A = angulosHaz(f), L = F.FOCOS[f.tipo].extensa ? 1 : alcanceEje(f, zP, c);
+    if(!r.on) continue;
     const campo = conoEnPlanta(f, A.campo[0], A.campo[1], A.despl, L), haz = conoEnPlanta(f, A.haz[0], A.haz[1], A.despl, L);
     const col = r.on ? colorHex(f) : '#999';
     o.push(`<polygon points="${campo.map(q => P(q[0], q[1])).join(' ')}" fill="none" stroke="${r.on ? '#7a7f87' : '#bbb'}" stroke-width="0.2" stroke-dasharray="1 0.8"/>`);
-    if (r.on) o.push(`<polygon points="${haz.map(q => P(q[0], q[1])).join(' ')}" fill="${col}" fill-opacity="0.32" stroke="#9a8a5a" stroke-width="0.2"/>`);
+    if (r.on) o.push(`<polygon points="${haz.map(q => P(q[0], q[1])).join(' ')}" fill="${col}" fill-opacity="0.17" stroke="#98a5ab" stroke-width="0.2"/>`);
   }
   // Rebote.
   for (const rb of estado.rebotes || []) if (rb.activo) {
@@ -177,7 +189,8 @@ export function lamina(estado, opciones = {}) {
     o.push(`<line x1="${X(f.pos[0])}" y1="${Y(f.pos[2])}" x2="${X(c[0])}" y2="${Y(c[2])}" stroke="${r.on ? '#555' : '#aaa'}" stroke-width="0.15" stroke-dasharray="0.6 0.9"/>`);
     const mx = (X(f.pos[0]) * 0.55 + X(c[0]) * 0.45), my = (Y(f.pos[2]) * 0.55 + Y(c[2]) * 0.45);
     o.push(`<text x="${mx.toFixed(2)}" y="${(my - 0.8).toFixed(2)}" font-size="2.1" text-anchor="middle" fill="#555" stroke="#fff" stroke-width="0.6" paint-order="stroke">${fmt(dh)} m</text>`);
-    o.push(`<g transform="translate(${P(f.pos[0], f.pos[2])}) rotate(${ang.toFixed(1)})">${simbolo(r.familia, r.on, colorHex(f), (F.FOCOS[f.tipo].ancho || 0.6) * s)}</g>`);
+    o.push(`<g transform="translate(${P(f.pos[0], f.pos[2])}) rotate(${ang.toFixed(1)})">${simbolo(r.familia, r.on, colorHex(f), (F.FOCOS[f.tipo].ancho || 0.6) * s,f,s)}</g>`);
+    if(f.modificador?.tipo && f.modificador.tipo!=='snoot' && F.admite(f.tipo,f.modificador.tipo)){ const d=f.modificador.distancia??.6,w=(f.modificador.tam??1)*s, cx=X(f.pos[0]+o2.a[0]*d),cy=Y(f.pos[2]+o2.a[2]*d);o.push(`<g transform="translate(${cx},${cy}) rotate(${ang})"><rect x="-0.8" y="${-w/2}" width="1.6" height="${w}" fill="#f3f8fa" stroke="#317b89" stroke-width=".35"/><path d="M0 ${-w/2}V${w/2}" stroke="#317b89" stroke-dasharray=".8 .5" stroke-width=".2"/></g>`); }
     if (h <= 0.05) o.push(`<circle cx="${X(f.pos[0])}" cy="${Y(f.pos[2])}" r="0.9" fill="none" stroke="#111" stroke-width="0.25"/>`);
     const bx = X(f.pos[0]) - (h > 0.05 ? o2.a[0] / h : 0) * 7, by = Y(f.pos[2]) - (h > 0.05 ? o2.a[2] / h : -1) * 7;
     o.push(`<circle cx="${bx.toFixed(2)}" cy="${by.toFixed(2)}" r="2.1" fill="${r.on ? '#111' : '#fff'}" stroke="#111" stroke-width="0.3"/><text x="${bx.toFixed(2)}" y="${(by + 1).toFixed(2)}" font-size="2.8" font-weight="700" text-anchor="middle" fill="${r.on ? '#fff' : '#111'}">${r.n}</text>`);
@@ -197,11 +210,12 @@ export function lamina(estado, opciones = {}) {
   o.push(`<text x="${lx + 10}" y="${ly + 1}" font-size="2.2" fill="#111">h: altura del foco</text>`); ly += 6;
   o.push(`<rect x="${lx}" y="${ly - 2}" width="8" height="4" fill="#ffe9b0" fill-opacity="0.6" stroke="#9a8a5a" stroke-width="0.2"/><text x="${lx + 10}" y="${ly + 1}" font-size="2.2" fill="#111">Haz (50 % del pico)</text>`); ly += 6;
   o.push(`<rect x="${lx}" y="${ly - 2}" width="8" height="4" fill="none" stroke="#7a7f87" stroke-width="0.2" stroke-dasharray="1 0.8"/><text x="${lx + 10}" y="${ly + 1}" font-size="2.2" fill="#111">Campo (10 % del pico)</text>`); ly += 5;
-  for (const t of ['Proyección en planta del cono, con', 'su inclinación y apertura, hasta que', 'el eje toca el suelo o el fondo.', 'No es la zona iluminada sobre', 'las superficies. Sin palas ni cuchillas.']) { o.push(`<text x="${lx}" y="${ly + 1}" font-size="2" fill="#555">${t}</text>`); ly += 3 }
+  for (const t of ['Proyección en planta del cono, con', 'su inclinación y apertura, hasta que', 'el eje toca el suelo o el fondo.', 'No es la zona iluminada sobre', 'las superficies. Sin palas ni cuchillas.', 'Iconos de equipo no a escala.']) { o.push(`<text x="${lx}" y="${ly + 1}" font-size="2" fill="#555">${t}</text>`); ly += 3 }
   ly += 3; o.push(`<text x="${lx}" y="${ly}" font-size="2.2" fill="#111">Cotas en metros desde el sujeto.</text>`); ly += 3.2;
   o.push(`<text x="${lx}" y="${ly}" font-size="2.2" fill="#111">Cuadrícula de 0,5 m.</text>`); ly += 6;
-  o.push(`<rect x="${lx}" y="${ly}" width="${s}" height="1.4" fill="#111"/><rect x="${lx + s}" y="${ly}" width="${s}" height="1.4" fill="#fff" stroke="#111" stroke-width="0.25"/>`);
-  o.push(`<text x="${lx}" y="${ly + 4.4}" font-size="2.2" fill="#111">0</text><text x="${lx + s}" y="${ly + 4.4}" font-size="2.2" text-anchor="middle" fill="#111">1</text><text x="${lx + 2 * s}" y="${ly + 4.4}" font-size="2.2" text-anchor="middle" fill="#111">2 m</text>`);
+  const tramo = 2*s > A4.w-M-lx-2 ? .5 : 1, ss=s*tramo;
+  o.push(`<rect x="${lx}" y="${ly}" width="${ss}" height="1.4" fill="#111"/><rect x="${lx + ss}" y="${ly}" width="${ss}" height="1.4" fill="#fff" stroke="#111" stroke-width="0.25"/>`);
+  o.push(`<text x="${lx}" y="${ly + 4.4}" font-size="2.2" fill="#111">0</text><text x="${lx + ss}" y="${ly + 4.4}" font-size="2.2" text-anchor="middle" fill="#111">${fmt(tramo,tramo===.5?1:0)}</text><text x="${lx + 2 * ss}" y="${ly + 4.4}" font-size="2.2" text-anchor="middle" fill="#111">${2*tramo} m</text>`);
   o.push(`<text x="${lx}" y="${ly + 9}" font-size="3.2" font-weight="700" fill="#111">Escala 1:${escala}</text>`);
 
   // Ficha técnica.
@@ -210,12 +224,12 @@ export function lamina(estado, opciones = {}) {
   const cols = [['Nº', 6, 'c'], ['Nombre', 21, 'l'], ['Tipo', 18, 'l'], ['Estado', 12, 'l'], ['Alt. (m)', 11, 'r'], ['D. suj. (m)', 13, 'r'], ['D. fondo (m)', 14, 'r'], ['Pan (°)', 10, 'r'], ['Tilt (°)', 10, 'r'], ['Dim. (%)', 11, 'r'], ['CCT (K)', 11, 'r'], ['Filtro', 20, 'l'], ['Accesorios', 21, 'l'], ['E (lx)', 10, 'r']];
   const total = cols.reduce((a, q) => a + q[1], 0), k = (A4.w - 2 * M) / total, rh = Math.min(6, (A4.h - 34 - ty - 22) / Math.max(1, filas.length + 1));
   let yy = ty + 3, xx = M;
-  o.push(`<rect x="${M}" y="${yy}" width="${A4.w - 2 * M}" height="${rh}" fill="#1b1f24"/>`);
+  o.push(`<rect x="${M}" y="${yy}" width="${A4.w - 2 * M}" height="${rh}" fill="#234957"/>`);
   for (const [t, w, al] of cols) { const tx = al === 'r' ? xx + w * k - 1 : al === 'c' ? xx + w * k / 2 : xx + 1; o.push(`<text x="${tx.toFixed(2)}" y="${(yy + rh * 0.66).toFixed(2)}" font-size="2" font-weight="700" text-anchor="${al === 'r' ? 'end' : al === 'c' ? 'middle' : 'start'}" fill="#fff">${t}</text>`); xx += w * k }
   const corta = (t, w) => cortaMm(t, w * k, 2.2);
   filas.forEach((r, i) => {
     yy += rh; xx = M; if (i % 2) o.push(`<rect x="${M}" y="${yy}" width="${A4.w - 2 * M}" height="${rh}" fill="#f2f3f5"/>`);
-    const vals = [r.n, r.nombre, r.tipo, r.on ? 'encendida' : 'apagada', fmt(r.altura), fmt(r.dSujeto), fmt(r.dFondo), fmt(r.pan, 0), fmt(r.tilt, 0), fmt(r.dimmer, 0), Math.round(r.cct), r.filtro, r.accesorios, r.E == null ? '—' : r.E < 1 ? '<1' : Math.round(r.E)];
+    const vals = [r.n, r.nombre, r.tipo, r.on ? 'encendida' : 'apagada', fmt(r.altura), fmt(r.dSujeto), fmt(r.dFondo), fmt(r.pan, 0), fmt(r.tilt, 0), fmt(r.dimmer, 0), Math.round(r.cct), r.filtro, r.accesorios, r.E == null ? '—' : r.E === 0 ? '0' : r.E < 1 ? '<1' : Math.round(r.E)];
     cols.forEach(([, w, al], j) => { const tx = al === 'r' ? xx + w * k - 1 : al === 'c' ? xx + w * k / 2 : xx + 1; o.push(`<text x="${tx.toFixed(2)}" y="${(yy + rh * 0.66).toFixed(2)}" font-size="2.2" text-anchor="${al === 'r' ? 'end' : al === 'c' ? 'middle' : 'start'}" fill="${r.on || j === 0 ? '#111' : '#888'}">${esc(corta(vals[j], w))}</text>`); xx += w * k });
   });
   o.push(`<line x1="${M}" y1="${yy + rh}" x2="${A4.w - M}" y2="${yy + rh}" stroke="#111" stroke-width="0.3"/>`);
@@ -235,7 +249,7 @@ export function lamina(estado, opciones = {}) {
     if (opciones.observaciones) o.push(`<text x="${M}" y="${oy0 + 9}" font-size="2.8" fill="#111">${esc(cortaMm(opciones.observaciones, cw, 2.8))}</text>`);
   }
   o.push(`<rect x="${M}" y="${cy}" width="${cw}" height="16" fill="none" stroke="#111" stroke-width="0.4"/>`);
-  const celdas = [['Alumno/a', opciones.alumno || ''], ['Práctica', opciones.titulo || ''], ['Fecha', opciones.fecha || ''], ['Escala', '1:' + escala], ['Laboratorio', 'MTA LAB · 2.2 Iluminación']];
+  const celdas = [['Alumno/a', opciones.alumno || ''], ['Práctica', opciones.titulo || ''], ['Fecha', opciones.fecha || ''], ['Escala', '1:' + escala], ['Plano / laboratorio', 'LX-01 · MTA LAB 2.2']];
   const anchos = [0.24, 0.26, 0.12, 0.1, 0.28]; let cx = M;
   celdas.forEach(([t, v], i) => {
     const w = anchos[i] * cw; if (i) o.push(`<line x1="${cx}" y1="${cy}" x2="${cx}" y2="${cy + 16}" stroke="#111" stroke-width="0.3"/>`);
