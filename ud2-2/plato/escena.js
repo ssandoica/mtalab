@@ -5,6 +5,7 @@
 // Sombras: VSM con desenfoque según el tamaño aparente de la fuente (aproximación documentada).
 import * as T from '../comun3d/vendor/three-mtalab.js';
 import * as F from './fisica.js';
+import { materiales, malla, estudio, peana, pieTripode, cuerpo, horquilla, crearPalas, orientarPalas, bastidorDifusor, panelRebote, materialHaz } from './atrezo.js';
 
 export { T };
 const rad = d => d * Math.PI / 180;
@@ -29,125 +30,8 @@ export const MODELOS = {
 export const MATERIALES = { original: 'Original', escayola: 'Blanco mate (escayola)', gris: 'Gris neutro mate' };
 const ALTURA_PEANA = 1.1; // la base de cada modelo se apoya aquí; la cara queda hacia 1,4-1,6 m
 
-// ---------- materiales del plató ----------
-const M = {};
-function mats() {
-  if (M.ok) return M;
-  Object.assign(M, {
-    ok: true,
-    suelo: new T.MeshStandardMaterial({ color: '#3a3b3d', roughness: 0.9 }),
-    papel: new T.MeshStandardMaterial({ color: '#b9bbbd', roughness: 0.95 }),
-    negro: new T.MeshStandardMaterial({ color: '#1b1c1e', roughness: 0.55, metalness: 0.3 }),
-    grafito: new T.MeshStandardMaterial({ color: '#2f3135', roughness: 0.5, metalness: 0.4 }),
-    acero: new T.MeshStandardMaterial({ color: '#8e949b', roughness: 0.35, metalness: 0.8 }),
-    naranja: new T.MeshStandardMaterial({ color: '#ff8a2a', roughness: 0.5 }),
-    pala: new T.MeshStandardMaterial({ color: '#222326', roughness: 0.6, metalness: 0.3, side: T.DoubleSide }),
-    haz: new T.MeshBasicMaterial({ color: '#ffd9a8', transparent: true, opacity: 0.08, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, toneMapped: false }),
-  });
-  return M;
-}
-function malla(geo, mat, padre, sombra = true) { const m = new T.Mesh(geo, mat); m.castShadow = sombra; m.receiveShadow = true; if (padre) padre.add(m); return m }
-
-// ---------- plató: suelo y fondo continuo de papel ----------
-function fondoContinuo() {
-  const g = new T.Group(); const m = mats();
-  malla(new T.PlaneGeometry(14, 12).rotateX(-Math.PI / 2).translate(0, 0, 1), m.suelo, g, false);
-  const zPared = -2.5, R = 0.7, pts = [[1.2, 0.002]];
-  for (let i = 0; i <= 16; i++) { const t = i / 16 * Math.PI / 2; pts.push([zPared + R - Math.sin(t) * R, 0.002 + R - Math.cos(t) * R]) }
-  pts.push([zPared, 3.0]);
-  const ancho = 3.6, pos = [], idx = [];
-  pts.forEach(([z, y], i) => { pos.push(-ancho / 2, y, z, ancho / 2, y, z); if (i) { const a = 2 * i - 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2) } });
-  const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
-  malla(geo, m.papel, g, false).name = 'papel';
-  for (const x of [-ancho / 2 - 0.08, ancho / 2 + 0.08]) {
-    malla(new T.CylinderGeometry(0.018, 0.018, 3.15, 10).translate(x, 1.575, zPared - 0.05), m.acero, g);
-    for (const a of [0, 2.1, 4.2]) {
-      const pata = malla(new T.CylinderGeometry(0.012, 0.012, 0.55, 6), m.acero, g);
-      pata.position.set(x + Math.cos(a) * 0.2, 0.12, zPared - 0.05 + Math.sin(a) * 0.2); pata.lookAt(x + Math.cos(a) * 0.45, 0, zPared - 0.05 + Math.sin(a) * 0.45); pata.rotateX(Math.PI / 2);
-    }
-  }
-  malla(new T.CylinderGeometry(0.055, 0.055, ancho + 0.1, 24).rotateZ(Math.PI / 2).translate(0, 3.08, zPared - 0.02), m.papel, g);
-  return g;
-}
-function peana() {
-  const g = new T.Group(), m = mats();
-  malla(new T.CylinderGeometry(0.14, 0.17, ALTURA_PEANA, 6).translate(0, ALTURA_PEANA / 2, 0), m.grafito, g);
-  malla(new T.CylinderGeometry(0.2, 0.2, 0.03, 6).translate(0, ALTURA_PEANA - 0.015, 0), m.negro, g);
-  return g;
-}
-
-// ---------- pie de foco (trípode con columna extensible) ----------
-function pie() {
-  const g = new T.Group(), m = mats();
-  const col = malla(new T.CylinderGeometry(0.016, 0.016, 1, 10).translate(0, 0.5, 0), m.negro, g);
-  malla(new T.CylinderGeometry(0.022, 0.022, 0.5, 10).translate(0, 0.45, 0), m.negro, g);
-  for (let i = 0; i < 3; i++) {
-    const a = i * Math.PI * 2 / 3, pata = malla(new T.CylinderGeometry(0.011, 0.011, 0.6, 6), m.negro, g);
-    pata.position.set(Math.cos(a) * 0.2, 0.22, Math.sin(a) * 0.2); pata.lookAt(Math.cos(a) * 0.45, 0, Math.sin(a) * 0.45); pata.rotateX(Math.PI / 2);
-  }
-  return { g, col };
-}
-
-// ---------- cuerpos de las luminarias (local: +z = dirección del haz, origen en el eje de la horquilla) ----------
-function cuerpo(tipo, lentes) {
-  const g = new T.Group(), m = mats(); const cat = F.FOCOS[tipo];
-  const lenteMat = () => { const l = new T.MeshStandardMaterial({ color: '#cfd6da', roughness: 0.2, emissive: '#fff1dc', emissiveIntensity: 0 }); lentes.push(l); return l };
-  const lente = (r, z, fresnel) => {
-    const L = lenteMat(); malla(new T.CircleGeometry(r, 48).translate(0, 0, z), L, g, false);
-    if (fresnel) for (let k = 1; k < 5; k++) malla(new T.TorusGeometry(r * k / 5, 0.0022, 4, 48).translate(0, 0, z + 0.002), L, g, false);
-  };
-  if (tipo === 'fresnel' || tipo === 'pc') {
-    malla(new T.CylinderGeometry(0.13, 0.12, 0.3, 32).rotateX(Math.PI / 2).translate(0, 0, -0.02), m.grafito, g);
-    malla(new T.BoxGeometry(0.2, 0.05, 0.18).translate(0, 0.145, -0.04), m.negro, g);
-    malla(new T.TorusGeometry(0.12, 0.012, 8, 40).translate(0, 0, 0.13), m.negro, g);
-    lente(0.105, 0.135, tipo === 'fresnel');
-    malla(new T.CylinderGeometry(0.012, 0.012, 0.06, 8).translate(0, -0.15, -0.05), m.naranja, g); // mando del carro
-  } else if (tipo === 'par') {
-    malla(new T.CylinderGeometry(0.125, 0.125, 0.38, 32, 1, true).rotateX(Math.PI / 2), m.negro, g);
-    malla(new T.CircleGeometry(0.125, 32).rotateY(Math.PI).translate(0, 0, -0.19), m.negro, g);
-    malla(new T.TorusGeometry(0.125, 0.01, 8, 40).translate(0, 0, 0.19), m.negro, g);
-    lente(0.115, 0.16, false);
-  } else if (tipo === 'recorte') {
-    malla(new T.SphereGeometry(0.13, 32, 16).scale(1, 1, 0.9).translate(0, 0, -0.18), m.grafito, g);
-    malla(new T.CylinderGeometry(0.075, 0.09, 0.3, 28).rotateX(Math.PI / 2).translate(0, 0, 0.05), m.grafito, g);
-    malla(new T.CylinderGeometry(0.085, 0.085, 0.24, 28).rotateX(Math.PI / 2).translate(0, 0, 0.3), m.negro, g);
-    lente(0.075, 0.42, false);
-    for (const [x, y] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) malla(new T.BoxGeometry(x ? 0.05 : 0.012, y ? 0.05 : 0.012, 0.012).translate(x * 0.115, y * 0.115, 0.02), m.naranja, g);
-  } else if (tipo === 'butanito') {
-    malla(new T.BoxGeometry(0.2, 0.17, 0.15).translate(0, 0, -0.04), m.grafito, g);
-    malla(new T.CylinderGeometry(0.1, 0.05, 0.08, 24, 1, true).rotateX(-Math.PI / 2).translate(0, 0, 0.07), m.acero, g);
-    malla(new T.CylinderGeometry(0.008, 0.008, 0.09, 8).rotateZ(Math.PI / 2).translate(0, 0, 0.07), lenteMat(), g, false);
-  } else if (tipo === 'panel') {
-    malla(new T.BoxGeometry(cat.ancho + 0.04, cat.alto + 0.04, 0.05).translate(0, 0, -0.03), m.grafito, g);
-    malla(new T.PlaneGeometry(cat.ancho, cat.alto), lenteMat(), g, false);
-  }
-  return g;
-}
-function horquilla(tipo) {
-  const g = new T.Group(), m = mats(), w = tipo === 'panel' ? F.FOCOS.panel.ancho / 2 + 0.05 : 0.15, h = 0.2;
-  malla(new T.BoxGeometry(0.02, h, 0.03).translate(w, -h / 2 + 0.02, 0), m.negro, g);
-  malla(new T.BoxGeometry(0.02, h, 0.03).translate(-w, -h / 2 + 0.02, 0), m.negro, g);
-  malla(new T.BoxGeometry(2 * w + 0.02, 0.02, 0.03).translate(0, -h + 0.02, 0), m.negro, g);
-  return g;
-}
-// Palas: cuatro hojas articuladas en el borde de la boca. 'der' es la derecha vista desde detrás del foco (-x local).
-function crearPalas(tipo) {
-  const cat = F.FOCOS[tipo], m = mats(), g = new T.Group(), hojas = {};
-  const zBoca = tipo === 'panel' ? 0.005 : 0.14;
-  const def = { sup: [0, 1], inf: [0, -1], der: [-1, 0], izq: [1, 0] };
-  for (const [lado, [sx, sy]] of Object.entries(def)) {
-    const R = cat.extensa ? (sy ? cat.alto / 2 : cat.ancho / 2) : cat.apertura / 2 + 0.03;
-    const largo = cat.extensa ? (sy ? cat.ancho : cat.alto) : cat.apertura + 0.06;
-    const bisagra = new T.Group(); bisagra.position.set(sx * R, sy * R, zBoca);
-    bisagra.rotation.z = sy ? (sy > 0 ? 0 : Math.PI) : (sx > 0 ? -Math.PI / 2 : Math.PI / 2);
-    const hoja = malla(new T.PlaneGeometry(largo, F.PALA_LARGO).translate(0, F.PALA_LARGO / 2, 0), m.pala, bisagra, false);
-    g.add(bisagra); hojas[lado] = hoja;
-  }
-  return { grupo: g, hojas };
-}
-// beta 90: hoja plegada hacia fuera; 0: paralela al eje; -90: cerrada sobre la boca
-function orientarPalas(p, palas) { for (const [lado, hoja] of Object.entries(p.hojas)) hoja.rotation.x = rad(90 - Math.max(-90, Math.min(90, palas?.[lado] ?? 90))) }
-
+// ---------- atrezo (aspecto) ----------
+// Estudio, soportes, cuerpos de luminaria, palas y accesorios viven en atrezo.js. Aquí solo se colocan.
 // ---------- textura de perfil (map) calculada con la física ----------
 // Se muestrea fisica.intensidadEfectiva() a la distancia del sujeto: así el render incluye palas (también las
 // del panel), cuchillas, snoot, difusor y el tamaño real del panel, igual que el fotómetro.
@@ -202,20 +86,20 @@ class Luminaria {
   }
   construir(tipo) {
     this.raiz.traverse(o => { if (o.isMesh) o.geometry.dispose() }); this.lentes.forEach(l => l.dispose()); this.raiz.clear(); this.lentes = []; this.tipo = tipo;
-    this.pie = pie(); this.raiz.add(this.pie.g);
+    this.pie = pieTripode(this.raiz, [0, 0, 0], 0);
     this.cuerpoG = new T.Group(); this.cuerpoG.add(cuerpo(tipo, this.lentes));
     this.palas = F.FOCOS[tipo].palas ? crearPalas(tipo) : null; if (this.palas) this.cuerpoG.add(this.palas.grupo);
     this.giro = new T.Group(); this.giro.add(horquilla(tipo), this.cuerpoG); this.raiz.add(this.giro);
-    this.haz = new T.Mesh(new T.ConeGeometry(1, 1, 48, 1, true).translate(0, -0.5, 0).rotateX(-Math.PI / 2), mats().haz); this.raiz.add(this.haz);
-    this.difusor = new T.Group(); const marco = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshStandardMaterial({ color: '#f3f1ea', roughness: 1, transparent: true, opacity: 0.55, side: T.DoubleSide, depthWrite: false }));
-    const borde = new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(1, 1, 0.001)), new T.LineBasicMaterial({ color: '#2a2b2e' })); this.difusor.add(marco, borde); this.difusor.visible = false; this.raiz.add(this.difusor); this.difusorMat = marco.material;
+    this.haz = new T.Mesh(new T.ConeGeometry(1, 1, 48, 1, true).translate(0, -0.5, 0).rotateX(-Math.PI / 2), this.v.matHaz); this.raiz.add(this.haz);
+    const b = bastidorDifusor(); this.difusor = b.g; this.difusorTela = b.tela; this.difusor.visible = false; this.raiz.add(this.difusor);
+    this.pieDifusor = pieTripode(this.raiz, [0, 0, 0], 0); this.pieDifusor.g.visible = false;
     // Las piezas del propio foco no proyectan sombra: la luz sale de dentro de la carcasa y se taparía a sí misma.
     this.raiz.traverse(o => { if (o.isMesh) o.castShadow = false });
   }
   actualizar(f) {
     if (this.tipo !== f.tipo) this.construir(f.tipo);
     const on = f.encendida !== false && (f.nivel ?? 100) > 0, [x, y, z] = f.pos, a = F.vec.norm(F.vec.sub(f.apunta, f.pos));
-    this.pie.g.position.set(x, 0, z); this.pie.col.scale.y = Math.max(0.3, y - 0.2);
+    this.pie.g.position.set(x, 0, z); this.pie.ajustar(y - (f.tipo === 'panel' ? 0.3 : 0.26));
     this.giro.position.set(x, y, z); this.giro.rotation.set(0, Math.atan2(a[0], a[2]), 0);
     this.cuerpoG.rotation.set(-Math.asin(Math.max(-1, Math.min(1, a[1]))), 0, 0);
     if (this.palas) orientarPalas(this.palas, f.palas);
@@ -229,7 +113,8 @@ class Luminaria {
     const c = F.colorLuz(f), g = this.v.ganancias; this.luz.color.setRGB(c[0] * g[0], c[1] * g[1], c[2] * g[2], T.LinearSRGBColorSpace);
     for (const l of this.lentes) l.emissive.setRGB(Math.min(1, c[0] * g[0] / 2), Math.min(1, c[1] * g[1] / 2), Math.min(1, c[2] * g[2] / 2), T.LinearSRGBColorSpace);
     const md = f.modificador, dif = md && F.DIFUSORES[md.tipo] && F.admite(f.tipo, md.tipo);
-    this.difusor.visible = !!dif; if (dif) { const t = md.tam ?? 1; this.difusor.position.set(...F.vec.add(f.pos, F.vec.mul(a, md.distancia ?? 0.6))); this.difusor.lookAt(...f.pos); this.difusor.scale.set(t, t, 1); this.difusorMat.opacity = md.tipo === 'seda' ? 0.75 : 0.45 }
+    this.difusor.visible = this.pieDifusor.g.visible = !!dif;
+    if (dif) { const t = md.tam ?? 1, c = F.vec.add(f.pos, F.vec.mul(a, md.distancia ?? 0.6)); this.difusor.position.set(...c); this.difusor.lookAt(...f.pos); this.difusor.scale.set(t, t, 1); this.difusorTela.material.opacity = md.tipo === 'seda' ? 0.8 : 0.45; this.pieDifusor.g.position.set(c[0], 0, c[2]); this.pieDifusor.ajustar(c[1] - t / 2) }
     const tam = F.tamanoAparente(f, this.v.centro);
     this.luz.shadow.radius = Math.min(6, 1.5 + tam * 0.4); this.luz.shadow.blurSamples = 16;
     // Fuente grande (panel o difusor que dispersa mucho): la luz se reparte en 4 puntos de la superficie emisora
@@ -252,16 +137,14 @@ class Luminaria {
 // ---------- rebote: panel visible y fuente secundaria lambertiana (un solo rebote, como en fisica.js) ----------
 class Rebote {
   constructor(v) {
-    this.v = v; this.malla = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9, side: T.DoubleSide }));
-    this.malla.receiveShadow = true; this.marco = new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(1, 1, 0.001)), new T.LineBasicMaterial({ color: '#333' })); this.malla.add(this.marco);
+    this.v = v; const p = panelRebote(); this.malla = p.g; this.panel = p; this.pie = pieTripode(null, [0, 0, 0], 0); v.scene.add(this.pie.g);
     this.mapa = mapaCoseno(); this.emisor = new Emisor(v.scene); v.scene.add(this.malla);
   }
   actualizar(rb, luminarias) {
-    const on = rb && rb.activo !== false; this.malla.visible = on; if (!on) { this.emisor.ajustar(0); return }
+    const on = rb && rb.activo !== false; this.malla.visible = this.pie.g.visible = on; if (!on) { this.emisor.ajustar(0); return }
     const R = F.REBOTES[rb.tipo], n = F.vec.norm(rb.normal);
     this.malla.position.set(...rb.pos); this.malla.lookAt(...F.vec.add(rb.pos, n)); this.malla.scale.set(rb.ancho, rb.alto, 1);
-    this.malla.material.color.setRGB(...(rb.tipo === 'oro' ? [0.95, 0.75, 0.4] : rb.tipo === 'plata' ? [0.85, 0.87, 0.9] : [0.95, 0.95, 0.93]));
-    this.malla.material.metalness = rb.tipo === 'blanco' ? 0 : 0.6; this.malla.material.roughness = rb.tipo === 'blanco' ? 0.95 : 0.45;
+    this.panel.ponerTipo(rb.tipo); this.pie.g.position.set(rb.pos[0], 0, rb.pos[2]); this.pie.ajustar(rb.pos[1] - rb.alto / 2 * Math.abs(n[1] < 0.9 ? 1 : 0));
     let Ein = 0; const cin = [0, 0, 0];
     for (const f of luminarias) { const E = F.iluminanciaFoco(f, rb.pos, n), c = F.colorLuz(f); Ein += E; for (let i = 0; i < 3; i++) cin[i] += E * c[i] }
     if (Ein > 0) for (let i = 0; i < 3; i++) cin[i] /= Ein; else cin.fill(1); // el rebote devuelve el color de la luz que recibe, teñido por su superficie
@@ -270,7 +153,7 @@ class Rebote {
     const g = this.v.ganancias, col = new T.Color().setRGB(cin[0] * R.color[0] * g[0], cin[1] * R.color[1] * g[1], cin[2] * R.color[2] * g[2], T.LinearSRGBColorSpace);
     this.emisor.colocar({ centro: F.vec.add(rb.pos, F.vec.mul(n, 0.02)), r, u, ancho: rb.ancho, alto: rb.alto, a: n, angulo: rad(85), I: R.reflectancia * Ein * rb.ancho * rb.alto / Math.PI, color: col, radio: 2 }); // I0 = L·A con L = ρE/π
   }
-  quitar() { this.emisor.quitar(); this.v.scene.remove(this.malla); this.malla.geometry.dispose(); this.malla.material.dispose(); this.mapa.dispose() }
+  quitar() { this.emisor.quitar(); this.v.scene.remove(this.malla, this.pie.g); this.mapa.dispose() }
 }
 
 // ---------- sujeto: carga bajo demanda, escala, encuadre y puntos de medida ----------
@@ -350,17 +233,18 @@ export function crearPlato(host) {
   const camera = new T.PerspectiveCamera(40, 1, 0.05, 60);
   const controls = new T.OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true; controls.dampingFactor = 0.08; controls.maxPolarAngle = Math.PI / 2 - 0.02; controls.minDistance = 0.6; controls.maxDistance = 10;
-  scene.add(fondoContinuo(), peana());
+  scene.add(estudio(), peana(ALTURA_PEANA)); scene.fog = new T.Fog('#0f1113', 9, 18);
   const ambiente = new T.AmbientLight('#ffffff', 0); scene.add(ambiente);
   // Luz de trabajo: solo en la vista del plató, para ver el equipo. No cuenta en el fotómetro ni en la vista de cámara.
   const trabajo = new T.HemisphereLight('#d8dde3', '#2a2b2d', 0); scene.add(trabajo);
+  const techo = new T.DirectionalLight('#e8ecf2', 0); techo.position.set(2, 6, 4); scene.add(techo); // luz de trabajo cenital, solo vista del plató
   const v = { renderer, scene, camera, controls, luminarias: new Map(), vista: 'plato', haces: false, necesita: true, diafragma: 4, ev: 0, centro: F.SUJETO.centro.slice(), ganancias: [1, 1, 1] };
   // Balance de blancos de la cámara: ganancias por canal (verde = 1) para que una fuente a esa temperatura salga neutra.
   v.balance = K => { const w = F.rgbDeCCT(K); v.ganancias = [w[1] / w[0], 1, w[1] / w[2]] };
-  v.sujeto = new Sujeto(v); v.rebote = new Rebote(v);
+  v.matHaz = materialHaz(); v.sujeto = new Sujeto(v); v.rebote = new Rebote(v);
   v.ponerVista = (nombre) => {
     v.vista = nombre; const c = new T.Vector3(...v.centro), alto = v.sujeto.alto || 0.5;
-    if (nombre === 'plato') { camera.fov = 45; camera.position.set(3.4, 2.3, 1.6); controls.target.set(-0.2, 1.2, -0.4) }
+    if (nombre === 'plato') { camera.fov = 42; camera.position.set(3.7, 3.0, 2.3); controls.target.set(-0.35, 1.1, -0.6) }
     else { const ancho = v.sujeto.ancho || alto, base = Math.max(alto, ancho / Math.max(0.6, camera.aspect)), enc = nombre === 'rostro' ? alto * 0.45 : base * 1.25; const t = nombre === 'rostro' ? c : (v.sujeto.medio || c); camera.fov = 2 * Math.atan(enc / 2 / 3) * 180 / Math.PI; camera.position.set(t.x, t.y, c.z + 3); controls.target.copy(t) }
     camera.updateProjectionMatrix(); controls.update(); controls.enabled = nombre === 'plato'; v.necesita = true;
   };
@@ -376,7 +260,7 @@ export function crearPlato(host) {
   v.render = () => {
     const enCamara = v.vista !== 'plato', exp = exposicionRender(v.diafragma) * 2 ** v.ev;
     renderer.toneMappingExposure = exp;
-    trabajo.intensity = enCamara ? 0 : luxCorrecto(v.diafragma) * 0.35;
+    trabajo.intensity = enCamara ? 0 : luxCorrecto(v.diafragma) * 0.5; techo.intensity = enCamara ? 0 : luxCorrecto(v.diafragma) * 0.45;
     for (const L of v.luminarias.values()) { L.haz.visible = v.haces && !enCamara && L.brillo > 0; for (const l of L.lentes) l.emissiveIntensity = L.brillo * 0.9 / exp }
     renderer.render(scene, camera); v.necesita = false;
   };

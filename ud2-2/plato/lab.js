@@ -59,7 +59,7 @@ export function montar(host) {
       <button data-vista="plato" aria-pressed="true">Plató</button><button data-vista="camara" aria-pressed="false">Cámara</button><button data-vista="rostro" aria-pressed="false">Rostro</button></div>
      <label class="pl-chk"><input type="checkbox" data-k="haces"> Haces</label>
      <label class="pl-chk"><input type="checkbox" data-k="limpio"> Imagen limpia</label></div>
-    <div class="pl-hud" aria-live="polite"></div></div>
+    <div class="pl-hud"></div><div class="pl-live" aria-live="polite"></div></div>
    <div class="pl-side">
     <div class="pl-block"><h3>Sujeto</h3>
      <label class="pl-sel">Modelo <select data-k="modelo">${Object.entries(MODELOS).map(([k, m]) => `<option value="${k}">${m.nombre}</option>`).join('')}</select></label>
@@ -108,7 +108,10 @@ export function montar(host) {
    </div></div></div>`;
   const $ = s => host.querySelector(s), $$ = s => [...host.querySelectorAll(s)];
   let v;
-  try { v = crearPlato($('.pl-canvasbox')) } catch (e) { $('.pl-canvasbox').innerHTML = '<p class="pl-error">Este navegador no puede mostrar el plató 3D (WebGL no disponible).</p>' }
+  try { v = crearPlato($('.pl-canvasbox')) } catch (e) {
+    console.error(e); const gl = (() => { try { return !!document.createElement('canvas').getContext('webgl2') } catch { return false } })();
+    $('.pl-canvasbox').innerHTML = gl ? '<p class="pl-error">No se ha podido montar el plató 3D. Recarga la página; si sigue fallando, avisa al profesor.</p>' : '<p class="pl-error">Este navegador no puede mostrar el plató 3D (WebGL no disponible). El fotómetro y la gráfica siguen funcionando.</p>';
+  }
   let estado = estadoBase(), sel = 'clave', medida = { fuente: 'todas', punto: 'sujeto' }, oyentes = new Set(), listo = Promise.resolve(), corte = 'horizontal', genModelo = 0, vivo = true, cargando = false;
   const ac = new AbortController(), opt = { signal: ac.signal };
   const col = new Map(); // colocación (azimut, distancia, altura, pan, tilt) por luminaria
@@ -133,6 +136,7 @@ export function montar(host) {
     $('[data-o=f]').textContent = L.texto; $('[data-o=lux]').textContent = E > 0 && E < 1 ? '<1 lx' : fmt(E) + ' lx';
     const r = F.metricas(estado).relacion, q = x => x.valor == null ? (x.estado === 'sin lectura' ? 'sin lectura' : 'falta luz') : fmt(x.valor, 2) + ':1 · ' + fmt(x.pasos, 2) + ' pasos';
     $('[data-o=ratio]').innerHTML = `Clave/relleno (cada una sola): <b>${q(r.fuentes)}</b><br>ASC (clave+relleno)/relleno: <b>${q(r.asc)}</b><br>Mejilla de luz/sombra: <b>${q(r.mejillas)}</b>`;
+    $('.pl-live').innerHTML = `<b>${L.texto}</b> · ${$('[data-o=lux]').textContent}<br>K/F ${r.fuentes.valor == null ? '—' : fmt(r.fuentes.valor, 2) + ':1'}`;
     const ok = luxCorrecto(estado.camara.diafragma) / 2 ** estado.camara.ev;
     $('.pl-hud').textContent = `${MODELOS[estado.modelo].nombre} · cámara f/${String(estado.camara.diafragma).replace('.', ',')}${estado.camara.ev ? ' ' + (estado.camara.ev > 0 ? '+' : '') + fmt(estado.camara.ev, 1) + ' EV' : ''} → ${fmt(ok)} lx dan gris medio` + (v?.vista === 'plato' ? ' · vista del plató con luz de trabajo (no cuenta en el fotómetro)' : '') + (cargando ? ' · cargando modelo…' : '');
   }
