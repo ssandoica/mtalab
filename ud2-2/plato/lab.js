@@ -80,8 +80,9 @@ export function montar(host) {
      <div class="pl-row pl-ancho" data-solo="personas"><span>Separación</span><input type="range" data-sep min="0.6" max="2" step="0.05" aria-label="Separación entre personas"><output></output></div>
      <p class="pl-note pl-ancho">El giro solo mueve el sujeto: las luces se quedan donde están. Las luces vinculadas al sujeto y el rebote lo acompañan; las vinculadas al fondo permanecen en su sitio. El fotómetro no cuenta la luz que rebota en el fondo.</p></div>
     <div class="pl-block"><h3>Luminaria</h3>
-     <label class="pl-sel">Editar foco <select data-k="seleccionLum" aria-label="Luminaria seleccionada"></select></label>
-     <div class="pl-seg"><label class="pl-sel">Añadir luminaria <select data-k="addLum"><option value="">+ Añadir…</option><option value="relleno">Relleno</option><option value="contraluz">Contraluz</option><option value="fondo">Fondo</option><option value="lateral">Lateral</option><option value="cenital">Cenital</option><option value="extra">Otra luminaria</option></select></label><button type="button" data-del-lum>Eliminar luminaria</button></div>
+     <div class="pl-focos" role="group" aria-label="Focos del plató" data-o="focos"></div>
+     <p class="pl-note">Pulsa un foco para editarlo. En la vista Plató también puedes hacer clic sobre él y arrastrarlo; los deslizadores sirven para afinar las distancias.</p>
+     <div class="pl-gestion"><select data-k="addLum" aria-label="Añadir luminaria"><option value="">+ Añadir luminaria…</option><option value="relleno">Relleno</option><option value="contraluz">Contraluz</option><option value="fondo">Fondo</option><option value="lateral">Lateral</option><option value="cenital">Cenital</option><option value="extra">Otra luminaria</option></select><button type="button" data-del-lum title="Eliminar el foco seleccionado">Eliminar</button></div>
      <label class="pl-sel" data-extra-name>Nombre <input type="text" data-k="nombreLum" maxlength="36"></label>
      <label class="pl-chk"><input type="checkbox" data-f="encendida"> Encendida</label>
      <label class="pl-sel">Tipo <select data-f="tipo">${Object.entries(TIPOS).map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select></label>
@@ -146,15 +147,23 @@ export function montar(host) {
   let siguienteLum = 1;
   const nombreLum = f => f.nombre || ETIQ[f.id] || f.id;
   function sincronizarLuces() {
-    const tabs = $('[data-k=seleccionLum]'), select = $('[data-m=fuente]');
-    const firma = JSON.stringify(estado.luminarias.map(f => [f.id, nombreLum(f)]));
-    if (tabs.dataset.firma !== firma) {
-      tabs.replaceChildren(...estado.luminarias.map(f => new Option(nombreLum(f), f.id)));
+    const focos = $('[data-o=focos]'), select = $('[data-m=fuente]');
+    // Un botón por foco, con un punto del color de su luz (gris si está apagado) y su tipo debajo.
+    const firma = JSON.stringify(estado.luminarias.map(f => [f.id, nombreLum(f), f.tipo, f.encendida !== false && (f.nivel ?? 100) > 0, f.cct, f.filtro]));
+    if (focos.dataset.firma !== firma) {
+      focos.replaceChildren(...estado.luminarias.map(f => {
+        const b = document.createElement('button'); b.type = 'button'; b.dataset.lum = f.id;
+        const on = f.encendida !== false && (f.nivel ?? 100) > 0, c = F.colorLuz(f), m = Math.max(...c, 1e-6);
+        const punto = document.createElement('i'); punto.style.background = on ? `rgb(${c.map(x => Math.round(255 * Math.pow(x / m, 1 / 2.2))).join(',')})` : '#4a4f58';
+        const nombre = document.createElement('b'); nombre.textContent = nombreLum(f);
+        const tipo = document.createElement('small'); tipo.textContent = (F.FOCOS[f.tipo]?.nombre || f.tipo).replace(/ \(.*\)/, '') + (on ? '' : ' · apagado');
+        b.append(punto, nombre, tipo); b.title = 'Editar ' + nombreLum(f); return b }));
       select.replaceChildren(new Option('Todas las luces', 'todas'), ...estado.luminarias.map(f => new Option('Solo ' + nombreLum(f), f.id)));
-      tabs.dataset.firma = firma;
+      focos.dataset.firma = firma;
     }
     if (medida.fuente !== 'todas' && !lum(medida.fuente)) medida.fuente = 'todas';
-    tabs.value = sel; select.value = medida.fuente;
+    for (const b of focos.children) b.setAttribute('aria-pressed', String(b.dataset.lum === sel));
+    select.value = medida.fuente;
     const extra = sel !== 'clave'; $('[data-del-lum]').disabled = !extra; $('[data-extra-name]').hidden = !extra;
     const n = $('[data-k=nombreLum]'); if (document.activeElement !== n) n.value = nombreLum(lum(sel));
   }
@@ -323,6 +332,30 @@ export function montar(host) {
     else if (d.m) { medida[d.m] = t.value; leer(); return }
     cambio();
   }, opt);
+  // Vista Plató: clic sobre un foco para seleccionarlo y arrastrar para moverlo por el plató a la misma altura.
+  // Al empezar sobre un foco se desactiva el giro de la vista; los deslizadores se actualizan al mover.
+  { const caja = $('.pl-canvasbox'); let arr = null, pend = 0, cuadro = 0;
+    const ndc = e => { const r = caja.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1] };
+    caja.addEventListener('pointerdown', e => {
+      if (!v || v.vista !== 'plato' || e.button !== 0) return;
+      const id = v.focoEn(...ndc(e)); if (!id || !lum(id)) return;
+      arr = { id, x: e.clientX, y: e.clientY, movido: false }; v.controls.enabled = false; caja.setPointerCapture(e.pointerId);
+      if (sel !== id) { sel = id; pintar() }
+    }, { ...opt, capture: true });
+    caja.addEventListener('pointermove', e => {
+      if (!v || v.vista !== 'plato') return;
+      if (!arr) { if (!pend && !e.buttons) pend = requestAnimationFrame(() => { pend = 0; caja.style.cursor = v.focoEn(...ndc(e)) ? 'grab' : '' }); return }
+      if (!arr.movido && Math.hypot(e.clientX - arr.x, e.clientY - arr.y) < 4) return;
+      arr.movido = true; caja.style.cursor = 'grabbing';
+      const f = lum(arr.id), k = col.get(arr.id), p = f && k && v.puntoPlano(...ndc(e), f.pos[1]); if (!p) return;
+      const x = clamp(p[0], -3.5, 3.5), z = clamp(p[1], PAPEL.zPared + 0.15, 4.2);
+      if (k.referencia === 'fondo') { k.lateral = x; k.alFondo = z - PAPEL.zPared }
+      else { const c = centro(), dx = x - c[0], dz = z - c[2]; k.azimut = deg(Math.atan2(dx, dz)); k.distancia = clamp(Math.hypot(dx, dz), 0.6, 4) }
+      aplicarColocacion(f, centro(), k);
+      if (!cuadro) cuadro = requestAnimationFrame(() => { cuadro = 0; cambio() });
+    }, opt);
+    const soltar = e => { if (!arr) return; if (v) v.controls.enabled = true; try { caja.releasePointerCapture(e.pointerId) } catch {} caja.style.cursor = 'grab'; const movido = arr.movido; arr = null; if (movido) cambio() };
+    caja.addEventListener('pointerup', soltar, opt); caja.addEventListener('pointercancel', soltar, opt); }
   host.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.vista) { $$('[data-vista]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); v?.ponerVista(b.dataset.vista) }

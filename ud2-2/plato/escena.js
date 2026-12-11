@@ -6,7 +6,7 @@
 import * as T from '../comun3d/vendor/three-mtalab.js';
 import * as F from './fisica.js';
 import { DISPOSICIONES, montarDisposicion } from './personas.js';
-import { materiales, malla, estudio, peana, pieTripode, cuerpo, horquilla, crearPalas, orientarPalas, bastidorDifusor, panelRebote, materialHaz } from './atrezo.js';
+import { materiales, malla, estudio, peana, pieTripode, cuerpo, horquilla, crearPalas, orientarPalas, bastidorDifusor, panelRebote, materialHaz, PAPEL } from './atrezo.js';
 
 export { T };
 const rad = d => d * Math.PI / 180;
@@ -25,7 +25,7 @@ export const MODELOS = {
   marble_bust_01: { nombre: 'Busto romano', archivo: 'marble_bust_01/marble_bust_01_1k.gltf', altura: 0.52, cara: 0.66, giro: -12 },
   lion_head: { nombre: 'León', archivo: 'lion_head/lion_head_1k.gltf', altura: 0.46, cara: 0.55, giro: 0 },
   mothman: { nombre: 'Mothman', archivo: 'mothman/mothman.glb', altura: 0.75, cara: 0.80, giro: 0 },
-  mammoth: { nombre: 'Mamut', archivo: 'mammoth/mammoth.glb', altura: 0.6, cara: 0.62, giro: 0 },
+  mammoth: { nombre: 'Mamut', archivo: 'mammoth/mammoth.glb', altura: 0.6, cara: 0.62, giro: 0, rostro: { alto: 0.56, encuadre: 0.75 } }, // la cabeza con trompa y colmillos ocupa más que una cara
   velociraptor: { nombre: 'Velociraptor', archivo: 'velociraptor/velociraptor.glb', altura: 0.75, cara: 0.85, giro: -60 }
 };
 // Colores de papel de fondo. Solo cambian el aspecto: el fotómetro no cuenta la luz que rebota en el fondo.
@@ -40,9 +40,24 @@ const ALTURA_PEANA = 1.1; // la base de cada modelo se apoya aquí; la cara qued
 // ---------- textura de perfil (map) calculada con la física ----------
 // Se muestrea fisica.intensidadEfectiva() a la distancia del sujeto: así el render incluye palas (también las
 // del panel), cuchillas, snoot, difusor y el tamaño real del panel, igual que el fotómetro.
+// Ángulo (grados) más allá del cual la luminaria ya no da luz apreciable (< 1 % del pico; a la vista no se nota).
+function alcanceAngular(f, D) {
+  const g = { ...f, pos: [0, 0, 0], apunta: [0, 0, 1], nivel: 100 }, { r, u } = F.marco(g); let pico = 0, alcance = 0;
+  const muestras = [];
+  for (let t = 0; t <= 88; t += 1) for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, s = Math.sin(rad(t)), c = Math.cos(rad(t));
+    const d = [r[0] * s * Math.cos(a) + u[0] * s * Math.sin(a), r[1] * s * Math.cos(a) + u[1] * s * Math.sin(a), c]; const I = F.intensidadEfectiva(g, d, D); muestras.push([t, I]); if (I > pico) pico = I }
+  for (const [t, I] of muestras) if (I > pico * 0.01) alcance = Math.max(alcance, t);
+  return alcance;
+}
+// Resolución de las texturas de proyección del recorte con gobo, cuchillas o iris. En pantallas pequeñas basta 1024.
+const RES_VENTANA = typeof matchMedia === 'function' && matchMedia('(max-width: 700px)').matches ? 1024 : 2048;
+let anisotropia = 1;
 function mapaPerfil(f, angulo, D, rapido = false) {
-  const n = F.FOCOS[f.tipo].extensa || f.modificador?.tipo === 'seda' ? 48 : f.tipo === 'recorte' && !rapido ? (f.gobo ? 512 : 256) : 96, data = new Uint8Array(n * n * 4), g = Object.freeze({ ...f, pos: [0, 0, 0], apunta: [0, 0, 1], nivel: 100 });
-  const tn = Math.tan(angulo), { r, u } = F.marco(g), vals = new Float32Array(n * n); let max = 0;
+  const cat = F.FOCOS[f.tipo], g = Object.freeze({ ...f, pos: [0, 0, 0], apunta: [0, 0, 1], nivel: 100 });
+  const tn = Math.tan(angulo), { r, u } = F.marco(g);
+  const ventana = !!cat.cuchillas && (f.gobo || f.cuchillas || f.iris > 0) && !(f.modificador?.tipo === 'seda');
+  if (ventana) return mapaVentana(g, tn, r, u, D, rapido);
+  const n = cat.extensa || f.modificador?.tipo === 'seda' ? 48 : cat.cuchillas && !rapido ? 256 : 96, data = new Uint8Array(n * n * 4), vals = new Float32Array(n * n); let max = 0;
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const x = ((i + 0.5) / n * 2 - 1) * tn, y = ((j + 0.5) / n * 2 - 1) * tn;
     const d = F.vec.norm([r[0] * x + u[0] * y, r[1] * x + u[1] * y, 1]);
@@ -51,6 +66,31 @@ function mapaPerfil(f, angulo, D, rapido = false) {
   for (let k = 0; k < n * n; k++) { const c = max > 0 ? Math.round(255 * vals[k] / max) : 0; data[4 * k] = data[4 * k + 1] = data[4 * k + 2] = c; data[4 * k + 3] = 255 }
   const tex = new T.DataTexture(data, n, n); tex.colorSpace = T.NoColorSpace; tex.magFilter = T.LinearFilter; tex.minFilter = T.LinearFilter; tex.needsUpdate = true;
   return { tex, max }; // max en candelas al 100 % del dimmer
+}
+// Recorte con gobo, cuchillas o iris: la intensidad sin la ventana varía despacio y se calcula en una rejilla de 128;
+// la máscara de la ventana (F.mascaraTan, la misma que usa la fotometría) se evalúa a resolución alta. Producto de ambas.
+// Antialiasing: el borde nunca baja de ~1,5 texels (wMin) y la textura lleva mipmaps y filtrado anisótropo para
+// que no escalone en el fondo ni parpadee al verla en escorzo.
+function mapaVentana(g, tn, r, u, D, rapido) {
+  const nb = 128, base = new Float32Array(nb * nb), g0 = Object.freeze({ ...g, gobo: null, cuchillas: null, iris: 0 });
+  for (let j = 0; j < nb; j++) for (let i = 0; i < nb; i++) {
+    const x = (i / (nb - 1) * 2 - 1) * tn, y = (j / (nb - 1) * 2 - 1) * tn;
+    base[j * nb + i] = F.intensidadEfectiva(g0, F.vec.norm([r[0] * x + u[0] * y, r[1] * x + u[1] * y, 1]), D);
+  }
+  const n = rapido ? 256 : RES_VENTANA, tf = Math.tan(F.perfil(g).fieldDeg / 2 * Math.PI / 180);
+  const mascara = F.mascaraTan(g, 0.75 * (2 * tn / n) / tf), vals = new Float32Array(n * n), data = new Uint8Array(n * n * 4); let max = 0;
+  for (let j = 0; j < n; j++) {
+    const y = ((j + 0.5) / n * 2 - 1) * tn, fj = (y / tn + 1) / 2 * (nb - 1), j0 = Math.min(nb - 2, Math.floor(fj)), tj = fj - j0;
+    for (let i = 0; i < n; i++) {
+      const x = ((i + 0.5) / n * 2 - 1) * tn, fi = (x / tn + 1) / 2 * (nb - 1), i0 = Math.min(nb - 2, Math.floor(fi)), ti = fi - i0, k0 = j0 * nb + i0;
+      const b = (base[k0] * (1 - ti) + base[k0 + 1] * ti) * (1 - tj) + (base[k0 + nb] * (1 - ti) + base[k0 + nb + 1] * ti) * tj;
+      const I = b > 0 ? b * mascara(x, y) : 0; vals[j * n + i] = I; if (I > max) max = I;
+    }
+  }
+  for (let k = 0; k < n * n; k++) { const c = max > 0 ? Math.round(255 * vals[k] / max) : 0; data[4 * k] = data[4 * k + 1] = data[4 * k + 2] = c; data[4 * k + 3] = 255 }
+  const tex = new T.DataTexture(data, n, n); tex.colorSpace = T.NoColorSpace; tex.magFilter = T.LinearFilter;
+  tex.minFilter = T.LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.anisotropy = anisotropia; tex.needsUpdate = true;
+  return { tex, max };
 }
 function mapaCoseno() {
   const n = 32, data = new Uint8Array(n * n * 4), tn = Math.tan(rad(85));
@@ -65,7 +105,7 @@ const UMBRAL_EXTENSA = 8; // grados de tamaño aparente a partir de los que se r
 class Emisor {
   constructor(scene) { this.scene = scene; this.luces = [] }
   ajustar(n, mapa, mapSize) {
-    while (this.luces.length < n) { const l = new T.SpotLight('#fff', 0, 0, rad(30), 0, 2); l.castShadow = true; l.shadow.mapSize.set(mapSize, mapSize); l.shadow.bias = -0.0015; l.shadow.normalBias = 0.02; l.shadow.camera.near = 0.05; l.shadow.camera.far = 14; this.scene.add(l, l.target); this.luces.push(l) }
+    while (this.luces.length < n) { const l = new T.SpotLight('#fff', 0, 0, rad(30), 0, 2); l.castShadow = true; l.shadow.mapSize.set(mapSize, mapSize); l.shadow.bias = -0.0015; l.shadow.normalBias = 0.02; l.shadow.camera.near = 0.3; l.shadow.camera.far = 14; this.scene.add(l, l.target); this.luces.push(l) }
     while (this.luces.length > n) { const l = this.luces.pop(); this.scene.remove(l, l.target); l.dispose() }
     for (const l of this.luces) l.map = mapa;
   }
@@ -86,7 +126,7 @@ class Luminaria {
   constructor(v, f) {
     this.v = v; this.id = f.id; this.raiz = new T.Group(); v.scene.add(this.raiz); this.lentes = [];
     this.luz = new T.SpotLight('#ffffff', 0, 0, rad(30), 0, 2);
-    this.luz.castShadow = true; this.luz.shadow.mapSize.set(1024, 1024); this.luz.shadow.bias = -0.0015; this.luz.shadow.normalBias = 0.02; this.luz.shadow.camera.near = 0.05; this.luz.shadow.camera.far = 14; // cerca del emisor para cubrir también rayos muy oblicuos
+    this.luz.castShadow = true; this.luz.shadow.mapSize.set(1024, 1024); this.luz.shadow.bias = -0.0015; this.luz.shadow.normalBias = 0.02; this.luz.shadow.camera.near = 0.5; this.luz.shadow.camera.far = 14; // cerca del emisor para cubrir también rayos muy oblicuos
     v.scene.add(this.luz, this.luz.target); this.tipo = null; this.firma = ''; this.mapa = null; this.emisor = new Emisor(v.scene);
   }
   construir(tipo) {
@@ -109,7 +149,11 @@ class Luminaria {
     this.cuerpoG.rotation.set(-Math.asin(Math.max(-1, Math.min(1, a[1]))), 0, 0);
     if (this.palas) orientarPalas(this.palas, f.palas);
     const p = F.perfil(f), D = Math.max(0.3, F.vec.len(F.vec.sub(this.v.centro, f.pos)));
-    const mt = f.modificador?.tipo, angulo = F.FOCOS[f.tipo].angular || p.lambertiana || mt === 'seda' ? rad(85) : mt === 'gasa' ? Math.min(rad(80), rad(Math.max(60, p.fieldDeg))) : Math.min(rad(85), rad(Math.max(6, p.fieldDeg * 0.85)));
+    const mt = f.modificador?.tipo, angulo0 = F.FOCOS[f.tipo].angular || p.lambertiana || mt === 'seda' ? rad(85) : mt === 'gasa' ? Math.min(rad(80), rad(Math.max(60, p.fieldDeg))) : Math.min(rad(85), rad(Math.max(6, p.fieldDeg * 0.85)));
+    // El cono que dibuja three.js no pasa del ángulo hasta donde la física da luz (más 2°).
+    // Fuera de la cámara de sombras (puntos muy abiertos y cercanos a la boca) three.js ilumina sin máscara;
+    // con el cono recortado ahí no llega luz. Así el límite cercano puede seguir en 0,5 m sin el aro del VSM.
+    const angulo = Math.min(angulo0, rad(Math.max(6, alcanceAngular(f, D) + 2)));
     const firma = JSON.stringify([f.tipo, f.carro, f.lampara, f.enfoque, f.palas, f.cuchillas, f.gobo, f.goboGiro, f.iris, f.modificador, Math.round(D * 20)]);
     if (firma !== this.firma) {
       // El recorte necesita un mapa fino (bordes de cuchillas, iris y gobos) que tarda ~0,1 s: mientras se arrastra
@@ -245,8 +289,15 @@ class Sujeto {
     this.alto = size.y; this.ancho = size.x; this.caja = box.clone();
     this.cara = centro.clone();
     // La cabeza del velociraptor está desplazada del eje de apoyo. Estimar su centro con la banda superior de la geometría.
-    if(this.id==='velociraptor') { const cabeza=new T.Box3(), p=new T.Vector3(), limite=box.min.y+size.y*.86; e.obj.traverse(o=>{if(!o.isMesh)return;const a=o.geometry.attributes.position;if(!a)return;for(let i=0;i<a.count;i++){p.fromBufferAttribute(a,i).applyMatrix4(o.matrixWorld);if(p.y>=limite)cabeza.expandByPoint(p)}});if(!cabeza.isEmpty())this.cara=cabeza.getCenter(new T.Vector3()); }
-    this.caraEncuadre = this.id==='velociraptor' ? Math.max(.30,size.y*.55) : size.y*.45;
+    let hocico=null; if(this.id==='velociraptor') { const cabeza=new T.Box3(), p=new T.Vector3(), limite=box.min.y+size.y*.86, banda=[]; e.obj.traverse(o=>{if(!o.isMesh)return;const a=o.geometry.attributes.position;if(!a)return;for(let i=0;i<a.count;i++){p.fromBufferAttribute(a,i).applyMatrix4(o.matrixWorld);if(p.y>=limite){cabeza.expandByPoint(p);banda.push(p.clone())}}});if(!cabeza.isEmpty()){this.cara=cabeza.getCenter(new T.Vector3()); let dm=0; for(const q of banda){const dd=Math.hypot(q.x-this.cara.x,q.z-this.cara.z); if(dd>dm){dm=dd;hocico=q}}} }
+    this.caraEncuadre = this.id==='velociraptor' ? Math.max(.30,size.y*.55) : size.y*((e.cfg.rostro?.encuadre)||.45);
+    // Rostro: centro de la cabeza y dirección hacia la que mira, con el giro aplicado. La cámara de Rostro se pone
+    // delante de esa dirección, así se ve la cara aunque el sujeto esté girado.
+    { const fw = new T.Vector3(Math.sin(rad(this.giro)), 0, Math.cos(rad(this.giro))); let objetivo, frente = fw.clone();
+      // Velociraptor: la cabeza mira hacia la punta del hocico (el punto de la banda superior más alejado de su centro).
+      if (this.id === 'velociraptor') { objetivo = this.cara.clone(); const h = hocico ? hocico.clone().sub(objetivo).setY(0) : new T.Vector3(); if (h.length() > 0.03) frente = h.normalize() }
+      else { const P = new T.Vector3(...puntos.sujeto.pos); objetivo = P.addScaledVector(fw, -Math.min(0.12, size.y * 0.15)); if (e.cfg.rostro) objetivo.y = box.min.y + size.y * e.cfg.rostro.alto }
+      this.rostro = { objetivo, frente: frente.toArray() } }
   }
   // Personas: un punto delante de cada cara (mirando hacia donde mira la persona). La persona más cercana al eje
   // hace de «sujeto» para el fotómetro, las relaciones y los retos; sus mejillas son los puntos izquierda/derecha.
@@ -265,6 +316,7 @@ class Sujeto {
     this.centro = [eje.x, yc, eje.z]; this.puntos = puntos; this.personas = lista; this.v.centro = this.centro;
     this.medio = box.getCenter(new T.Vector3()); this.alto = size.y; this.ancho = size.x; this.caja = box.clone(); this.caraEncuadre=.5;
     this.cara = new T.Vector3(...pc.pos);
+    this.rostro = { objetivo: new T.Vector3(pc.pos[0] - n[0] * 0.09, pc.pos[1], pc.pos[2] - n[2] * 0.09), frente: [n[0], 0, n[2]] };
   }
   // Separación del grupo (factor sobre las distancias de la disposición).
   separar(f) {
@@ -291,7 +343,7 @@ function apoyo(obj, box) {
 
 // ---------- visor ----------
 export function crearPlato(host) {
-  const renderer = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: !!window.__capturas });
+  const renderer = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: !!window.__capturas }); anisotropia = Math.min(8, renderer.capabilities.getMaxAnisotropy?.() || 1);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.VSMShadowMap;
   renderer.toneMapping = T.NeutralToneMapping; renderer.outputColorSpace = T.SRGBColorSpace;
@@ -325,6 +377,19 @@ export function crearPlato(host) {
   marcador.add(new T.Mesh(new T.SphereGeometry(0.007, 16, 10), matM), new T.Mesh(new T.CylinderGeometry(0.0018, 0.0018, 0.04, 8).translate(0, 0.02, 0).rotateX(Math.PI / 2), matM));
   marcador.visible = false; scene.add(marcador);
   v.marcar = (pt) => { v.punto = pt; if (pt) { marcador.position.set(...pt.pos); marcador.lookAt(pt.pos[0] + pt.normal[0], pt.pos[1] + pt.normal[1], pt.pos[2] + pt.normal[2]) } v.necesita = true };
+  // Qué foco hay bajo el puntero (coordenadas normalizadas de -1 a 1). Ignora el haz visible.
+  const rayo = new T.Raycaster();
+  v.focoEn = (x, y) => {
+    rayo.setFromCamera(new T.Vector2(x, y), camera); let mejor = null, dmin = Infinity;
+    for (const [id, L] of v.luminarias) {
+      const objs = []; L.raiz.traverse(o => { if (o.isMesh && o !== L.haz && o.visible) objs.push(o) });
+      const hit = rayo.intersectObjects(objs, false)[0]; if (hit && hit.distance < dmin) { dmin = hit.distance; mejor = id }
+    }
+    return mejor;
+  };
+  // Punto del plano horizontal a la altura dada bajo el puntero (para arrastrar focos sin cambiar su altura).
+  const plano = new T.Plane(new T.Vector3(0, 1, 0), 0), corte = new T.Vector3();
+  v.puntoPlano = (x, y, altura) => { rayo.setFromCamera(new T.Vector2(x, y), camera); plano.constant = -altura; return rayo.ray.intersectPlane(plano, corte) ? [corte.x, corte.z] : null };
   v.seleccionar = id => { v.seleccion = id; v.necesita = true };
   v.balance = K => { const w = F.rgbDeCCT(K); v.ganancias = [w[1] / w[0], 1, w[1] / w[2]] };
   v.matHaz = materialHaz(); v.isla = isla; v.sujeto = new Sujeto(v); v.sujeto.separacion = 1; v.rebote = new Rebote(v);
@@ -332,12 +397,16 @@ export function crearPlato(host) {
     v.vista = nombre; const c = new T.Vector3(...v.centro), alto = v.sujeto.alto || 0.5;
     if (nombre === 'plato') { camera.fov = 40; camera.position.set(0.4, 4.1, 5.0); controls.target.set(-0.2, 0.95, -0.6) }
     else {
-      const s=v.sujeto, t=nombre==='rostro'?(s.cara?.clone()||c):(s.medio?.clone()||c), aspect=Math.max(.1,camera.aspect);
+      const s=v.sujeto, t=nombre==='rostro'?(s.rostro?.objetivo.clone()||s.cara?.clone()||c):(s.medio?.clone()||c), aspect=Math.max(.1,camera.aspect);
       let distancia=3, pendiente;
-      if(nombre==='rostro'){pendiente=(s.caraEncuadre||alto*.45)*.5/Math.min(1,aspect)/distancia;}
+      if(nombre==='rostro'){
+        // La cámara se pone delante de la cara; si a 3 m se saldría del ciclorama, se acerca y abre el ángulo.
+        const fr=s.rostro?s.rostro.frente:[0,0,1], lim=(p,d,a,b)=>d>1e-6?(b-p)/d:d<-1e-6?(a-p)/d:Infinity;
+        distancia=Math.max(1,Math.min(3,lim(t.x,fr[0],-2,2),lim(t.z,fr[2],PAPEL.zPared+0.4,4)));
+        pendiente=(s.caraEncuadre||alto*.45)*.5/Math.min(1,aspect)/distancia;}
       else if(s.caja){distancia=Math.max(3,s.caja.max.z-t.z+1); pendiente=0; for(const x of [s.caja.min.x,s.caja.max.x])for(const y of [s.caja.min.y,s.caja.max.y])for(const z of [s.caja.min.z,s.caja.max.z]){const d=t.z+distancia-z;pendiente=Math.max(pendiente,Math.abs(y-t.y)/d,Math.abs(x-t.x)/(d*aspect));} pendiente*=1.18;}
       else pendiente=Math.max(alto,(s.ancho||alto)/aspect)*.625/distancia;
-      camera.fov=2*Math.atan(Math.max(.01,pendiente))*180/Math.PI;camera.position.set(t.x,t.y,t.z+distancia);controls.target.copy(t);
+      camera.fov=2*Math.atan(Math.max(.01,pendiente))*180/Math.PI; const fr=nombre==='rostro'&&s.rostro?s.rostro.frente:[0,0,1]; camera.position.set(t.x+fr[0]*distancia,t.y,t.z+fr[2]*distancia);controls.target.copy(t);
     }
     camera.updateProjectionMatrix(); controls.update(); controls.enabled = nombre === 'plato'; v.necesita = true;
   };

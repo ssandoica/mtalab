@@ -140,18 +140,33 @@ export const PALA_LARGO = 0.18; // m, didáctico
 // (x, y normalizadas al borde del campo): > 0 deja pasar la luz, < 0 la tapa.
 // El gobo solo quita luz; el enfoque (borde) suaviza sus bordes igual que los de las cuchillas.
 const fr = (v, p) => ((v % p) + p) % p;
+// Ramas y hojas: suma de ondas convertida en distancia aproximada al contorno (valor / pendiente, con la derivada
+// exacta) para que su borde tenga la misma anchura óptica que los demás gobos.
+function ramas(x, y) {
+  const A = 7 * x + 2 * Math.sin(5 * y), B = 9 * y + 1.7 * x, C = 13 * (x + y), D = 29 * x + 3 * Math.sin(11 * y), E = 31 * y - 2 * x;
+  const sA = Math.sin(A), cA = Math.cos(A), sB = Math.sin(B), cB = Math.cos(B), cC = Math.cos(C), sD = Math.sin(D), cD = Math.cos(D), sE = Math.sin(E), cE = Math.cos(E);
+  const v = sA + sB + 0.6 * Math.sin(C) + 0.35 * sD * sE - 0.35;
+  const gx = 7 * cA + 1.7 * cB + 7.8 * cC + 0.35 * (29 * cD * sE - 2 * sD * cE);
+  const gy = 10 * Math.cos(5 * y) * cA + 9 * cB + 7.8 * cC + 0.35 * (33 * Math.cos(11 * y) * cD * sE + 31 * sD * cE);
+  return v / Math.max(0.5, Math.hypot(gx, gy));
+}
 export const GOBOS = {
   ventana: { nombre: 'Ventana', d: (x, y) => Math.min(0.62 - Math.max(Math.abs(x), Math.abs(y) * 0.8), Math.abs(x) - 0.035, Math.abs(y) - 0.035) },
   persiana: { nombre: 'Persianas', d: (x, y) => { const s = fr(y, 0.22); return Math.min(s - 0.09, 0.22 - s) } },
   rejilla: { nombre: 'Rejilla', d: (x, y) => { const a = fr(x, 0.25), b = fr(y, 0.25); return Math.min(a - 0.04, 0.25 - a, b - 0.04, 0.25 - b) } },
-  ramas: { nombre: 'Ramas y hojas', d: (x, y) => (Math.sin(7 * x + 2 * Math.sin(5 * y)) + Math.sin(9 * y + 1.7 * x) + 0.6 * Math.sin(13 * (x + y)) - 0.35) * 0.06 },
+  ramas: { nombre: 'Ramas y hojas', d: ramas },
   puntos: { nombre: 'Geométrico (puntos)', d: (x, y) => { const cx = Math.round(x / 0.32) * 0.32, cy = Math.round(y / 0.32) * 0.32; return 0.1 - Math.hypot(x - cx, y - cy) } },
 };
-export function transmisionGobo(f, ph, pv) {
+// Anchura angular (grados) del paso de luz a sombra en la ventana del recorte. Gobo, cuchillas e iris están en el
+// mismo plano focal, así que comparten borde: duro con el foco enfocado y más ancho al desenfocar (campo mayor).
+export function bordeOptico(p) { return Math.max(0.3, (p.fieldDeg - p.beamDeg) / 2) }
+// wMin: semiancho mínimo del borde en unidades de la ventana. Solo lo usa la textura de proyección para no dibujar
+// bordes más finos que un texel (antialiasing); la fotometría llama con 0.
+export function transmisionGobo(f, ph, pv, wMin = 0) {
   const g = GOBOS[f.gobo]; if (!g) return 1;
-  const tf = Math.tan(rad(perfil(f).fieldDeg / 2)), x0 = Math.tan(rad(ph)) / tf, y0 = Math.tan(rad(pv)) / tf;
+  const p = perfil(f), tf = Math.tan(rad(p.fieldDeg / 2)), x0 = Math.tan(rad(ph)) / tf, y0 = Math.tan(rad(pv)) / tf;
   const gr = rad(f.goboGiro || 0), x = x0 * Math.cos(gr) + y0 * Math.sin(gr), y = -x0 * Math.sin(gr) + y0 * Math.cos(gr); // giro del gobo en su soporte
-  const w = 0.015 + 0.12 * clamp(f.enfoque ?? 0, 0, 1);
+  const w = Math.max(wMin, Math.tan(rad(bordeOptico(p) / 2)) / tf);
   return smooth(-w, w, g.d(x, y));
 }
 
@@ -209,6 +224,30 @@ function transmisionLateral(phi, corte, ancho) { return 1 - smooth(corte - ancho
 // Una pala a 90° o más está plegada hacia fuera: no toca el haz.
 function palaFuera(beta) { return beta == null || beta >= 90 }
 
+// Lo que dejan pasar cuchillas, gobo e iris en la ventana del recorte (0…1) para la dirección (ph, pv) en grados
+// respecto al eje y theta = ángulo al eje. wMin: ver transmisionGobo.
+export function mascaraVentana(f, ph, pv, theta, wMin = 0) {
+  if (!f.cuchillas && !f.gobo && !(f.iris > 0)) return 1;
+  return recordar(f, 'mascara' + wMin, () => mascaraTan(f, wMin))(Math.tan(rad(ph)), Math.tan(rad(pv)), Math.tan(rad(theta)));
+}
+// La misma máscara como función de las tangentes (x = tan ph, y = tan pv, t = tan theta = hypot(x, y)), con todo lo
+// que no depende de la dirección calculado una vez. La usa también la textura de proyección de escena.js.
+export function mascaraTan(f, wMin = 0) {
+  const p = perfil(f), borde = bordeOptico(p), tf = Math.tan(rad(p.fieldDeg / 2)), partes = [];
+  if (f.cuchillas) {
+    const lim = q => deg(Math.atan(tf * (1 - 2 * clamp(q ?? 0, 0, 0.5)))), C = f.cuchillas; // 0 = cuchilla fuera
+    for (const [q, eje, signo] of [[C.sup, 1, 1], [C.inf, 1, -1], [C.der, 0, 1], [C.izq, 0, -1]]) if ((q ?? 0) > 0) { const L = lim(q); partes.push((x, y) => transmisionLateral(signo * deg(Math.atan(eje ? y : x)), L, borde)) }
+  }
+  const g = GOBOS[f.gobo];
+  if (g) {
+    const gr = rad(f.goboGiro || 0), c = Math.cos(gr), sn = Math.sin(gr), w = Math.max(wMin, Math.tan(rad(borde / 2)) / tf); // giro del gobo en su soporte
+    partes.push((x, y) => { const x0 = x / tf, y0 = y / tf; return smooth(-w, w, g.d(x0 * c + y0 * sn, -x0 * sn + y0 * c)) });
+  }
+  // Iris: diafragma circular en la ventana. 0 = abierto; 0,9 = deja un 10 % del radio del campo.
+  if (f.iris > 0) { const L = deg(Math.atan(tf * (1 - clamp(f.iris, 0, 0.9)))); partes.push((x, y, t) => transmisionLateral(deg(Math.atan(t ?? Math.hypot(x, y))), L, borde)) }
+  return (x, y, t) => { let m = 1; for (const q of partes) { m *= q(x, y, t); if (m === 0) break } return m };
+}
+
 // Intensidad (cd) de una luminaria puntual en la dirección unitaria d (coordenadas del mundo).
 export function intensidad(f, d) {
   const cat = FOCOS[f.tipo]; const p = perfil(f); const { a, r, u } = marco(f);
@@ -225,15 +264,7 @@ export function intensidad(f, d) {
     if (!palaFuera(P.der)) I *= transmisionLateral(ph, cortePala(P.der, f, 'der'), ancho);
     if (!palaFuera(P.izq)) I *= transmisionLateral(-ph, cortePala(P.izq, f, 'izq'), ancho);
   }
-  if (cat.cuchillas && f.cuchillas) {
-    const borde = Math.max(0.3, (p.fieldDeg - p.beamDeg) / 2); // las cuchillas se enfocan con la misma óptica
-    const lim = q => deg(Math.atan(Math.tan(rad(p.fieldDeg / 2)) * (1 - 2 * clamp(q ?? 0, 0, 0.5))));
-    const C = f.cuchillas, t = (q, phi) => (q ?? 0) > 0 ? transmisionLateral(phi, lim(q), borde) : 1; // 0 = cuchilla fuera
-    I *= t(C.sup, pv) * t(C.inf, -pv) * t(C.der, ph) * t(C.izq, -ph);
-  }
-  if (cat.cuchillas && f.gobo) I *= transmisionGobo(f, ph, pv);
-  // Iris (solo recorte): diafragma circular en la ventana. 0 = abierto; 0,9 = deja un 10 % del radio del campo.
-  if (cat.cuchillas && f.iris > 0) { const tf = Math.tan(rad(p.fieldDeg / 2)), lim = deg(Math.atan(tf * (1 - clamp(f.iris, 0, 0.9)))); I *= transmisionLateral(deg(theta), lim, Math.max(0.3, (p.fieldDeg - p.beamDeg) / 2)) }
+  if (cat.cuchillas) I *= mascaraVentana(f, ph, pv, deg(theta));
   if (modificadorActivo(f)?.tipo === 'snoot') I *= transmisionLateral(deg(theta), SNOOT.corte, SNOOT.suavidad);
   return I;
 }
