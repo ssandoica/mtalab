@@ -1,0 +1,14 @@
+<!doctype html><meta charset="utf-8"><title>Prueba cabeza</title>
+<style>body{margin:0;background:#111}canvas{display:block}</style>
+<script type="module">
+import * as T from '../../comun3d/vendor/three-mtalab.js';
+import {crearCabeza} from '../cabeza.js';
+const q=new URLSearchParams(location.search),W=+q.get('w')||900,H=+q.get('h')||600;
+const r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setSize(W,H);r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;r.toneMapping=T.NeutralToneMapping;document.body.appendChild(r.domElement);
+const s=new T.Scene();s.background=new T.Color('#2a2d31');
+const {grupo}=crearCabeza(T);grupo.position.set(0,1.5,0);s.add(grupo);
+s.add(new T.HemisphereLight('#ffffff','#333333',0.25));
+const k=new T.SpotLight('#fff3e0',60,0,0.5,0.35,2);k.position.set(-1.0,2.0,1.1);k.target.position.set(0,1.5,0);k.castShadow=true;k.shadow.mapSize.set(2048,2048);k.shadow.bias=-0.0002;k.shadow.camera.near=0.5;s.add(k,k.target);const f=new T.SpotLight('#ffffff',8,0,0.9,1,2);f.position.set(1.2,1.6,1.6);f.target.position.set(0,1.5,0);s.add(f,f.target);
+const ang=(+q.get('az')||0)*Math.PI/180,d=+q.get('d')||0.75;const c=new T.PerspectiveCamera(30,W/H,0.05,20);c.position.set(Math.sin(ang)*d,1.5+(+q.get('el')||0),Math.cos(ang)*d);c.lookAt(0,1.47,0);
+r.render(s,c);document.title='ok';
+</script>
