@@ -1,0 +1,320 @@
+// MTA LAB · 2.2 Control de la iluminación · Plató 3D · modelo físico
+// Sin DOM ni three.js: se puede probar con node (ver pruebas/fisica.test.mjs).
+//
+// Referencia docente: MTAE_UD2.2_Control_de_la_iluminacion.pptx (diap. 6, 18-31, 33-43, 45-60)
+// y, solo para describir las luminarias, UD2.5 Tipos de proyectores.
+//
+// Unidades: metros, grados, candelas (cd), lúmenes (lm), lux (lx).
+// Ejes: y hacia arriba, el sujeto mira hacia +z (hacia la cámara), suelo en y = 0.
+//
+// Todos los ángulos, flujos, transmisiones y reflectancias del catálogo son VALORES DIDÁCTICOS:
+// no hay datos fotométricos de los focos del aula. El rango de ángulos sale de la diap. 19 (8° a 50°).
+//
+// Hipótesis del modelo:
+// - Luminarias con óptica: fuente puntual con perfil radial I(θ) = Ipico · exp(-ln2·(θ/θh)^n).
+//   θh = mitad del ángulo de haz (50 % del pico). El ángulo de campo (10 % del pico) fija n:
+//   cuanto más se parece el campo al haz, más brusca es la caída (borde duro).
+// - El flujo se conserva al abrir o cerrar el haz (diap. 18): Ipico = Φ / (2π ∫ f(θ) sen θ dθ).
+// - Palas, cuchillas y snoot solo quitan luz. Nunca suben el pico (diap. 24).
+// - Fuentes extensas (panel, difusor, rebote): superficie lambertiana dividida en parches,
+//   cada parche como fuente puntual. Así el cuadrado inverso no se aplica a toda la fuente de golpe.
+// - Un solo rebote: los reflectores reciben solo la luz directa de las luminarias.
+// - El fotómetro mide con un receptor plano (ley del coseno). No tiene en cuenta la sombra
+//   que proyecta la propia cara (nariz, pómulos): esa sombra solo se ve en el render.
+
+export const LN2 = Math.log(2);
+
+// ---------- utilidades ----------
+const rad = d => d * Math.PI / 180, deg = r => r * 180 / Math.PI;
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const len = a => Math.hypot(a[0], a[1], a[2]);
+const norm = a => { const l = len(a); if (!(l > 0)) throw new RangeError('Vector nulo'); return mul(a, 1 / l) };
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const smooth = (e0, e1, x) => { if (e1 <= e0) return x < e0 ? 0 : 1; const t = clamp((x - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t) };
+export const vec = { sub, add, mul, dot, cross, len, norm };
+
+// Truncar a dos decimales sin redondear (método de clase de Sergio).
+export function trunc2(x) { if (!Number.isFinite(x)) throw new RangeError('Número no finito'); return Math.trunc(x * 100 + (x >= 0 ? 1e-9 : -1e-9)) / 100 }
+
+// ---------- relaciones de iluminación (diap. 56-60) ----------
+function positive(x, label) { if (!Number.isFinite(x) || x <= 0) throw new RangeError(label + ' debe ser mayor que cero'); return x }
+function nonneg(x, label) { if (!Number.isFinite(x) || x < 0) throw new RangeError(label + ' no puede ser negativo'); return x }
+// Fórmula 1: relación = 2^Δ : 1
+export function relacionDePasos(pasos) { if (!Number.isFinite(pasos)) throw new RangeError('Pasos no válidos'); return 2 ** pasos }
+// Fórmula 3: Δ = log₂(relación)
+export function pasosDeRelacion(relacion) { return Math.log2(positive(relacion, 'La relación')) }
+// Relación entre dos medidas: clave / relleno (K/F)
+export function relacionEntreMedidas(a, b) { return positive(a, 'La medida mayor') / positive(b, 'La medida menor') }
+// Fórmula 2 (ASC): (clave + relleno) / relleno. Con ambiente se suma a los dos lados, como en el ejercicio 7.
+export function relacionASC(clave, relleno, ambiente = 0) { nonneg(clave, 'La clave'); nonneg(relleno, 'El relleno'); nonneg(ambiente, 'El ambiente'); const sombra = positive(relleno + ambiente, 'Relleno más ambiente'); return (clave + sombra) / sombra }
+// Pasos enteros más cercanos (en las prácticas de Sergio se piden pasos enteros)
+export function pasosEnteros(relacion) { return Math.round(pasosDeRelacion(relacion)) }
+
+// ---------- catálogo de luminarias (valores didácticos) ----------
+// beam: [spot, flood] ángulo de haz completo en grados (si no hay carro, [x, x]).
+// campoSobreHaz: ángulo de campo / ángulo de haz. Cerca de 1 → borde duro; mayor → borde suave.
+// apertura: diámetro de la boca de salida en m (fija el tamaño aparente).
+export const FOCOS = {
+  fresnel: { nombre: 'Fresnel', carro: true, beam: [10, 50], campoSobreHaz: 1.7, apertura: 0.15, flujo: 12000, palas: true },
+  pc: { nombre: 'PC (plano-convexo)', carro: true, beam: [8, 40], campoSobreHaz: 1.35, apertura: 0.15, flujo: 12000, palas: true },
+  par: { nombre: 'PAR', carro: false, lamparas: { estrecha: 12, media: 24, ancha: 50 }, campoSobreHaz: 1.5, apertura: 0.2, flujo: 15000, palas: false },
+  recorte: { nombre: 'Recorte (perfil)', carro: false, beam: [26, 26], campoSobreHaz: 1.1, enfoque: [1.04, 1.5], apertura: 0.15, flujo: 10000, palas: false, cuchillas: true },
+  butanito: { nombre: 'Butanito (cuarzo)', carro: true, beam: [40, 60], campoSobreHaz: 1.9, apertura: 0.12, flujo: 14000, palas: true },
+  panel: { nombre: 'Panel LED', carro: false, extensa: true, ancho: 0.6, alto: 0.3, flujo: 8000, palas: true }
+};
+export const DIFUSORES = {
+  gasa: { nombre: 'Gasa', transmision: 0.8, dispersion: 0.4 },
+  seda: { nombre: 'Seda', transmision: 0.6, dispersion: 0.9 }
+};
+export const REBOTES = {
+  blanco: { nombre: 'Blanco', reflectancia: 0.8, color: [1, 1, 1] },
+  plata: { nombre: 'Plateado', reflectancia: 0.9, color: [1, 1, 1] },
+  oro: { nombre: 'Dorado', reflectancia: 0.75, color: [1, 0.82, 0.55] }
+};
+export const SNOOT = { corte: 7, suavidad: 1.5 };
+export const PALA_LARGO = 0.18; // m, didáctico
+
+// ---------- perfil del haz ----------
+export function perfil(f) {
+  const cat = FOCOS[f.tipo]; if (!cat) throw new RangeError('Luminaria desconocida: ' + f.tipo);
+  if (cat.extensa) return { lambertiana: true, beamDeg: 120, fieldDeg: 168.5, n: null };
+  let beam;
+  if (f.tipo === 'par') { beam = cat.lamparas[f.lampara || 'media']; if (!beam) throw new RangeError('Lámpara PAR desconocida') }
+  else { const c = cat.carro ? clamp(f.carro ?? 0.5, 0, 1) : 0; beam = cat.beam[0] + (cat.beam[1] - cat.beam[0]) * c }
+  let ratio = cat.campoSobreHaz;
+  if (f.tipo === 'recorte') ratio = cat.enfoque[0] + (cat.enfoque[1] - cat.enfoque[0]) * clamp(f.enfoque ?? 0, 0, 1);
+  const field = beam * ratio, hb = rad(beam / 2), hf = rad(field / 2);
+  const n = Math.log(Math.log(10) / LN2) / Math.log(hf / hb);
+  return { lambertiana: false, beamDeg: beam, fieldDeg: field, hb, hf, n };
+}
+export function forma(p, theta) { return p.lambertiana ? Math.max(0, Math.cos(theta)) : Math.exp(-LN2 * (theta / p.hb) ** p.n) }
+const normCache = new Map();
+function integralForma(p) {
+  const key = p.lambertiana ? 'L' : p.hb.toFixed(6) + '|' + p.n.toFixed(6); if (normCache.has(key)) return normCache.get(key);
+  let s = 0; const N = 4000, h = (Math.PI / 2) / N;
+  for (let i = 0; i <= N; i++) { const t = i * h, w = i === 0 || i === N ? 1 : i % 2 ? 4 : 2; s += w * forma(p, t) * Math.sin(t) }
+  const v = 2 * Math.PI * s * h / 3; normCache.set(key, v); return v;
+}
+export function flujoEfectivo(f) { return FOCOS[f.tipo].flujo * clamp((f.nivel ?? 100) / 100, 0, 1) }
+// Intensidad de pico en cd: conserva el flujo al cambiar el ángulo.
+export function intensidadPico(f) { const p = perfil(f); return flujoEfectivo(f) / integralForma(p) }
+
+// ---------- marco local de la luminaria ----------
+export function marco(f) {
+  const a = norm(sub(f.apunta, f.pos)); let r = cross(a, [0, 1, 0]);
+  if (len(r) < 1e-6) r = [1, 0, 0]; r = norm(r); const u = cross(r, a); return { a, r, u };
+}
+
+// Palas: ángulo β de cada hoja respecto al eje (90 = abierta del todo, 0 = paralela al eje, -90 = cerrada).
+// Devuelve el ángulo de corte desde el eje, en grados, visto desde la fuente (situada detrás de la boca).
+export function cortePala(beta, f) {
+  const cat = FOCOS[f.tipo], R = (cat.extensa ? Math.min(cat.ancho, cat.alto) : cat.apertura) / 2, L = PALA_LARGO;
+  const s = cat.extensa ? 0.02 : R / Math.tan(rad(60)); // fuente virtual detrás de la boca
+  const b = rad(clamp(beta, -90, 90)), lat = R + L * Math.sin(b), ax = L * Math.cos(b) + s;
+  return deg(Math.atan2(lat, ax));
+}
+function transmisionLateral(phi, corte, ancho) { return 1 - smooth(corte - ancho / 2, corte + ancho / 2, phi) }
+
+// Intensidad (cd) de una luminaria puntual en la dirección unitaria d (coordenadas del mundo).
+export function intensidad(f, d) {
+  const cat = FOCOS[f.tipo]; const p = perfil(f); const { a, r, u } = marco(f);
+  const ca = dot(d, a); if (ca <= 0) return 0;
+  const theta = Math.acos(clamp(ca, -1, 1));
+  let I = intensidadPico(f) * forma(p, theta);
+  const ph = deg(Math.atan2(dot(d, r), ca)), pv = deg(Math.atan2(dot(d, u), ca));
+  if (cat.palas && f.palas) {
+    const ancho = deg(Math.atan(cat.apertura ? cat.apertura / (PALA_LARGO + 0.1) : 0.5)); // borde blando: palas pegadas a una fuente grande
+    const P = f.palas;
+    if (P.sup != null) I *= transmisionLateral(pv, cortePala(P.sup, f), ancho);
+    if (P.inf != null) I *= transmisionLateral(-pv, cortePala(P.inf, f), ancho);
+    if (P.der != null) I *= transmisionLateral(ph, cortePala(P.der, f), ancho);
+    if (P.izq != null) I *= transmisionLateral(-ph, cortePala(P.izq, f), ancho);
+  }
+  if (cat.cuchillas && f.cuchillas) {
+    const borde = Math.max(0.3, (p.fieldDeg - p.beamDeg) / 2); // las cuchillas se enfocan con la misma óptica
+    const lim = q => deg(Math.atan(Math.tan(rad(p.fieldDeg / 2)) * (1 - 2 * clamp(q ?? 0, 0, 0.5))));
+    const C = f.cuchillas;
+    I *= transmisionLateral(pv, lim(C.sup), borde) * transmisionLateral(-pv, lim(C.inf), borde) * transmisionLateral(ph, lim(C.der), borde) * transmisionLateral(-ph, lim(C.izq), borde);
+  }
+  if (f.modificador?.tipo === 'snoot') I *= transmisionLateral(deg(theta), SNOOT.corte, SNOOT.suavidad);
+  return I;
+}
+
+// ---------- fuentes como parches ----------
+// Devuelve una lista de emisores elementales {pos, tipo:'puntual'|'lambert', ...} para una luminaria.
+function rejilla(centro, eu, ev, ancho, alto, N) {
+  const out = []; for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+    const s = ((i + 0.5) / N - 0.5) * ancho, t = ((j + 0.5) / N - 0.5) * alto; out.push(add(add(centro, mul(eu, s)), mul(ev, t)))
+  } return out;
+}
+export const PARCHES = 6;
+function difusorDe(f) { const m = f.modificador; return m && DIFUSORES[m.tipo] ? { ...DIFUSORES[m.tipo], distancia: m.distancia ?? 0.6, tam: m.tam ?? 1.0 } : null }
+
+// Iluminancia directa (lx) de una luminaria sobre un punto con normal n.
+export function iluminanciaFoco(f, punto, n) {
+  if (f.encendida === false) return 0;
+  const cat = FOCOS[f.tipo]; const nn = norm(n);
+  if (cat.extensa) {
+    const { a, r, u } = marco(f), A = cat.ancho * cat.alto, L = flujoEfectivo(f) / (Math.PI * A), dA = A / PARCHES ** 2;
+    let E = 0;
+    for (const q of rejilla(f.pos, r, u, cat.ancho, cat.alto, PARCHES)) {
+      const v = sub(punto, q), d = len(v); if (d < 1e-3) continue; const dir = mul(v, 1 / d);
+      const ce = dot(dir, a), cr = -dot(dir, nn); if (ce <= 0 || cr <= 0) continue;
+      let I = L * dA * ce;
+      if (f.palas) I *= palasPanel(f, dir);
+      E += I * cr / (d * d);
+    }
+    return E;
+  }
+  const D = difusorDe(f);
+  const v = sub(punto, f.pos), d = len(v), dir = mul(v, 1 / d), cr = -dot(dir, nn);
+  let E = 0;
+  if (!D) { if (cr > 0) E += intensidad(f, dir) * cr / (d * d); return E }
+  // Con difusor: parte directa atenuada y parte dispersada desde la superficie del difusor (lambertiana).
+  const { a, r, u } = marco(f), c = add(f.pos, mul(a, D.distancia));
+  const t = D.distancia / dot(dir, a); const hit = add(f.pos, mul(dir, t));
+  const dentro = dot(dir, a) > 0 && Math.abs(dot(sub(hit, c), r)) <= D.tam / 2 && Math.abs(dot(sub(hit, c), u)) <= D.tam / 2 && t < d;
+  if (cr > 0) E += intensidad(f, dir) * cr / (d * d) * (dentro ? D.transmision * (1 - D.dispersion) : 1);
+  const dA = D.tam * D.tam / PARCHES ** 2;
+  for (const q of rejilla(c, r, u, D.tam, D.tam, PARCHES)) {
+    const vi = sub(q, f.pos), di = len(vi), diri = mul(vi, 1 / di);
+    const Ein = intensidad(f, diri) * Math.max(0, dot(diri, a)) / (di * di);
+    const Lq = D.transmision * D.dispersion * Ein / Math.PI;
+    const vo = sub(punto, q), dout = len(vo); if (dout < 1e-3) continue; const diro = mul(vo, 1 / dout);
+    const ce = dot(diro, a), crr = -dot(diro, nn); if (ce <= 0 || crr <= 0) continue;
+    E += Lq * dA * ce * crr / (dout * dout);
+  }
+  return E;
+}
+function palasPanel(f, dir) { // palas de un panel: mismo cálculo de corte con la boca del panel
+  const { a, r, u } = marco(f), ca = dot(dir, a), ph = deg(Math.atan2(dot(dir, r), ca)), pv = deg(Math.atan2(dot(dir, u), ca)), P = f.palas, w = 8; let t = 1;
+  if (P.sup != null) t *= transmisionLateral(pv, cortePala(P.sup, f), w);
+  if (P.inf != null) t *= transmisionLateral(-pv, cortePala(P.inf, f), w);
+  if (P.der != null) t *= transmisionLateral(ph, cortePala(P.der, f), w);
+  if (P.izq != null) t *= transmisionLateral(-ph, cortePala(P.izq, f), w);
+  return t;
+}
+
+// Iluminancia que aporta un rebote (un solo rebote, luz directa de las luminarias).
+export function iluminanciaRebote(rb, luminarias, punto, n) {
+  if (rb.activo === false) return 0;
+  const R = REBOTES[rb.tipo]; if (!R) throw new RangeError('Rebote desconocido: ' + rb.tipo);
+  const nr = norm(rb.normal); let eu = cross(nr, [0, 1, 0]); if (len(eu) < 1e-6) eu = [1, 0, 0]; eu = norm(eu); const ev = cross(eu, nr);
+  const dA = rb.ancho * rb.alto / PARCHES ** 2, nn = norm(n); let E = 0;
+  for (const q of rejilla(rb.pos, eu, ev, rb.ancho, rb.alto, PARCHES)) {
+    let Ein = 0; for (const f of luminarias) Ein += iluminanciaFoco(f, q, nr);
+    const Lq = R.reflectancia * Ein / Math.PI;
+    const v = sub(punto, q), d = len(v); if (d < 1e-3) continue; const dir = mul(v, 1 / d);
+    const ce = dot(dir, nr), cr = -dot(dir, nn); if (ce <= 0 || cr <= 0) continue;
+    E += Lq * dA * ce * cr / (d * d);
+  }
+  return E;
+}
+
+// ---------- tamaño aparente ----------
+// Ángulo (grados) que ocupa la superficie emisora vista desde el punto. Manda la dureza de la sombra (diap. 6-7).
+export function tamanoAparente(f, punto) {
+  const cat = FOCOS[f.tipo], D = difusorDe(f);
+  let tam, centro = f.pos;
+  if (cat.extensa) tam = Math.hypot(cat.ancho, cat.alto);
+  else if (D && D.dispersion >= 0.5) { tam = D.tam * Math.SQRT2; centro = add(f.pos, mul(marco(f).a, D.distancia)) }
+  else tam = cat.apertura;
+  const d = len(sub(punto, centro)); return deg(2 * Math.atan(tam / 2 / d));
+}
+
+// ---------- escena por defecto y medidas ----------
+export const SUJETO = { centro: [0, 1.5, 0] };
+// Puntos de medida sobre la cabeza: mejillas a ±45° y frente. 'izquierda' = izquierda de la imagen (x < 0).
+export const PUNTOS = {
+  izquierda: { pos: [-0.065, 1.48, 0.055], normal: [-0.7071, 0, 0.7071] },
+  derecha: { pos: [0.065, 1.48, 0.055], normal: [0.7071, 0, 0.7071] },
+  sujeto: { pos: [0, 1.5, 0.11], normal: [0, 0, 1] } // fotómetro incidente apuntando a cámara
+};
+export const ZONAS_DERRAME = {
+  fondo: { centro: [0, 1.4, -2.5], normal: [0, 0, 1], ancho: 4, alto: 2.8, eu: [1, 0, 0], ev: [0, 1, 0] },
+  suelo: { centro: [0, 0, -0.6], normal: [0, 1, 0], ancho: 4, alto: 3.6, eu: [1, 0, 0], ev: [0, 0, 1] }
+};
+
+export function estadoInicial() {
+  return {
+    version: 1,
+    exposicion: { fija: true, ev: 0 },
+    ambiente: 0,
+    luminarias: [
+      { id: 'clave', tipo: 'fresnel', encendida: true, nivel: 40, pos: [-1.6, 2.1, 1.6], apunta: [0, 1.5, 0], carro: 0.5, lampara: null, enfoque: 0, palas: { sup: 90, inf: 90, izq: 90, der: 90 }, cuchillas: null, modificador: null },
+      { id: 'relleno', tipo: 'panel', encendida: true, nivel: 100, pos: [0.9, 1.55, 2.2], apunta: [0, 1.5, 0], carro: null, lampara: null, enfoque: 0, palas: null, cuchillas: null, modificador: null }
+    ],
+    rebotes: [
+      { id: 'rebote', tipo: 'blanco', activo: false, pos: [1.0, 1.3, 0.6], normal: [-0.85, 0.15, -0.5], ancho: 1.0, alto: 1.0 }
+    ],
+    modelo: 'cabeza'
+  };
+}
+
+function fuentesIds(estado, fuente) {
+  const ls = estado.luminarias;
+  if (fuente == null || fuente === 'todas') return ls;
+  const f = ls.filter(l => l.id === fuente); if (!f.length) throw new RangeError('Fuente desconocida: ' + fuente); return f;
+}
+// E (lx) en un punto con las fuentes indicadas. Los rebotes se cuentan con 'todas' o con su propio id.
+export function medirPunto(estado, punto, n, fuente = 'todas') {
+  let E = 0;
+  const rebIds = estado.rebotes.map(r => r.id);
+  if (rebIds.includes(fuente)) { const rb = estado.rebotes.find(r => r.id === fuente); return iluminanciaRebote(rb, estado.luminarias, punto, n) }
+  for (const f of fuentesIds(estado, fuente)) E += iluminanciaFoco(f, punto, n);
+  if (fuente == null || fuente === 'todas') { for (const rb of estado.rebotes) E += iluminanciaRebote(rb, estado.luminarias, punto, n); E += estado.ambiente || 0 }
+  return E;
+}
+// punto: 'clave' | 'sombra' | 'izquierda' | 'derecha' | 'sujeto' | {pos, normal}
+export function medir(estado, punto = 'sujeto', fuente = 'todas') {
+  if (punto === 'clave' || punto === 'sombra') {
+    const I = medir(estado, 'izquierda', 'todas'), D = medir(estado, 'derecha', 'todas');
+    const lado = (I >= D) === (punto === 'clave') ? 'izquierda' : 'derecha';
+    return medir(estado, lado, fuente);
+  }
+  const P = typeof punto === 'string' ? PUNTOS[punto] : punto; if (!P) throw new RangeError('Punto desconocido: ' + punto);
+  return medirPunto(estado, P.pos, P.normal, fuente);
+}
+function derrame(estado, zona) {
+  const Z = ZONAS_DERRAME[zona], N = 9; let max = 0, sum = 0;
+  for (const q of rejilla(Z.centro, Z.eu, Z.ev, Z.ancho, Z.alto, N)) { let E = 0; for (const f of estado.luminarias) E += iluminanciaFoco(f, q, Z.normal); max = Math.max(max, E); sum += E }
+  return { maxLx: max, mediaLx: sum / N / N };
+}
+export function metricas(estado) {
+  const lados = ['izquierda', 'derecha'].map(l => [l, medir(estado, l, 'todas')]);
+  const [ladoClave] = lados[0][1] >= lados[1][1] ? lados[0] : lados[1];
+  const ladoSombra = ladoClave === 'izquierda' ? 'derecha' : 'izquierda';
+  const porFuente = {};
+  for (const f of estado.luminarias) porFuente[f.id] = { izquierda: medir(estado, 'izquierda', f.id), derecha: medir(estado, 'derecha', f.id), sujeto: medir(estado, 'sujeto', f.id) };
+  for (const r of estado.rebotes) porFuente[r.id] = { izquierda: medir(estado, 'izquierda', r.id), derecha: medir(estado, 'derecha', r.id), sujeto: medir(estado, 'sujeto', r.id) };
+  const Ec = medir(estado, ladoClave), Es = medir(estado, ladoSombra);
+  const luminarias = {};
+  for (const f of estado.luminarias) {
+    const p = perfil(f), d = len(sub(SUJETO.centro, f.pos));
+    luminarias[f.id] = {
+      tipo: f.tipo, encendida: f.encendida !== false, distanciaM: d,
+      tamanoAparenteDeg: tamanoAparente(f, SUJETO.centro),
+      haz: p.lambertiana ? { lambertiana: true, beamDeg: p.beamDeg, fieldDeg: p.fieldDeg, picoCd: null } : { lambertiana: false, beamDeg: p.beamDeg, fieldDeg: p.fieldDeg, exponente: p.n, picoCd: intensidadPico(f) },
+      diametroHazEnSujetoM: p.lambertiana ? null : 2 * d * Math.tan(rad(p.beamDeg / 2))
+    };
+  }
+  return {
+    unidades: { iluminancia: 'lx', angulo: '°', distancia: 'm', intensidad: 'cd' },
+    lados: { clave: ladoClave, sombra: ladoSombra },
+    iluminancia: { clave: Ec, sombra: Es, sujeto: medir(estado, 'sujeto'), porFuente },
+    relacion: { medidas: Es > 0 ? Ec / Es : Infinity, pasos: Es > 0 ? Math.log2(Ec / Es) : Infinity, pasosEnteros: Es > 0 ? Math.round(Math.log2(Ec / Es)) : null },
+    luminarias,
+    derrame: { fondo: derrame(estado, 'fondo'), suelo: derrame(estado, 'suelo') },
+    nota: 'Valores didácticos calculados con el modelo de fisica.js; no son medidas de focos reales.'
+  };
+}
+// Muestras del perfil para la gráfica 2D: I/Ipico frente al ángulo.
+export function curvaPerfil(f, maxDeg = 60, pasos = 121) {
+  const p = perfil(f), out = [];
+  for (let i = 0; i < pasos; i++) { const t = -maxDeg + 2 * maxDeg * i / (pasos - 1); out.push([t, forma(p, Math.abs(rad(t)))]) }
+  return { beamDeg: p.beamDeg, fieldDeg: p.fieldDeg, puntos: out };
+}
