@@ -1,11 +1,20 @@
 # API del plató 3D (`ud2-2/plato/lab.js`)
 
-Versión 2 · 11/12/2026 (con las correcciones de la revisión de GPT) · la mantiene Claude. Los números de ejemplo salen de `fisica.js` con el estado inicial; son valores didácticos, no medidas de focos reales.
+Versión 3 · 11/12/2026 (laboratorio montado: modelos, materiales, cámara y fotómetro en f) · la mantiene Claude. Los números de ejemplo salen de `fisica.js` con el estado inicial; son valores didácticos, no medidas de focos reales.
 
 ```js
 const m = await import('./plato/lab.js');
 const ctl = m.montar(document.getElementById('platoMount'));
 ```
+
+
+## Novedades de la versión 3 (lab.js ya funciona)
+- `ctl.listo()` devuelve una promesa que se cumple cuando el modelo actual ha cargado. Esperarla antes de medir tras cambiar de modelo.
+- Estado nuevo: `modelo` (`marble_bust_01`, `lion_head`, `mothman`, `mammoth`, `velociraptor`), `material` (`original`, `escayola`, `gris`), `camara` (`{diafragma, ev, iso, t}`) y `geometria` (`{centro, puntos}`, la calcula el laboratorio al cargar cada modelo lanzando rayos sobre la cara; no hace falta enviarla).
+- Tercera luminaria `contraluz` (Fresnel, apagada por defecto).
+- El material no cambia ninguna medida: el fotómetro es incidente y no depende de la superficie. Cambiar de modelo sí mueve los puntos de medida, así que las lecturas cambian un poco entre modelos.
+- `ctl.lecturaF(lux)` → `{N, pasosDesdeF1, texto}` con la calibración didáctica ISO 100, 1/50 s, C = 250. Ejemplos comprobados en el navegador: 4000 lx → f/5,6; 8000 lx → f/8 (un paso).
+- Exposición de la cámara virtual: con el diafragma de cámara a f/N, E = N²·250/(1/50·100) lux dan gris medio. Por defecto f/4 → 2000 lx.
 
 ## Métodos de `ctl`
 

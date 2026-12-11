@@ -1,0 +1,211 @@
+// MTA LAB · 2.2 · Plató 3D · laboratorio (interfaz + controlador). Contrato en docs/api-plato.md.
+// export montar(host) → ctl. La página lo carga con import() al abrir su hash, como propagacion/lab.js en SoundLab.
+import * as F from './fisica.js';
+import { crearPlato, MODELOS, MATERIALES, numeroF, luxCorrecto, CAMARA } from './escena.js';
+
+const css = new URL('./plato.css', import.meta.url).href;
+function cargarCss() { if (!document.querySelector(`link[href="${css}"]`)) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = css; document.head.appendChild(l) } }
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const rad = d => d * Math.PI / 180, deg = r => r * 180 / Math.PI;
+const fmt = (x, d = 0) => Number.isFinite(x) ? x.toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—';
+const clon = o => JSON.parse(JSON.stringify(o));
+
+// Diafragmas: pasos enteros (lo que se pide en las prácticas) y tercios para afinar la lectura.
+const PASOS_F = [1, 1.4, 2, 2.8, 4, 5.6, 8, 11, 16, 22, 32, 45, 64];
+export function lecturaF(E) {
+  if (!(E > 0)) return { N: null, texto: 'sin luz' };
+  const N = numeroF(E), s = 2 * Math.log2(N), t = Math.round(s * 3), entero = Math.floor(t / 3), resto = t - 3 * entero;
+  const base = PASOS_F[entero] ?? N.toFixed(1);
+  return { N, pasosDesdeF1: s, texto: 'f/' + String(base).replace('.', ',') + (resto ? ' +' + resto + '/3' : '') };
+}
+
+const TIPOS = Object.fromEntries(Object.entries(F.FOCOS).map(([k, v]) => [k, v.nombre]));
+const ETIQ = { clave: 'Clave', relleno: 'Relleno', contraluz: 'Contraluz' };
+
+function estadoBase() {
+  const e = F.estadoInicial();
+  e.luminarias.push({ id: 'contraluz', tipo: 'fresnel', encendida: false, nivel: 60, pos: [1.6, 2.2, -1.5], apunta: [0, 1.55, 0], carro: 0.3, lampara: null, enfoque: 0, palas: { sup: 90, inf: 90, izq: 90, der: 90 }, cuchillas: null, modificador: null });
+  e.luminarias.find(l => l.id === 'relleno').nivel = 50;
+  e.modelo = 'marble_bust_01'; e.material = 'original'; e.camara = { diafragma: 4, ev: 0, iso: CAMARA.iso, t: CAMARA.t };
+  return e;
+}
+// Colocación alrededor del sujeto: azimut (0 = desde cámara, + hacia la derecha de la imagen), distancia horizontal y altura.
+function colocacionDe(f, c) { const dx = f.pos[0] - c[0], dz = f.pos[2] - c[2]; return { azimut: deg(Math.atan2(dx, dz)), distancia: Math.hypot(dx, dz), altura: f.pos[1] } }
+function aplicarColocacion(f, c, k) {
+  f.pos = [c[0] + Math.sin(rad(k.azimut)) * k.distancia, k.altura, c[2] + Math.cos(rad(k.azimut)) * k.distancia];
+  const d = F.vec.sub(c, f.pos), r = Math.hypot(d[0], d[2]), az = Math.atan2(d[0], d[2]) + rad(k.pan || 0), el = Math.atan2(d[1], r) + rad(k.tilt || 0);
+  f.apunta = [f.pos[0] + Math.sin(az) * Math.cos(el), f.pos[1] + Math.sin(el), f.pos[2] + Math.cos(az) * Math.cos(el)];
+}
+
+export function montar(host) {
+  cargarCss();
+  host.innerHTML = `<div class="pl-lab"><div class="pl-grid">
+   <div class="pl-view"><div class="pl-canvasbox"></div>
+    <div class="pl-bar"><div class="pl-seg" role="group" aria-label="Vista">
+      <button data-vista="plato" aria-pressed="true">Plató</button><button data-vista="camara" aria-pressed="false">Cámara</button><button data-vista="rostro" aria-pressed="false">Rostro</button></div>
+     <label class="pl-chk"><input type="checkbox" data-k="haces"> Haces</label>
+     <label class="pl-chk"><input type="checkbox" data-k="limpio"> Imagen limpia</label></div>
+    <div class="pl-hud" aria-live="polite"></div></div>
+   <div class="pl-side">
+    <div class="pl-block"><h3>Sujeto</h3>
+     <label class="pl-sel">Modelo <select data-k="modelo">${Object.entries(MODELOS).map(([k, m]) => `<option value="${k}">${m.nombre}</option>`).join('')}</select></label>
+     <label class="pl-sel">Material <select data-k="material">${Object.entries(MATERIALES).map(([k, m]) => `<option value="${k}">${m}</option>`).join('')}</select></label></div>
+    <div class="pl-block"><h3>Luminaria</h3>
+     <div class="pl-seg pl-tabs" role="group" aria-label="Luminaria">${Object.entries(ETIQ).map(([k, n]) => `<button data-lum="${k}" aria-pressed="${k === 'clave'}">${n}</button>`).join('')}</div>
+     <label class="pl-chk"><input type="checkbox" data-f="encendida"> Encendida</label>
+     <label class="pl-sel">Tipo <select data-f="tipo">${Object.entries(TIPOS).map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select></label>
+     <div class="pl-row"><span>Dimmer</span><input type="range" data-f="nivel" min="0" max="100" step="1"><output></output></div>
+     <div class="pl-row" data-solo="carro"><span>Carro</span><input type="range" data-f="carro" min="0" max="1" step="0.01"><output></output></div>
+     <label class="pl-sel" data-solo="lampara">Lámpara <select data-f="lampara"><option value="estrecha">Estrecha</option><option value="media">Media</option><option value="ancha">Ancha</option></select></label>
+     <div class="pl-row" data-solo="enfoque"><span>Borde</span><input type="range" data-f="enfoque" min="0" max="1" step="0.01"><output></output></div>
+     <div class="pl-row"><span>Ángulo</span><input type="range" data-c="azimut" min="-170" max="170" step="1"><output></output></div>
+     <div class="pl-row"><span>Distancia</span><input type="range" data-c="distancia" min="0.6" max="4" step="0.05"><output></output></div>
+     <div class="pl-row"><span>Altura</span><input type="range" data-c="altura" min="0.4" max="3.2" step="0.05"><output></output></div>
+     <details><summary>Ajustes avanzados</summary>
+      <div class="pl-row"><span>Pan</span><input type="range" data-c="pan" min="-30" max="30" step="1"><output></output></div>
+      <div class="pl-row"><span>Tilt</span><input type="range" data-c="tilt" min="-30" max="30" step="1"><output></output></div>
+      <div data-solo="palas">${['sup', 'inf', 'izq', 'der'].map(l => `<div class="pl-row"><span>Pala ${({ sup: 'superior', inf: 'inferior', izq: 'izquierda', der: 'derecha' })[l]}</span><input type="range" data-pala="${l}" min="-60" max="90" step="1"><output></output></div>`).join('')}</div>
+      <div data-solo="cuchillas">${['sup', 'inf', 'izq', 'der'].map(l => `<div class="pl-row"><span>Cuchilla ${({ sup: 'superior', inf: 'inferior', izq: 'izquierda', der: 'derecha' })[l]}</span><input type="range" data-cuch="${l}" min="0" max="0.5" step="0.01"><output></output></div>`).join('')}</div>
+      <label class="pl-sel" data-solo="accesorio">Accesorio <select data-f="modificador"></select></label>
+     </details></div>
+    <div class="pl-block"><h3>Cámara</h3>
+     <label class="pl-sel">Diafragma <select data-k="diafragma">${PASOS_F.slice(2, 10).map(n => `<option value="${n}">f/${String(n).replace('.', ',')}</option>`).join('')}</select></label>
+     <div class="pl-row"><span>Ajuste fino</span><input type="range" data-k="ev" min="-2" max="2" step="0.333"><output></output></div>
+     <p class="pl-note">ISO 100 · 1/50 s. La exposición no se ajusta sola: así se comparan bien los cambios de luz.</p></div>
+    <div class="pl-block pl-meter"><h3>Fotómetro incidente</h3>
+     <label class="pl-sel">Mide <select data-m="fuente"><option value="todas">Todas las luces</option><option value="clave">Solo clave</option><option value="relleno">Solo relleno</option><option value="contraluz">Solo contraluz</option></select></label>
+     <label class="pl-sel">Dónde <select data-m="punto"><option value="sujeto">Cara, hacia cámara</option><option value="izquierda">Mejilla izquierda</option><option value="derecha">Mejilla derecha</option></select></label>
+     <div class="pl-lcd"><b data-o="f">—</b><small data-o="lux">— lx</small></div>
+     <div class="pl-ratio" data-o="ratio"></div>
+     <p class="pl-note">Calibración didáctica: ISO 100, 1/50 s, C = 250 (receptor plano). Valores de modelo, no de focos reales.</p></div>
+    <div class="pl-block"><h3>Perfil del haz</h3><canvas class="pl-chart" width="600" height="300"></canvas>
+     <p class="pl-note" data-o="haz"></p></div>
+   </div></div></div>`;
+  const $ = s => host.querySelector(s), $$ = s => [...host.querySelectorAll(s)];
+  let v;
+  try { v = crearPlato($('.pl-canvasbox')) } catch (e) { $('.pl-canvasbox').innerHTML = '<p class="pl-error">Este navegador no puede mostrar el plató 3D (WebGL no disponible).</p>' }
+  let estado = estadoBase(), sel = 'clave', medida = { fuente: 'todas', punto: 'sujeto' }, oyentes = new Set(), listo = Promise.resolve();
+  const col = new Map(); // colocación (azimut, distancia, altura, pan, tilt) por luminaria
+  const centro = () => estado.geometria?.centro || F.SUJETO.centro;
+  const lum = id => estado.luminarias.find(l => l.id === id);
+  for (const f of estado.luminarias) col.set(f.id, { ...colocacionDe(f, centro()), pan: 0, tilt: 0 });
+
+  function recolocar() { for (const f of estado.luminarias) aplicarColocacion(f, centro(), col.get(f.id)) }
+  function emitir() { const m = ctl.getMetrics(); for (const fn of oyentes) try { fn(ctl.getState(), m) } catch (e) { console.error(e) } }
+  function pintar() {
+    if (v) { v.diafragma = estado.camara.diafragma; v.ev = estado.camara.ev; v.actualizar(estado) }
+    leer(); controles(); perfil();
+  }
+  function leer() {
+    const P = medida.punto, E = F.medir(estado, P, medida.fuente), L = lecturaF(E);
+    $('[data-o=f]').textContent = L.texto; $('[data-o=lux]').textContent = fmt(E) + ' lx';
+    const r = F.metricas(estado).relacion, q = x => x.valor == null ? (x.estado === 'sin lectura' ? 'sin lectura' : 'falta luz') : fmt(x.valor, 2) + ':1 · ' + fmt(x.pasos, 2) + ' pasos';
+    $('[data-o=ratio]').innerHTML = `Clave/relleno (cada una sola): <b>${q(r.fuentes)}</b><br>Mejilla de luz/sombra: <b>${q(r.mejillas)}</b>`;
+    const ok = luxCorrecto(estado.camara.diafragma);
+    $('.pl-hud').textContent = `${MODELOS[estado.modelo].nombre} · cámara f/${String(estado.camara.diafragma).replace('.', ',')} → ${fmt(ok)} lx dan gris medio`;
+  }
+  function controles() {
+    const f = lum(sel), cat = F.FOCOS[f.tipo], k = col.get(sel);
+    $('[data-f=encendida]').checked = f.encendida !== false; $('[data-f=tipo]').value = f.tipo;
+    const set = (s, val, txt) => { const el = $(s); if (!el) return; if (document.activeElement !== el) el.value = val; const o = el.parentElement.querySelector('output'); if (o) o.textContent = txt };
+    set('[data-f=nivel]', f.nivel ?? 100, fmt(f.nivel ?? 100) + ' %');
+    set('[data-f=carro]', f.carro ?? 0.5, f.carro <= 0.02 ? 'spot' : f.carro >= 0.98 ? 'flood' : fmt(F.perfil(f).beamDeg) + '°');
+    $('[data-f=lampara]').value = f.lampara || 'media';
+    set('[data-f=enfoque]', f.enfoque ?? 0, (f.enfoque ?? 0) < 0.3 ? 'duro' : (f.enfoque ?? 0) > 0.7 ? 'blando' : 'medio');
+    set('[data-c=azimut]', k.azimut, fmt(k.azimut) + '°'); set('[data-c=distancia]', k.distancia, fmt(k.distancia, 2) + ' m'); set('[data-c=altura]', k.altura, fmt(k.altura, 2) + ' m');
+    set('[data-c=pan]', k.pan, fmt(k.pan) + '°'); set('[data-c=tilt]', k.tilt, fmt(k.tilt) + '°');
+    for (const l of ['sup', 'inf', 'izq', 'der']) { const b = f.palas?.[l] ?? 90; set(`[data-pala=${l}]`, b, b >= 90 ? 'abierta' : fmt(b) + '°'); const q = f.cuchillas?.[l] ?? 0; set(`[data-cuch=${l}]`, q, q ? fmt(q * 100) + ' %' : 'fuera') }
+    const mod = $('[data-f=modificador]'), opts = ['', ...F.ACCESORIOS[f.tipo]];
+    mod.innerHTML = opts.map(o => `<option value="${o}">${o ? ({ gasa: 'Gasa', seda: 'Seda', snoot: 'Snoot' })[o] : 'Ninguno'}</option>`).join(''); mod.value = f.modificador?.tipo || '';
+    const vis = { carro: cat.carro, lampara: f.tipo === 'par', enfoque: f.tipo === 'recorte', palas: !!cat.palas, cuchillas: !!cat.cuchillas, accesorio: opts.length > 1 };
+    for (const el of $$('[data-solo]')) el.hidden = !vis[el.dataset.solo];
+    $$('[data-lum]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lum === sel)));
+    $('[data-k=modelo]').value = estado.modelo; $('[data-k=material]').value = estado.material;
+    $('[data-k=diafragma]').value = String(estado.camara.diafragma); set('[data-k=ev]', estado.camara.ev, (estado.camara.ev > 0 ? '+' : '') + fmt(estado.camara.ev, 1) + ' EV');
+  }
+  function perfil() {
+    const f = lum(sel), cv = $('.pl-chart'), g = cv.getContext('2d'), W = cv.width, H = cv.height, c = F.curvaPerfil(f, 'horizontal');
+    g.clearRect(0, 0, W, H); g.font = '20px JetBrains Mono, monospace'; const X = a => 30 + (a + c.maxDeg) / (2 * c.maxDeg) * (W - 60), Y = y => H - 34 - y * (H - 60);
+    g.strokeStyle = '#2c2f36'; g.lineWidth = 1; for (const y of [0, 0.1, 0.5, 1]) { g.beginPath(); g.moveTo(30, Y(y)); g.lineTo(W - 30, Y(y)); g.stroke() }
+    g.fillStyle = '#8e939d'; g.fillText('100 %', 34, Y(1) - 6); g.fillText('50 %', 34, Y(0.5) - 6); g.fillText('10 %', 34, Y(0.1) - 6);
+    g.fillText('-' + fmt(c.maxDeg) + '°', 30, H - 8); g.fillText(fmt(c.maxDeg) + '°', W - 80, H - 8);
+    const linea = (i, color, w, dash) => { g.strokeStyle = color; g.lineWidth = w; g.setLineDash(dash); g.beginPath(); c.puntos.forEach((p, j) => j ? g.lineTo(X(p[0]), Y(p[i])) : g.moveTo(X(p[0]), Y(p[i]))); g.stroke(); g.setLineDash([]) };
+    linea(1, '#8e939d', 2, [8, 6]); linea(2, '#ff8a2a', 3, []);
+    $('[data-o=haz]').textContent = c.puntos[0] && F.FOCOS[f.tipo].extensa ? 'Panel: emisión difusa (ley del coseno). Línea discontinua: óptica; naranja: con palas.' : `Haz (50 %) ${fmt(c.beamDeg)}° · campo (10 %) ${fmt(c.fieldDeg)}°. Discontinua: óptica sola; naranja: con palas, cuchillas o snoot.`;
+  }
+
+  async function ponerModelo(id) {
+    estado.modelo = id;
+    if (v) { await v.sujeto.cargar(id); estado.geometria = { centro: v.sujeto.centro, puntos: v.sujeto.puntos }; v.sujeto.ponerMaterial(estado.material); recolocar(); v.ponerVista(v.vista) }
+    pintar();
+  }
+
+  // ---------- eventos ----------
+  const cambio = () => { pintar(); emitir() };
+  host.addEventListener('input', e => {
+    const t = e.target, f = lum(sel), d = t.dataset;
+    if (d.f === 'nivel') f.nivel = +t.value;
+    else if (d.f === 'carro') f.carro = +t.value;
+    else if (d.f === 'enfoque') f.enfoque = +t.value;
+    else if (d.c) { col.get(sel)[d.c] = +t.value; aplicarColocacion(f, centro(), col.get(sel)) }
+    else if (d.pala) f.palas = { ...(f.palas || {}), [d.pala]: +t.value };
+    else if (d.cuch) f.cuchillas = { ...(f.cuchillas || {}), [d.cuch]: +t.value };
+    else if (d.k === 'ev') estado.camara.ev = +t.value;
+    else return;
+    pintar();
+  });
+  host.addEventListener('change', e => {
+    const t = e.target, f = lum(sel), d = t.dataset;
+    if (d.f === 'encendida') f.encendida = t.checked;
+    else if (d.f === 'tipo') { f.tipo = t.value; const cat = F.FOCOS[f.tipo]; f.carro = cat.carro ? (f.carro ?? 0.5) : null; f.lampara = f.tipo === 'par' ? (f.lampara || 'media') : null; f.palas = cat.palas ? (f.palas || { sup: 90, inf: 90, izq: 90, der: 90 }) : null; f.cuchillas = cat.cuchillas ? (f.cuchillas || { sup: 0, inf: 0, izq: 0, der: 0 }) : null; if (f.modificador && !F.admite(f.tipo, f.modificador.tipo)) f.modificador = null }
+    else if (d.f === 'lampara') f.lampara = t.value;
+    else if (d.f === 'modificador') f.modificador = t.value ? (t.value === 'snoot' ? { tipo: 'snoot' } : { tipo: t.value, distancia: 0.6, tam: 1 }) : null;
+    else if (d.k === 'modelo') { listo = ponerModelo(t.value).then(emitir); return }
+    else if (d.k === 'material') { estado.material = t.value; v?.sujeto.ponerMaterial(t.value) }
+    else if (d.k === 'diafragma') estado.camara.diafragma = +t.value;
+    else if (d.k === 'haces') { if (v) { v.haces = t.checked; v.necesita = true } return }
+    else if (d.k === 'limpio') { $('.pl-view').classList.toggle('pl-limpio', t.checked); return }
+    else if (d.m) { medida[d.m] = t.value; leer(); return }
+    cambio();
+  });
+  host.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.vista) { $$('[data-vista]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); v?.ponerVista(b.dataset.vista) }
+    if (b.dataset.lum) { sel = b.dataset.lum; pintar() }
+  });
+
+  // ---------- controlador (API) ----------
+  const ctl = {
+    listo: () => listo,
+    getState: () => clon(estado),
+    setState(p = {}) {
+      for (const k of ['ambiente']) if (k in p) estado.ambiente = Math.max(0, +p.ambiente || 0);
+      if (p.camara) Object.assign(estado.camara, p.camara);
+      if (p.material) { estado.material = p.material; v?.sujeto.ponerMaterial(p.material) }
+      for (const q of p.luminarias || []) {
+        let f = lum(q.id);
+        if (q.quitar) { estado.luminarias = estado.luminarias.filter(l => l.id !== q.id); col.delete(q.id); continue }
+        if (q.tipo && !F.FOCOS[q.tipo]) throw new RangeError('Luminaria desconocida: ' + q.tipo);
+        if (!f) { f = { id: q.id, tipo: q.tipo || 'fresnel', encendida: true, nivel: 100, pos: [0, 1.6, 2], apunta: centro(), carro: 0.5, palas: null, cuchillas: null, modificador: null }; estado.luminarias.push(f) }
+        for (const [k, val] of Object.entries(q)) { if (k === 'palas' || k === 'cuchillas') f[k] = { ...(f[k] || {}), ...val }; else if (k !== 'id') f[k] = val }
+        if ('nivel' in q) f.nivel = clamp(+q.nivel, 0, 100); if ('carro' in q && q.carro != null) f.carro = clamp(+q.carro, 0, 1);
+        if (q.pos || q.apunta) col.set(f.id, { ...colocacionDe(f, centro()), pan: 0, tilt: 0 });
+      }
+      for (const q of p.rebotes || []) { const r = estado.rebotes.find(x => x.id === q.id); if (r) Object.assign(r, q) }
+      const m = p.modelo && p.modelo !== estado.modelo ? ponerModelo(p.modelo) : null;
+      cambio(); listo = m ? m.then(emitir) : Promise.resolve(); return clon(estado);
+    },
+    reset() { estado = estadoBase(); col.clear(); for (const f of estado.luminarias) col.set(f.id, { ...colocacionDe(f, F.SUJETO.centro), pan: 0, tilt: 0 }); sel = 'clave'; listo = ponerModelo(estado.modelo).then(emitir); return clon(estado) },
+    encender(id, on) { const f = lum(id); if (!f) throw new RangeError('Fuente desconocida: ' + id); f.encendida = !!on; cambio() },
+    medir: (punto = 'sujeto', fuente = 'todas') => F.medir(estado, punto, fuente),
+    lecturaF: E => lecturaF(E),
+    getMetrics: () => F.metricas(estado),
+    on(ev, fn) { if (ev === 'change') oyentes.add(fn) },
+    off(ev, fn) { if (ev === 'change') oyentes.delete(fn) },
+    desmontar() { oyentes.clear(); v?.desmontar(); host.innerHTML = '' },
+    _visor: v
+  };
+  if (v) v.arrancar();
+  listo = ponerModelo(estado.modelo);
+  return ctl;
+}

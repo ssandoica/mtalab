@@ -302,7 +302,8 @@ export function medir(estado, punto = 'sujeto', fuente = 'todas') {
     const lado = (I >= D) === (punto === 'clave') ? 'izquierda' : 'derecha';
     return medir(estado, lado, fuente);
   }
-  const P = typeof punto === 'string' ? PUNTOS[punto] : punto; if (!P) throw new RangeError('Punto desconocido: ' + punto);
+  const tabla = estado.geometria?.puntos || PUNTOS;
+  const P = typeof punto === 'string' ? tabla[punto] : punto; if (!P) throw new RangeError('Punto desconocido: ' + punto);
   return medirPunto(estado, P.pos, P.normal, fuente);
 }
 function derrame(estado, zona) {
@@ -319,11 +320,12 @@ export function metricas(estado) {
   for (const r of estado.rebotes) porFuente[r.id] = { izquierda: medir(estado, 'izquierda', r.id), derecha: medir(estado, 'derecha', r.id), sujeto: medir(estado, 'sujeto', r.id) };
   const Ec = medir(estado, ladoClave), Es = medir(estado, ladoSombra);
   const luminarias = {};
+  const centro = estado.geometria?.centro || SUJETO.centro;
   for (const f of estado.luminarias) {
-    const p = perfil(f), d = len(sub(SUJETO.centro, f.pos));
+    const p = perfil(f), d = len(sub(centro, f.pos));
     luminarias[f.id] = {
       tipo: f.tipo, encendida: f.encendida !== false, distanciaM: d,
-      tamanoAparenteDeg: tamanoAparente(f, SUJETO.centro),
+      tamanoAparenteDeg: tamanoAparente(f, centro),
       haz: p.lambertiana ? { lambertiana: true, beamDeg: p.beamDeg, fieldDeg: p.fieldDeg, picoCd: intensidadPico(f), nota: 'fuente extensa: pico en el eje visto de lejos' } : { lambertiana: false, beamDeg: p.beamDeg, fieldDeg: p.fieldDeg, exponente: p.n, picoCd: intensidadPico(f) },
       diametroHazEnSujetoM: p.lambertiana ? null : 2 * d * Math.tan(rad(p.beamDeg / 2))
     };

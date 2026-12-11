@@ -1,0 +1,17 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><title>Prueba · plató 3D</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>:root{--bg:#121315;--panel:#1a1c20;--inset:#0f1113;--line:#2d3037;--text:#f1f2f4;--muted:#b9bcc4;--dim:#8e939d;--accent:#ff8a2a;--ui:Manrope,system-ui,sans-serif;--mono:'JetBrains Mono',monospace}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--ui);padding:16px}</style>
+<div id="platoMount"></div>
+<script type="module">
+import {montar} from '../lab.js';
+const ctl=montar(document.getElementById('platoMount'));window.ctl=ctl;
+await ctl.listo();
+const q=new URLSearchParams(location.search);
+if(q.get('modelo'))ctl.setState({modelo:q.get('modelo')});
+if(q.get('material'))ctl.setState({material:q.get('material')});
+await ctl.listo();
+if(q.get('vista'))document.querySelector(`[data-vista=${q.get('vista')}]`).click();
+if(q.get('haces'))document.querySelector('[data-k=haces]').click();
+await new Promise(r=>setTimeout(r,400));document.title='ok';
+</script></html>
