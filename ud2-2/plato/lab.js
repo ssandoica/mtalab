@@ -22,8 +22,8 @@ export function lecturaF(E) {
 }
 
 function normalizarTipo(f) {
-  const cat = F.FOCOS[f.tipo]; f.cct = cat.extensa ? (f.cct ?? 5600) : null;
-  f.carro = cat.carro ? (f.carro ?? 0.5) : null; f.lampara = f.tipo === 'par' ? (f.lampara || 'media') : null; f.enfoque = f.tipo === 'recorte' ? (f.enfoque ?? 0) : 0;
+  const cat = F.FOCOS[f.tipo]; f.cct = cat.extensa && !cat.cctFija ? (f.cct ?? 5600) : null;
+  f.carro = cat.carro ? (f.carro ?? 0.5) : null; f.lampara = cat.lamparas ? (f.lampara || 'media') : null; f.enfoque = f.tipo === 'recorte' ? (f.enfoque ?? 0) : 0;
   f.palas = cat.palas ? (f.palas || { sup: 90, inf: 90, izq: 90, der: 90 }) : null; f.cuchillas = cat.cuchillas ? (f.cuchillas || { sup: 0, inf: 0, izq: 0, der: 0 }) : null;
   f.gobo = f.tipo === 'recorte' ? (f.gobo ?? null) : null; f.iris = f.tipo === 'recorte' ? (f.iris ?? 0) : 0; f.goboGiro = f.gobo ? (f.goboGiro ?? 0) : 0;
   if (f.modificador && !F.admite(f.tipo, f.modificador.tipo)) f.modificador = null;
@@ -96,7 +96,7 @@ export function montar(host) {
       <div class="pl-row"><span>Tilt</span><input type="range" data-c="tilt" min="-180" max="180" step="1"><output></output></div>
      <p class="pl-note">Pan y tilt permiten desviar el haz del objetivo elegido.</p>
      <div class="pl-row" data-solo="cct"><span>Temperatura</span><input type="range" data-f="cct" min="2700" max="6500" step="100"><output></output></div>
-     <p class="pl-note" data-solo="halogena">Halógena: 3200 K fijos.</p>
+     <p class="pl-note" data-solo="halogena" data-o="cctFija"></p>
      <label class="pl-sel">Filtro <select data-f="filtro"><option value="">Sin filtro</option><optgroup label="Corrección (LEE)">${['cto', 'cto12', 'cto14', 'ctb', 'ctb12', 'ctb14'].map(k => `<option value="${k}">${F.FILTROS[k].nombre}</option>`).join('')}</optgroup><optgroup label="Gelatinas de color (didácticas)">${['rojo', 'verde', 'azul', 'amarillo', 'magenta', 'cian'].map(k => `<option value="${k}">${F.FILTROS[k].nombre}</option>`).join('')}</optgroup></select></label>
      <p class="pl-note" data-o="color"></p>
      <details><summary>Ajustes avanzados</summary>
@@ -151,11 +151,11 @@ export function montar(host) {
   }
   function agregarLuz(rol) {
     const n = siguienteLum++, id = ['relleno','contraluz'].includes(rol) && !lum(rol) ? rol : 'extra-' + n, c = centro();
-    const presets = { relleno: [35,2.4,1.8], contraluz:[140,2,2.6], fondo:[110,1.5,1.2], lateral:[90,2,1.8], cenital:[0,.6,3.2], extra:[45,2.4,2.2] };
+    const presets = { relleno: [35,2.4,1.8], contraluz:[140,2,2.6], fondo:[110,1.5,1.2], lateral:[90,2,1.8], cenital:[180,.6,3.2], extra:[45,2.4,2.2] };
     const [azimut,distancia,altura]=presets[rol] || presets.extra;
     const nombre = {relleno:'Relleno',contraluz:'Contraluz',fondo:'Fondo',lateral:'Lateral',cenital:'Cenital',extra:'Luz '+(n+1)}[rol];
     const k={azimut,distancia,altura,pan:0,tilt:0,objetivo:rol==='fondo'?'fondo':'sujeto'};
-    const f={id,nombre:lum(rol)?nombre+' '+n:nombre,tipo:rol==='relleno'?'panel':'fresnel',encendida:true,nivel:40,carro:.5};
+    const f={id,nombre:lum(rol)?nombre+' '+n:nombre,tipo:rol==='relleno'?'panel':rol==='fondo'?'panorama':'fresnel',encendida:true,nivel:40,carro:.5};
     normalizarTipo(f); aplicarColocacion(f,c,k); estado.luminarias.push(f); col.set(id,k); sel=id; cambio();
   }
   function eliminarLuz() {
@@ -210,8 +210,9 @@ export function montar(host) {
     $('[data-o=color]').textContent = `Luz: ${fmt(F.cctEfectiva(f), 0)} K` + (f.filtro ? ` · el filtro deja pasar el ${fmt(100 * F.transmisionFiltro(f))} % de la luz` : '');
     $('[data-k=balance]').value = String(estado.camara.balance);
     const rb = estado.rebotes[0]; if (rb?.colocacion) { set('[data-rb=azimut]', rb.colocacion.azimut, fmt(rb.colocacion.azimut) + '°'); set('[data-rb=distancia]', rb.colocacion.distancia, fmt(rb.colocacion.distancia, 2) + ' m') }
-    const vis = { rebote: !!rb?.activo, cct: !!cat.extensa, halogena: !cat.extensa, carro: cat.carro, lampara: f.tipo === 'par', enfoque: f.tipo === 'recorte', palas: !!cat.palas, cuchillas: !!cat.cuchillas, accesorio: opts.length > 1, gobo: !!f.gobo, fondoColor: !FONDOS[estado.fondo] };
-    for (const el of $$('[data-solo]')) el.hidden = !vis[el.dataset.solo];
+    const vis = { rebote: !!rb?.activo, cct: !!cat.extensa && !cat.cctFija, halogena: !cat.extensa || !!cat.cctFija, carro: cat.carro, lampara: !!cat.lamparas, enfoque: f.tipo === 'recorte', palas: !!cat.palas, cuchillas: !!cat.cuchillas, accesorio: opts.length > 1, gobo: !!f.gobo, fondoColor: !FONDOS[estado.fondo] };
+    $('[data-o=cctFija]').textContent = 'Temperatura nominal fija: ' + (cat.cctFija || 3200) + ' K';
+    for (const el of $('[data-solo]')) el.hidden = !vis[el.dataset.solo];
     $$('[data-lum]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lum === sel)));
     $('[data-k=modelo]').value = estado.modelo; $('[data-k=material]').value = estado.material; $('[data-k=fondo]').value = FONDOS[estado.fondo] ? estado.fondo : 'otro'; if (!FONDOS[estado.fondo]) $('[data-k=fondoColor]').value = estado.fondo;
     { const cs = estado.colocacionSujeto; set('[data-s=distanciaFondo]', cs.distanciaFondo, fmt(cs.distanciaFondo, 2) + ' m'); set('[data-s=lateral]', cs.lateral, fmt(cs.lateral, 2) + ' m'); set('[data-f=goboGiro]', f.goboGiro || 0, fmt(f.goboGiro || 0) + '°'); set('[data-f=iris]', f.iris || 0, f.iris ? 'cierra ' + fmt(f.iris * 100) + ' %' : 'abierto') } $('[data-f=gobo]').value = f.gobo || '';
@@ -229,7 +230,7 @@ export function montar(host) {
     const linea = (i, color, w, dash) => { g.strokeStyle = color; g.lineWidth = w; g.setLineDash(dash); g.beginPath(); c.puntos.forEach((p, j) => j ? g.lineTo(X(p[0]), Y(p[i])) : g.moveTo(X(p[0]), Y(p[i]))); g.stroke(); g.setLineDash([]) };
     linea(1, '#8e939d', px(1.5), [px(5), px(4)]); linea(2, '#ff8a2a', px(2), []);
     const nota = f.modificador && F.DIFUSORES[f.modificador.tipo] ? ` Con difusor, la naranja es la luz que llega al sujeto (${fmt(D, 1)} m), difusor incluido.` : '';
-    $('[data-o=haz]').textContent = (F.FOCOS[f.tipo].extensa ? 'Panel: emisión difusa (ley del coseno). ' : `Haz (50 %) ${fmt(c.beamDeg)}° · campo (10 %) ${fmt(c.fieldDeg)}°. `) + `Discontinua: óptica sola. Naranja: con palas, cuchillas y accesorios (relativo, no son lux).` + nota;
+    $('[data-o=haz]').textContent = (F.FOCOS[f.tipo].angular ? 'Distribución angular didáctica: perfil horizontal y vertical. ' : F.FOCOS[f.tipo].extensa ? 'Fuente extensa: emisión difusa (ley del coseno). ' : `Haz (50 %) ${fmt(c.beamDeg)}° · campo (10 %) ${fmt(c.fieldDeg)}°. `) + `Discontinua: óptica sola. Naranja: con palas, cuchillas y accesorios (relativo, no son lux).` + nota;
   }
 
   // Cambios rápidos de modelo: solo vale la última carga. El estado no cambia hasta que el modelo está listo.
