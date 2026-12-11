@@ -83,8 +83,8 @@ class Luminaria {
   constructor(v, f) {
     this.v = v; this.id = f.id; this.raiz = new T.Group(); v.scene.add(this.raiz); this.lentes = [];
     this.luz = new T.SpotLight('#ffffff', 0, 0, rad(30), 0, 2);
-    this.luz.castShadow = true; this.luz.shadow.mapSize.set(1024, 1024); this.luz.shadow.bias = -0.0015; this.luz.shadow.normalBias = 0.02; this.luz.shadow.camera.near = 0.5; // por delante de la boca de cualquier foco (el recorte llega a 0,42 m) this.luz.shadow.camera.far = 14;
-    v.scene.add(this.luz, this.luz.target); this.tipo = null; this.firma = ''; this.emisor = new Emisor(v.scene);
+    this.luz.castShadow = true; this.luz.shadow.mapSize.set(1024, 1024); this.luz.shadow.bias = -0.0015; this.luz.shadow.normalBias = 0.02; this.luz.shadow.camera.near = 0.5; this.luz.shadow.camera.far = 14; // por delante de la boca de cualquier foco
+    v.scene.add(this.luz, this.luz.target); this.tipo = null; this.firma = ''; this.mapa = null; this.emisor = new Emisor(v.scene);
   }
   construir(tipo) {
     this.raiz.traverse(o => { if (o.isMesh) o.geometry.dispose() }); this.lentes.forEach(l => l.dispose()); this.raiz.clear(); this.lentes = []; this.tipo = tipo;
@@ -112,9 +112,9 @@ class Luminaria {
       // El recorte necesita un mapa fino (bordes de cuchillas, iris y gobos) que tarda ~0,1 s: mientras se arrastra
       // un control se usa uno de 96 px y, cuando para, se afina. El pico (cd) sale igual en los dos.
       const fino = f.tipo === 'recorte', rapido = fino && this.firma && this.tipoMapa === f.tipo;
-      this.luz.map?.dispose(); const m = mapaPerfil(f, angulo, D, rapido); this.luz.map = m.tex; this.pico = m.max; this.firma = firma; this.tipoMapa = f.tipo;
+      this.mapa?.dispose(); const m = mapaPerfil(f, angulo, D, rapido); this.mapa = m.tex; this.pico = m.max; this.firma = firma; this.tipoMapa = f.tipo;
       clearTimeout(this.afinar);
-      if (rapido) this.afinar = setTimeout(() => { if (this.firma !== firma || !this.luz.map) return; const mf = mapaPerfil(f, angulo, D); this.luz.map.dispose(); this.luz.map = mf.tex; for (const l of this.emisor.luces) l.map = mf.tex; this.v.necesita = true }, 180);
+      if (rapido) this.afinar = setTimeout(() => { if (this.firma !== firma || !this.mapa) return; const mf = mapaPerfil(f, angulo, D); this.mapa.dispose(); this.mapa = mf.tex; if (this.luz.map) this.luz.map = mf.tex; for (const l of this.emisor.luces) l.map = mf.tex; this.v.necesita = true }, 180);
     }
     this.luz.angle = angulo; this.luz.penumbra = 0;
     this.luz.position.set(x, y, z); this.luz.target.position.set(...f.apunta); this.luz.target.updateMatrixWorld();
@@ -128,19 +128,19 @@ class Luminaria {
     this.luz.shadow.radius = Math.min(6, 1.5 + tam * 0.4); this.luz.shadow.blurSamples = 16;
     // Fuente grande (panel o difusor que dispersa mucho): la luz se reparte en 4 puntos de la superficie emisora
     const grande = F.FOCOS[f.tipo].extensa || (dif && F.DIFUSORES[md.tipo].dispersion >= 0.5);
-    if (on && grande && tam > UMBRAL_EXTENSA) {
+    if (on && grande && tam > UMBRAL_EXTENSA && this.v.reservarMuestras()) {
       const { r, u } = F.marco(f), cat = F.FOCOS[f.tipo];
       const centro = dif && !cat.extensa ? F.vec.add(f.pos, F.vec.mul(a, md.distancia ?? 0.6)) : f.pos;
       const [w, h] = cat.extensa ? [cat.ancho, cat.alto] : [md.tam ?? 1, md.tam ?? 1];
-      this.emisor.ajustar(4, this.luz.map, 512);
+      this.emisor.ajustar(4, this.mapa, 512);
       this.emisor.colocar({ centro, r, u, ancho: w, alto: h, a, angulo, I: this.luz.intensity, color: this.luz.color, radio: 2 });
-      this.luz.intensity = 0; this.luz.castShadow = false;
-    } else { this.emisor.ajustar(0); this.luz.castShadow = true }
+      this.luz.intensity = 0; this.luz.castShadow = false; this.luz.map = null;
+    } else { this.emisor.ajustar(0); this.luz.castShadow = on; this.luz.map = on ? this.mapa : null }
     this.brillo = on ? (f.nivel ?? 100) / 100 : 0;
     const d = Math.max(1, D * 1.05), ang = p.lambertiana ? 50 : (f.modificador?.tipo === 'snoot' ? Math.min(p.beamDeg / 2, 8) : p.beamDeg / 2), k = Math.tan(rad(ang)) * d; // el haz visible llega hasta el sujeto
     this.haz.visible = this.v.haces && on; this.haz.position.set(x, y, z); this.haz.lookAt(...f.apunta); this.haz.scale.set(k, k, d);
   }
-  quitar() { clearTimeout(this.afinar); this.emisor.quitar(); this.raiz.traverse(o => { if (o.isMesh) o.geometry.dispose() }); this.lentes.forEach(l => l.dispose()); this.v.scene.remove(this.raiz, this.luz, this.luz.target); this.luz.map?.dispose(); this.luz.dispose() }
+  quitar() { clearTimeout(this.afinar); this.emisor.quitar(); this.raiz.traverse(o => { if (o.isMesh) o.geometry.dispose() }); this.lentes.forEach(l => l.dispose()); this.v.scene.remove(this.raiz, this.luz, this.luz.target); this.mapa?.dispose(); this.luz.dispose() }
 }
 
 // ---------- rebote: panel visible y fuente secundaria lambertiana (un solo rebote, como en fisica.js) ----------
@@ -158,9 +158,9 @@ class Rebote {
     for (const f of luminarias) { const E = F.iluminanciaFoco(f, rb.pos, n), c = F.colorLuz(f); Ein += E; for (let i = 0; i < 3; i++) cin[i] += E * c[i] }
     if (Ein > 0) for (let i = 0; i < 3; i++) cin[i] /= Ein; else cin.fill(1); // el rebote devuelve el color de la luz que recibe, teñido por su superficie
     let r = F.vec.cross(n, [0, 1, 0]); r = F.vec.len(r) < 1e-6 ? [1, 0, 0] : F.vec.norm(r); const u = F.vec.cross(r, n);
-    this.emisor.ajustar(4, this.mapa, 512);
+    this.emisor.ajustar(this.v.reservarMuestras() ? 4 : 1, this.mapa, 512);
     const g = this.v.ganancias, col = new T.Color().setRGB(cin[0] * R.color[0] * g[0], cin[1] * R.color[1] * g[1], cin[2] * R.color[2] * g[2], T.LinearSRGBColorSpace);
-    this.emisor.colocar({ centro: F.vec.add(rb.pos, F.vec.mul(n, 0.02)), r, u, ancho: rb.ancho, alto: rb.alto, a: n, angulo: rad(85), I: R.reflectancia * Ein * rb.ancho * rb.alto / Math.PI, color: col, radio: 2 }); // I0 = L·A con L = ρE/π
+    this.emisor.colocar({ centro: F.vec.add(rb.pos, F.vec.mul(n, 0.02)), r, u, ancho: rb.ancho, alto: rb.alto, a: n, angulo: rad(85), I: R.reflectancia * Ein * rb.ancho * rb.alto / Math.PI, color: col, radio: this.emisor.luces.length === 1 ? 5 : 2 }); // I0 = L·A con L = ρE/π
   }
   quitar() { this.emisor.quitar(); this.v.scene.remove(this.malla, this.pie.g); this.mapa.dispose() }
 }
@@ -276,7 +276,14 @@ export function crearPlato(host) {
     camera.updateProjectionMatrix(); controls.update(); controls.enabled = nombre === 'plato'; v.necesita = true;
   };
   v.ajustar = () => { const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); v.necesita = true };
+  // Cada SpotLight activa consume hasta dos samplers (perfil y sombra).
+  // Reservamos ocho para los materiales glTF y otros mapas del shader.
+  // En GPUs de 16 unidades, cuatro fuentes de luz caben sin perder texturas del sujeto.
+  let muestrasExtra = 0;
+  v.reservarMuestras = () => { if (muestrasExtra < 3) return false; muestrasExtra -= 3; return true };
   v.actualizar = (estado) => {
+    const activas = estado.luminarias.filter(f => f.encendida !== false && (f.nivel ?? 100) > 0).length + (estado.rebotes?.[0] && estado.rebotes[0].activo !== false ? 1 : 0);
+    muestrasExtra = Math.max(0, Math.floor((renderer.capabilities.maxTextures - 8) / 2) - activas);
     const vivos = new Set();
     for (const f of estado.luminarias) { let L = v.luminarias.get(f.id); if (!L) { L = new Luminaria(v, f); v.luminarias.set(f.id, L) } L.actualizar(f); vivos.add(f.id) }
     for (const [id, L] of v.luminarias) if (!vivos.has(id)) { L.quitar(); v.luminarias.delete(id) }
