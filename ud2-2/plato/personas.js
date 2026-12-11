@@ -114,17 +114,38 @@ export function puntoCara(obj) {
 }
 
 // Monta una disposición en `escena`. centro: [x, y, z] del sujeto (se usan x y z).
-// Devuelve { raiz, miembros: [{ id, nombre, obj, punto() }], quitar() }.
-export async function montarDisposicion(escena, nombre, centro = [0, 0, 0]) {
-  const d = DISPOSICIONES[nombre]; if (!d) throw new RangeError('Disposición desconocida: ' + nombre);
+// opciones: { separacion: factor sobre las distancias entre personas (1 = la de la disposición),
+//             giro: grados que gira todo el grupo alrededor del centro,
+//             miembros: [{ persona, x, z, giro, postura }] para sustituir la lista por defecto }.
+// Devuelve { raiz, miembros: [{ id, nombre, obj, datos, punto() }], ajustar(i, cambios), estado(), quitar() }.
+export async function montarDisposicion(escena, nombre, centro = [0, 0, 0], opciones = {}) {
+  const d = DISPOSICIONES[nombre]; if (!d && !opciones.miembros) throw new RangeError('Disposición desconocida: ' + nombre);
+  const lista = (opciones.miembros || d.miembros).map(m => ({ postura: 'pie', giro: 0, x: 0, z: 0, ...m }));
+  for (const m of lista) if (!PERSONAS[m.persona]) throw new RangeError('Persona desconocida: ' + m.persona);
   const raiz = new T.Group(); raiz.name = 'personas:' + nombre;
-  const objs = await Promise.all(d.miembros.map(m => cargarArchivo(m.persona)));
-  const miembros = d.miembros.map((m, i) => {
+  raiz.position.set(centro[0], 0, centro[2]); raiz.rotation.y = rad(opciones.giro || 0);
+  const sep = opciones.separacion ?? 1;
+  const objs = await Promise.all(lista.map(m => cargarArchivo(m.persona)));
+  const miembros = lista.map((m, i) => {
     const obj = objs[i];
     obj.traverse(c => { if (c.isMesh) { c.castShadow = c.receiveShadow = true; c.frustumCulled = false } });
-    colocar(raiz, obj, m, centro);
-    return { id: m.persona + '-' + i, nombre: PERSONAS[m.persona]?.nombre || m.persona, obj, punto: () => puntoCara(obj) };
+    const datos = { ...m }, cuerpo = colocar(raiz, obj, { ...datos, x: datos.x * sep, z: datos.z * sep }, [0, 0, 0]);
+    return { id: m.persona + '-' + i, nombre: PERSONAS[m.persona].nombre, obj, datos, cuerpo, punto: () => puntoCara(obj) };
   });
   escena.add(raiz); raiz.updateMatrixWorld(true);
-  return { raiz, miembros, quitar() { escena.remove(raiz); raiz.traverse(c => { if (c.isMesh && c.parent?.name === 'silla') c.geometry.dispose() }) } };
+  const g = {
+    raiz, miembros,
+    // Cambia la posición (x, z en m respecto al centro), el giro (grados) o la postura de una persona.
+    ajustar(i, cambios = {}) {
+      const mi = miembros[i]; if (!mi) throw new RangeError('No hay persona ' + i);
+      if ('postura' in cambios && !['pie', 'sentado'].includes(cambios.postura)) throw new RangeError('Postura: pie o sentado');
+      Object.assign(mi.datos, cambios);
+      raiz.remove(mi.cuerpo); mi.cuerpo.traverse(c => { if (c.isMesh && c.parent?.name === 'silla') c.geometry.dispose() });
+      mi.cuerpo = colocar(raiz, mi.obj, { ...mi.datos, x: mi.datos.x * sep, z: mi.datos.z * sep }, [0, 0, 0]);
+      raiz.updateMatrixWorld(true);
+    },
+    estado: () => ({ nombre, separacion: sep, giro: opciones.giro || 0, miembros: miembros.map(m => ({ ...m.datos })) }),
+    quitar() { escena.remove(raiz); raiz.traverse(c => { if (c.isMesh) { c.geometry.dispose(); for (const mt of [].concat(c.material)) { for (const k of ['map', 'normalMap']) mt[k]?.dispose(); if (!Object.values(MAT).includes(mt)) mt.dispose() } } }) },
+  };
+  return g;
 }

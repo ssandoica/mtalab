@@ -21,7 +21,9 @@ L.position.set(...clave.pos); L.target.position.set(...clave.apunta); L.castShad
 const cam = new T.PerspectiveCamera(36, cv.clientWidth / cv.clientHeight, 0.1, 50);
 cam.position.set(0, 1.45, 5.2); cam.lookAt(0, 1.05, 0);
 const vista = q.get('vista'); if (vista === 'arriba') { cam.position.set(0.01, 7, 1.2); cam.lookAt(0, 0, 0) } else if (vista === 'lado') { cam.position.set(4.5, 1.6, 1.2); cam.lookAt(0, 1, 0) }
-const g = await montarDisposicion(sc, nombre, [0, 0, 0]);
+const g = await montarDisposicion(sc, nombre, [0, 0, 0], { separacion: +(q.get('sep') || 1), giro: +(q.get('giro') || 0) });
+if (q.get('ajuste')) g.ajustar(0, JSON.parse(q.get('ajuste')));
+window.__g = g;
 // Marcadores de los puntos de medida
 for (const m of g.miembros) { const p = m.punto(); const s = new T.Mesh(new T.SphereGeometry(0.02), new T.MeshBasicMaterial({ color: '#ff8a2a' })); s.position.set(...p.pos); sc.add(s) }
 r.render(sc, cam);
