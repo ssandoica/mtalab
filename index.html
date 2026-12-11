@@ -558,7 +558,20 @@ table.eq input.bad,.mini input.bad{border-color:var(--bad);background:#ff7a7a14}
 #home .mta-course-action .ic{position:static;width:84px;height:84px;opacity:.24}
 #home .mta-course-action .lk{margin-top:0;white-space:nowrap}
 @media(max-width:620px){#home .mta-single .course{grid-template-columns:1fr;gap:16px;padding:22px}#home .mta-course-action{flex-direction:row;justify-content:space-between;min-width:0}#home .mta-course-action .ic{width:42px;height:42px;order:2}}
-</style><style>#home .cover{isolation:isolate}#home .cover p{max-width:60%}#home .cover .mta-stage{position:absolute;right:-15px;top:0;width:54%;height:100%;pointer-events:none;z-index:0;opacity:.88;mask-image:linear-gradient(to right,transparent,#000 24%)}#home .mta-sweep-a{transform-origin:0px 5px;animation:mtaSweepA 10s ease-in-out infinite alternate}#home .mta-sweep-b{transform-origin:0px 5px;animation:mtaSweepB 13s ease-in-out infinite alternate}@keyframes mtaSweepA{from{transform:rotate(-25deg)}to{transform:rotate(22deg)}}@keyframes mtaSweepB{from{transform:rotate(22deg)}to{transform:rotate(-24deg)}}#home .install{grid-template-columns:auto 1fr auto}#home .install .btn{grid-column:auto}#home .mta-course-action{min-width:0}#home .cover .eb{position:relative;z-index:1}@media(max-width:700px){#home .cover p{max-width:100%}#home .cover .mta-stage{width:80%;opacity:.26}#home .install{grid-template-columns:auto 1fr}#home .install .btn{grid-column:1/-1;width:100%}}@media(prefers-reduced-motion:reduce){#home .mta-sweep-a,#home .mta-sweep-b{animation:none}} </style></head>
+</style><style>#home .cover{isolation:isolate}#home .cover p{max-width:60%}#home .cover .mta-stage{position:absolute;right:-15px;top:0;width:54%;height:100%;pointer-events:none;z-index:0;opacity:.88;mask-image:linear-gradient(to right,transparent,#000 24%)}#home .mta-sweep-a{transform-origin:0px 5px;animation:mtaSweepA 10s ease-in-out infinite alternate}#home .mta-sweep-b{transform-origin:0px 5px;animation:mtaSweepB 13s ease-in-out infinite alternate}@keyframes mtaSweepA{from{transform:rotate(-25deg)}to{transform:rotate(22deg)}}@keyframes mtaSweepB{from{transform:rotate(22deg)}to{transform:rotate(-24deg)}}#home .install{grid-template-columns:auto 1fr auto}#home .install .btn{grid-column:auto}#home .mta-course-action{min-width:0}#home .cover .eb{position:relative;z-index:1}@media(max-width:700px){#home .cover p{max-width:100%}#home .cover .mta-stage{width:80%;opacity:.26}#home .install{grid-template-columns:auto 1fr}#home .install .btn{grid-column:1/-1;width:100%}}@media(prefers-reduced-motion:reduce){#home .mta-sweep-a,#home .mta-sweep-b{animation:none}} </style><style id="mta-compact-interface">
+/* Solo dentro de laboratorios, no altera las portadas. */
+#udHero.mini{padding:9px 15px;border-radius:12px}
+#udHero.mini .kicker,#udHero.mini h1{display:none}
+#udHero.mini p{font-size:13px;max-width:none;line-height:1.35}
+.mta-lab-open .wrap{padding-top:10px}
+.mta-lab-open .crumbs{margin-bottom:7px;gap:6px;font-size:13px}
+.mta-lab-open .lab.on{gap:10px;margin-top:8px}
+.mta-lab-open .labhead h2{font-size:clamp(23px,2.1vw,28px);margin:2px 0}
+.mta-lab-open .labhead p{font-size:14px;max-width:none}
+@media(min-width:1000px){.mta-lab-open .wrap{max-width:1440px}.mta-lab-open .top{padding:7px max(18px,calc((100vw - 1404px)/2))}.mta-lab-open .lab.on>.panel{padding:14px}}
+@media(max-width:700px){.mta-lab-open .wrap{padding-left:12px;padding-right:12px}.mta-lab-open .lab.on>.panel{padding:12px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+</style></head>
 <body>
 <header class="top">
 <span class="brand">MTA<span>Lab</span><small>/ Medios técnicos</small></span>
@@ -1421,13 +1434,13 @@ table.eq input.bad,.mini input.bad{border-color:var(--bad);background:#ff7a7a14}
 'use strict';
 const $=id=>document.getElementById(id);
 const fmt=(x,d=2)=>{if(!isFinite(x))return '—';let s=(Math.trunc(+(x*10**d).toFixed(6))/10**d).toFixed(d);if(s.includes('.'))s=s.replace(/\.?0+$/,'');if(s==='-0')s='0';return s.replace('.',',')};
-const parse=s=>{s=String(s).trim().replace(/\s/g,'').replace(',','.');if(s==='')return NaN;return Number(s)};
+const parse=s=>{s=String(s).trim().replace(/\s/g,'');if(s==='')return NaN;if(s.includes(',')){if(s.includes('.')&&!/^[+-]?[1-9]\d{0,2}(?:\.\d{3})+,\d*$/.test(s))return NaN;s=s.replace(/\./g,'').replace(',','.')}else if(/^[+-]?[1-9]\d{0,2}(?:\.\d{3})+$/.test(s))s=s.replace(/\./g,'');return Number(s)};
 const near=(a,b)=>isFinite(a)&&Math.abs(a-b)<=Math.max(0.011,Math.abs(b)*0.01);
 
 /* navegación MTA LAB */
 const labs={"ohm":"Ley de Ohm y potencia","circuitos":"Circuitos serie, paralelo y mixtos","polimetro":"Polímetro virtual","reparto":"Reparto de cargas","colores":"Colores y orden de conexión"};
 function route(){const k=location.hash.slice(1),on=Object.prototype.hasOwnProperty.call(labs,k),ud=k==='ud1'||k==='tema-2-1',ev=k==='mta'||k==='electro',home=!on&&!ud&&!ev;
- $('home').classList.toggle('on',home);$('electroView').classList.toggle('on',ev);$('udHero').style.display=(ud||on)?'block':'none';$('index').style.display=ud?'flex':'none';$('crumbs').style.display=home?'none':'flex';
+ $('home').classList.toggle('on',home);$('electroView').classList.toggle('on',ev);$('udHero').style.display=(ud||on)?'block':'none';$('udHero').classList.toggle('mini',on);document.body.classList.toggle('mta-lab-open',on);$('index').style.display=ud?'flex':'none';$('crumbs').style.display=home?'none':'flex';
  document.querySelectorAll('.lab').forEach(el=>el.classList.toggle('on',on&&el.id==='lab-'+k));
  document.querySelectorAll('.safety,.foot').forEach(el=>el.style.display=home?'none':'block');
  const c=[['','Inicio'],['mta','Medios Técnicos Audiovisuales y Escénicos'],['ud1','2.1 · Electricidad aplicada']];const trail=home?[]:ev?c.slice(0,2):on?[...c,[k,labs[k]]]:c;
@@ -3448,5 +3461,5 @@ load(0,0);drawScene();reading();rpDraw(true);lnDraw();cdDraw();cqDraw();coDraw()
    :'Busca el icono de <b>instalar</b> a la derecha de la barra de direcciones, o abre el menú <b>⋮</b> del navegador y elige la opción de <b>instalar</b> la página como aplicación.';
   help.hidden=false};
 })();
-</script></body>
+</script><script src="./comun/pasos.js" defer></script></body>
 </html>
