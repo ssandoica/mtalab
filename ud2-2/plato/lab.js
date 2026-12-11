@@ -50,7 +50,7 @@ function colocacionDe(f, c) {
   let dp = deg(az(a) - az(b)); dp = ((dp + 540) % 360) - 180; k.pan = clamp(dp, -180, 180); k.tilt = clamp(deg(el(a) - el(b)), -180, 180); return k;
 }
 function aplicarColocacion(f, c, k) {
-  f.pos = [c[0] + Math.sin(rad(k.azimut)) * k.distancia, k.altura, c[2] + Math.cos(rad(k.azimut)) * k.distancia];
+  f.pos = k.referencia === 'fondo' ? [k.lateral, k.altura, PAPEL.zPared + k.alFondo] : [c[0] + Math.sin(rad(k.azimut)) * k.distancia, k.altura, c[2] + Math.cos(rad(k.azimut)) * k.distancia];
   const objetivo = k.objetivo === 'fondo' ? [0, 1.5, PAPEL.zPared] : c;
   const d = F.vec.sub(objetivo, f.pos), r = Math.hypot(d[0], d[2]), az = Math.atan2(d[0], d[2]) + rad(k.pan || 0), el = clamp(Math.atan2(d[1], r) + rad(k.tilt || 0), -Math.PI / 2, Math.PI / 2);
   f.apunta = [f.pos[0] + Math.sin(az) * Math.cos(el), f.pos[1] + Math.sin(el), f.pos[2] + Math.cos(az) * Math.cos(el)];
@@ -78,9 +78,9 @@ export function montar(host) {
      <div class="pl-row pl-ancho"><span>Giro</span><input type="range" data-giro min="-180" max="180" step="1" aria-label="Giro del sujeto"><output></output></div>
      <button type="button" class="pl-ancho" data-giro-original>Orientación original</button>
      <div class="pl-row pl-ancho" data-solo="personas"><span>Separación</span><input type="range" data-sep min="0.6" max="2" step="0.05" aria-label="Separación entre personas"><output></output></div>
-     <p class="pl-note pl-ancho">El giro solo mueve el sujeto: las luces se quedan donde están. Las luces y el rebote se mueven con el busto al desplazarlo. El fotómetro no cuenta la luz que rebota en el fondo.</p></div>
+     <p class="pl-note pl-ancho">El giro solo mueve el sujeto: las luces se quedan donde están. Las luces vinculadas al sujeto y el rebote lo acompañan; las vinculadas al fondo permanecen en su sitio. El fotómetro no cuenta la luz que rebota en el fondo.</p></div>
     <div class="pl-block"><h3>Luminaria</h3>
-     <div class="pl-seg pl-tabs" role="group" aria-label="Luminaria">${Object.entries(ETIQ).map(([k, n]) => `<button data-lum="${k}" aria-pressed="${k === 'clave'}">${n}</button>`).join('')}</div>
+     <label class="pl-sel">Editar foco <select data-k="seleccionLum" aria-label="Luminaria seleccionada"></select></label>
      <div class="pl-seg"><label class="pl-sel">Añadir luminaria <select data-k="addLum"><option value="">+ Añadir…</option><option value="relleno">Relleno</option><option value="contraluz">Contraluz</option><option value="fondo">Fondo</option><option value="lateral">Lateral</option><option value="cenital">Cenital</option><option value="extra">Otra luminaria</option></select></label><button type="button" data-del-lum>Eliminar luminaria</button></div>
      <label class="pl-sel" data-extra-name>Nombre <input type="text" data-k="nombreLum" maxlength="36"></label>
      <label class="pl-chk"><input type="checkbox" data-f="encendida"> Encendida</label>
@@ -92,8 +92,11 @@ export function montar(host) {
      <div class="pl-row" data-solo="enfoque"><span>Iris</span><input type="range" data-f="iris" min="0" max="0.9" step="0.01"><output></output></div>
      <div class="pl-row" data-solo="gobo"><span>Giro del gobo</span><input type="range" data-f="goboGiro" min="0" max="180" step="1"><output></output></div>
      <div class="pl-row" data-solo="enfoque"><span>Borde</span><input type="range" data-f="enfoque" min="0" max="1" step="0.01"><output></output></div>
-     <div class="pl-row"><span>Ángulo</span><input type="range" data-c="azimut" min="-170" max="170" step="1"><output></output></div>
-     <div class="pl-row"><span>Distancia horiz.</span><input type="range" data-c="distancia" min="0.6" max="4" step="0.05"><output></output></div><p class="pl-note" data-o="dreal"></p>
+     <label class="pl-sel">Posición respecto a <select data-k="referencia"><option value="sujeto">Sujeto</option><option value="fondo">Fondo / plató</option></select></label>
+     <div class="pl-row" data-solo="posSujeto"><span>Ángulo</span><input type="range" data-c="azimut" min="-180" max="180" step="1"><output></output></div>
+     <div class="pl-row" data-solo="posSujeto"><span>Distancia horiz.</span><input type="range" data-c="distancia" min="0.6" max="4" step="0.05"><output></output></div>
+     <div class="pl-row" data-solo="posFondo"><span>Dist. al fondo</span><input type="range" data-c="alFondo" min="0.15" max="6.8" step="0.05"><output></output></div>
+     <div class="pl-row" data-solo="posFondo"><span>Lateral</span><input type="range" data-c="lateral" min="-3.5" max="3.5" step="0.05"><output></output></div><p class="pl-note" data-o="dreal"></p>
      <div class="pl-row"><span>Altura</span><input type="range" data-c="altura" min="0.4" max="3.2" step="0.05"><output></output></div>
      <label class="pl-sel">Apuntar a <select data-k="objetivo"><option value="sujeto">Sujeto</option><option value="fondo">Fondo</option></select></label>
       <div class="pl-row"><span>Pan</span><input type="range" data-c="pan" min="-180" max="180" step="1"><output></output></div>
@@ -143,15 +146,15 @@ export function montar(host) {
   let siguienteLum = 1;
   const nombreLum = f => f.nombre || ETIQ[f.id] || f.id;
   function sincronizarLuces() {
-    const tabs = $('.pl-tabs'), select = $('[data-m=fuente]');
+    const tabs = $('[data-k=seleccionLum]'), select = $('[data-m=fuente]');
     const firma = JSON.stringify(estado.luminarias.map(f => [f.id, nombreLum(f)]));
     if (tabs.dataset.firma !== firma) {
-      tabs.replaceChildren(...estado.luminarias.map(f => { const b = document.createElement('button'); b.type = 'button'; b.dataset.lum = f.id; b.textContent = nombreLum(f); return b }));
+      tabs.replaceChildren(...estado.luminarias.map(f => new Option(nombreLum(f), f.id)));
       select.replaceChildren(new Option('Todas las luces', 'todas'), ...estado.luminarias.map(f => new Option('Solo ' + nombreLum(f), f.id)));
       tabs.dataset.firma = firma;
     }
     if (medida.fuente !== 'todas' && !lum(medida.fuente)) medida.fuente = 'todas';
-    select.value = medida.fuente;
+    tabs.value = sel; select.value = medida.fuente;
     const extra = sel !== 'clave'; $('[data-del-lum]').disabled = !extra; $('[data-extra-name]').hidden = !extra;
     const n = $('[data-k=nombreLum]'); if (document.activeElement !== n) n.value = nombreLum(lum(sel));
   }
@@ -161,7 +164,8 @@ export function montar(host) {
     const [azimut,distancia,altura]=presets[rol] || presets.extra;
     const nombre = {relleno:'Relleno',contraluz:'Contraluz',fondo:'Fondo',lateral:'Lateral',cenital:'Cenital',extra:'Luz '+(n+1)}[rol];
     const k={azimut,distancia,altura,pan:0,tilt:0,objetivo:rol==='fondo'?'fondo':'sujeto'};
-    const f={id,nombre:lum(rol)?nombre+' '+n:nombre,tipo:rol==='relleno'?'panel':rol==='fondo'?'panorama':'fresnel',encendida:true,nivel:40,carro:.5};
+    if(rol==='fondo') { k.referencia='fondo'; k.lateral=1.6; k.alFondo=1.2; }
+    const f={id,nombre:estado.luminarias.some(l=>nombreLum(l)===nombre)?nombre+' '+n:nombre,tipo:rol==='relleno'?'panel':rol==='fondo'?'panorama':'fresnel',encendida:true,nivel:40,carro:.5};
     normalizarTipo(f); aplicarColocacion(f,c,k); estado.luminarias.push(f); col.set(id,k); sel=id; cambio();
   }
   function eliminarLuz() {
@@ -218,6 +222,10 @@ export function montar(host) {
     set('[data-f=enfoque]', f.enfoque ?? 0, (f.enfoque ?? 0) < 0.3 ? 'duro' : (f.enfoque ?? 0) > 0.7 ? 'blando' : 'medio');
     set('[data-c=azimut]', k.azimut, fmt(k.azimut) + '°'); $('[data-o=dreal]').textContent = 'Distancia real al sujeto: ' + fmt(F.vec.len(F.vec.sub(centro(), f.pos)), 2) + ' m'; set('[data-c=distancia]', k.distancia, fmt(k.distancia, 2) + ' m'); set('[data-c=altura]', k.altura, fmt(k.altura, 2) + ' m');
     $('[data-k=objetivo]').value = k.objetivo || 'sujeto';
+    $('[data-k=referencia]').value = k.referencia || 'sujeto';
+    set('[data-c=alFondo]', k.alFondo ?? f.pos[2]-PAPEL.zPared, fmt(f.pos[2]-PAPEL.zPared,2)+' m');
+    set('[data-c=lateral]', k.lateral ?? f.pos[0], fmt(f.pos[0],2)+' m');
+    $('[data-o=dreal]').textContent += ' · Al fondo: '+fmt(f.pos[2]-PAPEL.zPared,2)+' m';
     set('[data-c=pan]', k.pan, fmt(k.pan) + '°'); set('[data-c=tilt]', k.tilt, fmt(k.tilt) + '°');
     for (const l of ['sup', 'inf', 'izq', 'der']) { const b = f.palas?.[l] ?? 90; set(`[data-pala=${l}]`, b, b >= 90 ? 'abierta' : fmt(b) + '°'); const q = f.cuchillas?.[l] ?? 0; set(`[data-cuch=${l}]`, q, q ? fmt(q * 100) + ' %' : 'fuera') }
     const mod = $('[data-f=modificador]'), opts = ['', ...F.ACCESORIOS[f.tipo]];
@@ -226,7 +234,7 @@ export function montar(host) {
     $('[data-o=color]').textContent = `Luz: ${fmt(F.cctEfectiva(f), 0)} K` + (f.filtro ? ` · el filtro deja pasar el ${fmt(100 * F.transmisionFiltro(f))} % de la luz` : '');
     $('[data-k=balance]').value = String(estado.camara.balance);
     const rb = estado.rebotes[0]; if (rb?.colocacion) { set('[data-rb=azimut]', rb.colocacion.azimut, fmt(rb.colocacion.azimut) + '°'); set('[data-rb=distancia]', rb.colocacion.distancia, fmt(rb.colocacion.distancia, 2) + ' m') }
-    const vis = { rebote: !!rb?.activo, cct: !!cat.extensa && !cat.cctFija, halogena: !cat.extensa || !!cat.cctFija, carro: cat.carro, lampara: !!cat.lamparas, enfoque: f.tipo === 'recorte', palas: !!cat.palas, cuchillas: !!cat.cuchillas, accesorio: opts.length > 1, gobo: !!f.gobo, fondoColor: !FONDOS[estado.fondo], personas: !!estado.geometria?.personas?.length };
+    const vis = { posSujeto:k.referencia!=='fondo', posFondo:k.referencia==='fondo', rebote: !!rb?.activo, cct: !!cat.extensa && !cat.cctFija, halogena: !cat.extensa || !!cat.cctFija, carro: cat.carro, lampara: !!cat.lamparas, enfoque: f.tipo === 'recorte', palas: !!cat.palas, cuchillas: !!cat.cuchillas, accesorio: opts.length > 1, gobo: !!f.gobo, fondoColor: !FONDOS[estado.fondo], personas: !!estado.geometria?.personas?.length };
     $('[data-o=cctFija]').textContent = 'Temperatura nominal fija: ' + (cat.cctFija || 3200) + ' K';
     for (const el of $$('[data-solo]')) el.hidden = !vis[el.dataset.solo];
     $$('[data-lum]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lum === sel)));
@@ -299,6 +307,8 @@ export function montar(host) {
     else if (d.f === 'gobo') f.gobo = t.value || null;
     else if (d.k === 'addLum') { if(t.value) agregarLuz(t.value); t.value=''; return }
     else if (d.k === 'nombreLum') { if (sel !== 'clave') f.nombre = t.value.trim().slice(0,36) || f.id }
+    else if (d.k === 'seleccionLum') { if(lum(t.value)) sel=t.value; pintar(); return }
+    else if (d.k === 'referencia') { const k=col.get(sel), c=centro(); if(t.value==='fondo'){k.lateral=f.pos[0];k.alFondo=f.pos[2]-PAPEL.zPared;k.referencia='fondo'}else{const dx=f.pos[0]-c[0],dz=f.pos[2]-c[2];k.azimut=deg(Math.atan2(dx,dz));k.distancia=Math.hypot(dx,dz);k.referencia='sujeto'} }
     else if (d.k === 'objetivo') { const k = col.get(sel); k.objetivo = t.value; k.pan = k.tilt = 0; aplicarColocacion(f, centro(), k) }
     else if (d.k === 'fondo') { estado.fondo = t.value === 'otro' ? $('[data-k=fondoColor]').value : t.value; v?.fondo(estado.fondo) }
     else if (d.k === 'fondoColor') { estado.fondo = t.value; v?.fondo(t.value) }
