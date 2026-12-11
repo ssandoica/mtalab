@@ -15,6 +15,13 @@ Trabajan en este repositorio ChatGPT y Claude. Este archivo vale para los dos.
 - Publicado o en curso: 2.1 Electricidad aplicada. En preparación: 2.2 Control de la iluminación (ver `docs/plan-plato-2.2.md`).
 - Los datos técnicos que no salgan de los apuntes de Sergio se verifican con una fuente o con un cálculo. Si no, se marcan como no confirmados.
 
+## Estructura (la de SoundLab)
+- Se sigue la estructura de SoundLab, que funciona bien. No se inventan otras.
+- Una página por unidad. Los laboratorios grandes van en su carpeta con módulos ES (`fisica.js` sin DOM y con pruebas, `lab.js` con `export montar(host)`, `ejercicios.js`, `ejercicios-ui.js`, `practicas.js`, CSS propio) y la página los carga con `import()` al abrir su hash. Modelo: `electroacustica/ud2/` de SoundLab.
+- 3D: `comun3d/kit3d.js` y three.js vendorizado con su licencia, como en SoundLab.
+- Resoluciones paso a paso con `comun/pasos.js`, como en SoundLab.
+- Mismos componentes de interfaz: `labhead` con kicker «PARTE 0X», niveles, práctica guiada, botones «Comprobar» / «Ver cómo se resuelve» / «Borrar».
+
 ## Laboratorios
 - Cada laboratorio: explicación breve, simulación, práctica guiada y ejercicios autocorregibles con «¿Cómo se resuelve?» paso a paso (fórmula, sustitución con unidades y resultado).
 - Sin pistas si el alumno no las pide.
