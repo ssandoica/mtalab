@@ -167,7 +167,8 @@ class Rebote {
 
 // ---------- sujeto: carga bajo demanda, escala, encuadre y puntos de medida ----------
 class Sujeto {
-  constructor(v) { this.v = v; this.grupo = new T.Group(); v.scene.add(this.grupo); this.cache = new Map(); this.id = null; this.material = 'original'; this.neutros = {}; this.gen = 0; this.vivo = true }
+  // pivote: grupo que gira el modelo sobre el eje vertical de la peana
+  constructor(v) { this.v = v; this.grupo = new T.Group(); v.scene.add(this.grupo); this.pivote = new T.Group(); this.grupo.add(this.pivote); this.giro = 0; this.cache = new Map(); this.id = null; this.material = 'original'; this.neutros = {}; this.gen = 0; this.vivo = true }
   async cargar(id) {
     const cfg = MODELOS[id]; if (!cfg) throw new RangeError('Modelo desconocido: ' + id);
     const gen = ++this.gen; let entrada = this.cache.get(id);
@@ -176,14 +177,14 @@ class Sujeto {
       if (gen !== this.gen || !this.vivo) { gltf.scene.traverse(o => { if (o.isMesh) { o.geometry.dispose(); for (const m of [o.material].flat()) { for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) m[k]?.dispose(); m.dispose() } } }); return null } // carga antigua: se descarta
       const obj = gltf.scene; obj.rotation.y = rad(cfg.giro);
       let box = new T.Box3().setFromObject(obj); const s = cfg.altura / box.getSize(new T.Vector3()).y; obj.scale.setScalar(s);
-      box = new T.Box3().setFromObject(obj); const c = box.getCenter(new T.Vector3());
+      box = new T.Box3().setFromObject(obj); const c = apoyo(obj, box);
       obj.position.set(-c.x, ALTURA_PEANA - box.min.y, -c.z);
       const mallas = []; obj.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.userData.original = o.material; mallas.push(o) } });
       entrada = { obj, mallas, cfg }; this.cache.set(id, entrada);
     }
     if (gen !== this.gen || !this.vivo) return null;
-    if (this.id && this.id !== id) { const prev = this.cache.get(this.id); if (prev) this.grupo.remove(prev.obj); this.liberar(this.id) }
-    this.id = id; this.grupo.add(entrada.obj); this.ponerMaterial(this.material); this.calcularPuntos(); return entrada;
+    if (this.id && this.id !== id) { const prev = this.cache.get(this.id); if (prev) this.pivote.remove(prev.obj); this.liberar(this.id) }
+    this.id = id; this.pivote.add(entrada.obj); this.ponerMaterial(this.material); this.calcularPuntos(); return entrada;
   }
   liberar(id) { // solo guardamos en memoria el modelo actual
     const e = this.cache.get(id); if (!e) return;
@@ -207,13 +208,15 @@ class Sujeto {
   calcularPuntos() {
     this.grupo.updateMatrixWorld(true);
     const e = this.cache.get(this.id), box = new T.Box3().setFromObject(e.obj), size = box.getSize(new T.Vector3());
-    const yc = box.min.y + size.y * e.cfg.cara, centro = new T.Vector3((box.min.x + box.max.x) / 2, yc, (box.min.z + box.max.z) / 2);
+    // Centro = eje de la peana (no la caja del modelo): así girar el sujeto no mueve el punto al que apuntan las luces.
+    const eje = this.pivote.getWorldPosition(new T.Vector3()), g = this.giro;
+    const yc = box.min.y + size.y * e.cfg.cara, centro = new T.Vector3(eje.x, yc, eje.z);
     const ray = new T.Raycaster(), puntos = {};
     const tirar = (az, nombre) => {
       // Si el rayo no toca el modelo (cuellos finos, animales girados), se prueba algo más arriba o abajo.
       for (const dy of [0, 0.04, -0.04, 0.08, -0.08, 0.14, -0.14, 0.2, -0.2]) {
         const o = centro.clone(); o.y += dy * size.y;
-        const dir = new T.Vector3(Math.sin(rad(az)), 0, Math.cos(rad(az)));
+        const dir = new T.Vector3(Math.sin(rad(az + g)), 0, Math.cos(rad(az + g)));
         ray.set(o.clone().addScaledVector(dir, 3), dir.clone().negate()); const hit = ray.intersectObject(e.obj, true)[0];
         if (!hit) continue;
         const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
@@ -221,15 +224,31 @@ class Sujeto {
         puntos[nombre] = { pos: hit.point.toArray(), normal: n.toArray() }; return;
       }
       // Último recurso: un punto en la caja del modelo con la normal hacia el observador
-      const dir = [Math.sin(rad(az)), 0, Math.cos(rad(az))];
+      const dir = [Math.sin(rad(az + g)), 0, Math.cos(rad(az + g))];
       puntos[nombre] = { pos: [centro.x + dir[0] * size.x / 2, centro.y, centro.z + dir[2] * size.z / 2], normal: dir };
     };
     tirar(0, 'sujeto'); tirar(-40, 'izquierda'); tirar(40, 'derecha');
-    if (puntos.sujeto) puntos.sujeto.normal = [0, 0, 1]; // fotómetro incidente mirando a cámara
+    if (puntos.sujeto) puntos.sujeto.normal = [0, 0, 1]; // fotómetro incidente mirando a cámara (aunque el sujeto esté girado)
     this.centro = centro.toArray(); this.puntos = puntos; this.v.centro = this.centro;
     this.medio = box.getCenter(new T.Vector3());
     this.alto = size.y; this.ancho = Math.max(size.x, size.z * 0.6); this.cara = centro.clone();
   }
+  // Gira el modelo sobre el eje vertical de la peana (grados, 0 = orientación original). Las luces no se mueven.
+  girar(grados) {
+    this.giro = +grados || 0; this.pivote.rotation.y = rad(this.giro);
+    if (this.id && this.cache.get(this.id)) this.calcularPuntos();
+    this.v.necesita = true;
+  }
+}
+
+// Punto de apoyo del modelo: centro de los vértices más bajos (patas, base del busto), no el de la caja entera.
+// Así un animal con cola o cuello largo queda con las patas en el centro de la peana.
+function apoyo(obj, box) {
+  const lim = box.min.y + (box.max.y - box.min.y) * 0.03, v = new T.Vector3(), suma = new T.Vector3(); let n = 0;
+  obj.updateMatrixWorld(true);
+  obj.traverse(o => { if (!o.isMesh) return; const p = o.geometry.attributes.position; const paso = Math.max(1, Math.floor(p.count / 20000));
+    for (let i = 0; i < p.count; i += paso) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); if (v.y <= lim) { suma.add(v); n++ } } });
+  return n ? suma.divideScalar(n) : box.getCenter(new T.Vector3());
 }
 
 // ---------- visor ----------
@@ -254,6 +273,7 @@ export function crearPlato(host) {
   const v = { renderer, scene, camera, controls, luminarias: new Map(), vista: 'plato', haces: false, necesita: true, diafragma: 4, ev: 0, centro: F.SUJETO.centro.slice(), ganancias: [1, 1, 1] };
   // Balance de blancos de la cámara: ganancias por canal (verde = 1) para que una fuente a esa temperatura salga neutra.
   v.fondo = k => { const c = FONDOS[k]?.color || (/^#[0-9a-f]{6}$/i.test(k) ? k : null); if (!c) return; const m = materiales().papel; m.color.set(c); v.necesita = true };
+  v.girarSujeto = g => v.sujeto.girar(g);
   v.moverSujeto = (x, z) => {
     const s = v.sujeto, dx = x - s.grupo.position.x, dz = z - s.grupo.position.z; if (!dx && !dz) return;
     s.grupo.position.set(x, 0, z); isla.position.set(x, 0, z); s.grupo.updateMatrixWorld(true);
