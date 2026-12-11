@@ -4,7 +4,7 @@ import * as T from '../../comun3d/vendor/three-mtalab.js';
 const q=new URLSearchParams(location.search),W=900,H=600;
 const r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setSize(W,H);r.shadowMap.enabled=true;r.shadowMap.type=T.VSMShadowMap;r.toneMapping=T.NeutralToneMapping;r.outputColorSpace=T.SRGBColorSpace;document.body.appendChild(r.domElement);
 const s=new T.Scene();s.background=new T.Color('#2a2d31');
-const g=await new T.GLTFLoader().loadAsync('../modelos/'+(q.get('m')||'marble_bust_01')+'/'+(q.get('m')||'marble_bust_01')+'_1k.gltf');const m=g.scene;
+const g=await new T.GLTFLoader().loadAsync('../modelos/'+(q.get('m')||'marble_bust_01')+'/'+(q.get('m')||'marble_bust_01')+(q.get('glb')?'.glb':'_1k.gltf'));const m=g.scene;
 m.rotation.y=(+q.get('rot')||0)*Math.PI/180;s.add(m);
 if(q.get('mat')==='foam')m.traverse(o=>{if(o.isMesh){o.material=new T.MeshStandardMaterial({color:'#f2efe8',roughness:0.95,normalMap:o.material.normalMap})}});
 m.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true}});
