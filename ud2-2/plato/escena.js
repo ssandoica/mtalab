@@ -62,7 +62,7 @@ const UMBRAL_EXTENSA = 8; // grados de tamaño aparente a partir de los que se r
 class Emisor {
   constructor(scene) { this.scene = scene; this.luces = [] }
   ajustar(n, mapa, mapSize) {
-    while (this.luces.length < n) { const l = new T.SpotLight('#fff', 0, 0, rad(30), 0, 2); l.castShadow = true; l.shadow.mapSize.set(mapSize, mapSize); l.shadow.bias = -0.0015; l.shadow.normalBias = 0.02; l.shadow.camera.near = 0.3; l.shadow.camera.far = 14; this.scene.add(l, l.target); this.luces.push(l) }
+    while (this.luces.length < n) { const l = new T.SpotLight('#fff', 0, 0, rad(30), 0, 2); l.castShadow = true; l.shadow.mapSize.set(mapSize, mapSize); l.shadow.bias = -0.0015; l.shadow.normalBias = 0.02; l.shadow.camera.near = 0.05; l.shadow.camera.far = 14; this.scene.add(l, l.target); this.luces.push(l) }
     while (this.luces.length > n) { const l = this.luces.pop(); this.scene.remove(l, l.target); l.dispose() }
     for (const l of this.luces) l.map = mapa;
   }
@@ -83,7 +83,7 @@ class Luminaria {
   constructor(v, f) {
     this.v = v; this.id = f.id; this.raiz = new T.Group(); v.scene.add(this.raiz); this.lentes = [];
     this.luz = new T.SpotLight('#ffffff', 0, 0, rad(30), 0, 2);
-    this.luz.castShadow = true; this.luz.shadow.mapSize.set(1024, 1024); this.luz.shadow.bias = -0.0015; this.luz.shadow.normalBias = 0.02; this.luz.shadow.camera.near = 0.5; this.luz.shadow.camera.far = 14; // por delante de la boca de cualquier foco
+    this.luz.castShadow = true; this.luz.shadow.mapSize.set(1024, 1024); this.luz.shadow.bias = -0.0015; this.luz.shadow.normalBias = 0.02; this.luz.shadow.camera.near = 0.05; this.luz.shadow.camera.far = 14; // cerca del emisor para cubrir también rayos muy oblicuos
     v.scene.add(this.luz, this.luz.target); this.tipo = null; this.firma = ''; this.mapa = null; this.emisor = new Emisor(v.scene);
   }
   construir(tipo) {
@@ -101,12 +101,12 @@ class Luminaria {
   actualizar(f) {
     if (this.tipo !== f.tipo) this.construir(f.tipo);
     const on = f.encendida !== false && (f.nivel ?? 100) > 0, [x, y, z] = f.pos, a = F.vec.norm(F.vec.sub(f.apunta, f.pos));
-    this.base = [x, z]; this.pie.g.position.set(x, 0, z); this.pie.ajustar(y - (f.tipo === 'panel' ? 0.3 : 0.26));
+    this.base = [x, z]; this.pie.g.position.set(x, 0, z); this.pie.ajustar(y - (F.FOCOS[f.tipo].extensa ? Math.max(.18,F.FOCOS[f.tipo].alto/2+.1) : 0.26));
     this.giro.position.set(x, y, z); this.giro.rotation.set(0, Math.atan2(a[0], a[2]), 0);
     this.cuerpoG.rotation.set(-Math.asin(Math.max(-1, Math.min(1, a[1]))), 0, 0);
     if (this.palas) orientarPalas(this.palas, f.palas);
     const p = F.perfil(f), D = Math.max(0.3, F.vec.len(F.vec.sub(this.v.centro, f.pos)));
-    const mt = f.modificador?.tipo, angulo = p.lambertiana || mt === 'seda' ? rad(85) : mt === 'gasa' ? Math.min(rad(80), rad(Math.max(60, p.fieldDeg))) : Math.min(rad(85), rad(Math.max(6, p.fieldDeg * 0.85)));
+    const mt = f.modificador?.tipo, angulo = F.FOCOS[f.tipo].angular || p.lambertiana || mt === 'seda' ? rad(85) : mt === 'gasa' ? Math.min(rad(80), rad(Math.max(60, p.fieldDeg))) : Math.min(rad(85), rad(Math.max(6, p.fieldDeg * 0.85)));
     const firma = JSON.stringify([f.tipo, f.carro, f.lampara, f.enfoque, f.palas, f.cuchillas, f.gobo, f.goboGiro, f.iris, f.modificador, Math.round(D * 20)]);
     if (firma !== this.firma) {
       // El recorte necesita un mapa fino (bordes de cuchillas, iris y gobos) que tarda ~0,1 s: mientras se arrastra

@@ -14,7 +14,7 @@ export const RETOS=[
 const lux=(m,id)=>m.iluminancia.porFuente[id]?.sujeto??0;
 const foco=(s,id)=>s.luminarias.find(x=>x.id===id);
 const activo=(s,id)=>foco(s,id)?.encendida!==false&&foco(s,id)?.nivel>0;
-const sinExtras=s=>s.ambiente===0&&!activo(s,'contraluz')&&!s.rebotes.some(x=>x.activo);
+const sinExtras=s=>s.ambiente===0&&!s.luminarias.some(x=>!['clave','relleno'].includes(x.id)&&x.encendida!==false&&x.nivel>0)&&!s.rebotes.some(x=>x.activo);
 const soloClave=s=>sinExtras(s)&&activo(s,'clave')&&!activo(s,'relleno');
 const fmt=x=>Number.isFinite(x)?x.toLocaleString('es-ES',{maximumFractionDigits:2}):'—';
 const rel=(m,n)=>m.relacion.fuentes.estado==='ok'&&Number.isFinite(m.relacion.fuentes.pasos)&&Math.abs(m.relacion.fuentes.pasos-n)<=.1&&lux(m,'clave')>=40&&lux(m,'relleno')>=40;
@@ -25,7 +25,7 @@ export function evaluar(id,s,m,base,etapa=0){
  case 'suave':return {ok:soloClave(s)&&plain&&k.modificador?.tipo==='seda'&&mk.tamanoAparenteDeg>=Math.max(12,base.luminarias.clave.tamanoAparenteDeg*2)&&K>=100,detalle:'Tamaño aparente: '+fmt(mk.tamanoAparenteDeg)+'° · '+fmt(K)+' lx. El tamaño aparente indica la tendencia de suavidad, no mide la penumbra real.'};
  case 'carro':return {ok:soloClave(s)&&plain&&!k.modificador&&k.carro>=.85&&mk.haz.beamDeg>=42&&K>=100&&Math.abs(k.nivel-40)<.01&&Math.abs(mk.distanciaM-base.luminarias.clave.distanciaM)<.05&&mk.haz.picoCd<base.luminarias.clave.haz.picoCd,detalle:'Haz: '+fmt(mk.haz.beamDeg)+'° · pico: '+fmt(mk.haz.picoCd)+' cd. Conserva el dimmer al 40 % y la distancia inicial.'};
  case 'palas':{const original=base.derrame.fondo.maxLx/lux(base,'clave'),ratio=K>0?m.derrame.fondo.maxLx/K:Infinity;return {ok:soloClave(s)&&plain&&!k.modificador&&Object.values(k.palas||{}).some(x=>x<80)&&K>=200&&ratio<=original*.7,detalle:'Derrame directo máximo muestreado / luz útil: '+fmt(ratio*100)+' % · objetivo ≤ '+fmt(original*70)+' % · cara '+fmt(K)+' lx.'}}
- case 'rebote':return {ok:plain&&activo(s,'clave')&&!activo(s,'relleno')&&!activo(s,'contraluz')&&s.ambiente===0&&s.rebotes.some(x=>x.activo&&x.tipo==='blanco')&&K>=100&&B>=40&&B>=.02*K,detalle:'Rebote: '+fmt(B)+' lx · clave directa: '+fmt(K)+' lx.'};
+ case 'rebote':return {ok:plain&&activo(s,'clave')&&!activo(s,'relleno')&&!s.luminarias.some(x=>!['clave','relleno'].includes(x.id)&&x.encendida!==false&&x.nivel>0)&&s.ambiente===0&&s.rebotes.some(x=>x.activo&&x.tipo==='blanco')&&K>=100&&B>=40&&B>=.02*K,detalle:'Rebote: '+fmt(B)+' lx · clave directa: '+fmt(K)+' lx.'};
  case 'medir':return {ok:sinExtras(s)&&(etapa===0?activo(s,'clave')&&!activo(s,'relleno')&&K>=40:etapa===1?activo(s,'relleno')&&!activo(s,'clave')&&F>=40:activo(s,'clave')&&activo(s,'relleno')&&K>=40&&F>=40),detalle:etapa===0?'Registra clave sola: '+fmt(K)+' lx.':etapa===1?'Registra relleno solo: '+fmt(F)+' lx.':'Enciende ambas luces.'};
  case 'cuatro':case 'narrativa':{const n=id==='cuatro'?2:etapa===0?3:1;return {ok:sinExtras(s)&&activo(s,'clave')&&activo(s,'relleno')&&rel(m,n),detalle:'K/F: '+fmt(m.relacion.fuentes.valor)+':1 · '+fmt(m.relacion.fuentes.pasos)+' pasos. Objetivo '+2**n+':1 ('+n+' pasos). Clave '+fmt(K)+' lx, relleno '+fmt(F)+' lx.'}}
  default:return {ok:false,detalle:'Reto desconocido.'};
