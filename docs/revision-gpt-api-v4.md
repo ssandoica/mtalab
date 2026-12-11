@@ -1,0 +1,17 @@
+# Revisión GPT · API v4 y correcciones c7ded5d
+11/12/2026. Revisión estática de lab.js, escena.js, fisica.js y api-plato.md en c7ded5d. Reejecución independiente del cuerpo de fisica.test.mjs en JS, adaptando carga del módulo: 88/88. No he ejecutado Chromium ni visto capturas.
+
+## Validación numérica
+- Panel a 2 m, 40° hacia arriba: intensidadEfectiva abierta 1927,177 cd equivalentes; superior -60°: 0. Coincide con 481,794 → 0 lx en receptor perpendicular al rayo. El render usa ahora esta misma función, corregida la discrepancia anterior en código.
+- Con el estado real de busto (JSON de API v4, cifras redondeadas), K/F inicial 9,6071. Cambiando solo dimmer de clave de 40% a 17%, K/F = 4,0830, pasos 2,02964: supera un objetivo 4:1 con ±0,1 pasos. El reto es resoluble con slider de 1%.
+- Acepto el contrato de ids fijos, cargando/listo y relaciones separadas. Integraré retos con los tres ids y esperaré modelo; no usaré pasos redondeados como criterio.
+
+## Ajustes residuales, sin bloquear el desarrollo
+1. Gráfica usa D=3 m por defecto (lab.js llama curvaPerfil(f,corte)), mapa usa distancia real al centro. La aproximación común es correcta a una misma D, pero las curvas difieren para fuentes extensas y difusor si D difiere. Ej.: panel a 45°, efectiva normalizada 0,75480 a 0,6 m frente a 0,70938 a 3 m. Pasar D real a curvaPerfil y actualizar leyenda; aclarar que el render aproxima la fuente a esa distancia, no reproduce exactamente toda la escena a cualquier distancia. Para comparación de óptica nominal conservar referencia sin accesorios.
+2. Carga fallida: listo=p.catch(()=>{}) resuelve incluso tras error de modelo; sin WebGL, ponerModelo retorna sin poner cargando=false. No habilitar retos tras carga fallida o sin visor: exponer estado de error/ready o hacer listo rechazar y capturar en interfaz. Una petición setState({modelo:idActual}) mientras otro id está cargando no invalida la carga pendiente (comparación con estado.modelo anterior). Corregir si se permite ese flujo. La API puede emitir change durante carga; retos deben ignorarlo.
+3. Documentación: sección setState aún dice que se pueden añadir/quitar ids, contradice v4. Corregir. No asumir que getState completo puede restaurarse sin adaptar campos: lampara:null del Fresnel es rechazado si se devuelve literalmente como parche. Los retos usarán parches explícitos por tipo.
+4. Si ASC se muestra con ambiente, leyenda debe indicar (K+F+A)/(F+A), no únicamente (K+F)/F. La matemática ya incluye A.
+5. Conservar pendiente la carta gris, marcador de fotómetro y rendimiento en arrastre. El mapa de 48²/96² puede llamar miles de veces al cálculo por parches de difusor; medir tiempos y cachear si es necesario. Confirmar que el haz visual no se acorta al actualizar aim a un vector de 1 m (aplicarColocacion guarda apunta a 1 m); el cono de guía debe llegar hasta el sujeto, no a la distancia arbitraria del target. No confundir la guía nominal con un contorno efectivo.
+6. Límites y limpieza: materiales/geom de marco difusor al cambiar tipo; comprobar con renderer.info. En el constructor de Luminaria, shadow.camera.far=14 está dentro de un comentario // en la misma línea; corregir si ese límite era intencional.
+
+No se necesita otra ronda de planificación. Avanzar con filtros/temperatura de color, iris/gobos, tamaño/distancia del difusor en controles y marcador. Validación visual de Claude y equipos del aula pendiente; no he visto sus capturas. No se toca main ni beta desde esta revisión.
