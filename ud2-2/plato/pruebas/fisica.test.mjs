@@ -109,4 +109,13 @@ near(f.perfil({...fx,filtro:'rojo'}).beamDeg,f.perfil(fx).beamDeg,0,'el filtro n
 // Color con luminancia 1 y un tungsteno más rojo que la luz día
 const Y=c=>f.LUMA[0]*c[0]+f.LUMA[1]*c[1]+f.LUMA[2]*c[2];near(Y(f.colorLuz({tipo:'fresnel',filtro:'azul'})),1,1e-12,'Y=1');
 ok(f.rgbDeCCT(3200)[0]/f.rgbDeCCT(3200)[2]>f.rgbDeCCT(5600)[0]/f.rgbDeCCT(5600)[2],'3200 K más cálida');
+// Gobos: solo en el recorte, nunca suben la luz, el giro mueve el dibujo y el borde blando lo suaviza
+{const r={tipo:'recorte',pos:[0,0,0],apunta:[0,0,1],enfoque:0,cuchillas:null};
+for(const g of Object.keys(f.GOBOS))for(let a=-0.2;a<=0.2;a+=0.02)for(let b=-0.2;b<=0.2;b+=0.05){const d=f.vec.norm([a,b,1]);ok(f.intensidad({...r,gobo:g},d)<=f.intensidad(r,d)+1e-9,'gobo '+g+' no suma luz')}
+ok(f.intensidad({...r,gobo:'ventana'},[0,0,1])<0.05*f.intensidad(r,[0,0,1]),'la cruz de la ventana tapa el centro');
+const dv=f.vec.norm([0.08,0.08,1]);ok(f.intensidad({...r,gobo:'ventana'},dv)>0.9*f.intensidad(r,dv),'el cristal de la ventana deja pasar');
+ok(Math.abs(f.intensidad({...r,gobo:'ventana',goboGiro:45},dv)-f.intensidad({...r,gobo:'ventana'},dv))>0.5*f.intensidad(r,dv),'girar el gobo mueve el dibujo');
+const bd=f.vec.norm([0.004,0.08,1]),du=f.intensidad({...r,gobo:'ventana'},bd)/f.intensidad(r,bd),bl=f.intensidad({...r,gobo:'ventana',enfoque:1},bd)/f.intensidad({...r,enfoque:1},bd);
+ok(du<0.05&&bl>du,'borde blando suaviza el gobo');
+ok(f.intensidad({tipo:'fresnel',carro:0.5,pos:[0,0,0],apunta:[0,0,1],gobo:'ventana'},[0,0,1])===f.intensidad({tipo:'fresnel',carro:0.5,pos:[0,0,0],apunta:[0,0,1]},[0,0,1]),'la Fresnel ignora el gobo')}
 console.log('fisica.js:',n,'comprobaciones correctas');

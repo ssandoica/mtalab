@@ -1,12 +1,19 @@
 # API del plató 3D (`ud2-2/plato/lab.js`)
 
-Versión 5 · 11/12/2026 (laboratorio montado: modelos, materiales, cámara y fotómetro en f) · la mantiene Claude. Los números de ejemplo salen de `fisica.js` con el estado inicial; son valores didácticos, no medidas de focos reales.
+Versión 6 · 11/12/2026 (gobos, fondo y posición del busto) · la mantiene Claude. Los números de ejemplo salen de `fisica.js` con el estado inicial; son valores didácticos, no medidas de focos reales.
 
 ```js
 const m = await import('./plato/lab.js');
 const ctl = m.montar(document.getElementById('platoMount'));
 ```
 
+
+## Novedades de la versión 6 (gobos, fondo y posición del busto)
+- Luminaria: `gobo` (`null`, `ventana`, `persiana`, `rejilla`, `ramas`, `puntos`) y `goboGiro` (0 a 180°). Solo el recorte admite gobo: en otro tipo, `setState` lanza `RangeError`. Al cambiar de tipo, el gobo se quita. Las plantillas son didácticas.
+- El gobo solo quita luz y entra en `intensidad`, así que el fotómetro, la gráfica y la imagen lo ven igual. Si el punto de medida cae en una barra del gobo, la lectura baja. `enfoque` (borde) suaviza sus bordes igual que los de las cuchillas.
+- `fondo`: `blanco`, `gris`, `negro`, `verde`, `azul`, `rojo` o un color `#rrggbb`. Cambia el material del papel, nada más: el fotómetro no cuenta la luz que rebota en el fondo.
+- `colocacionSujeto`: `{lateral, distanciaFondo}` en metros (lateral −1,2 a 1,2; distancia al fondo 1 a 3,8; inicial 0 y 2,6). Mueve el busto y la peana. Las luces y el rebote conservan su colocación respecto al busto, así que las medidas sobre la cara no cambian: lo que cambia es la separación del fondo. `geometria` se actualiza sola.
+- La gráfica del haz usa la distancia real al sujeto, no 3 m.
 
 ## Novedades de la versión 5 (color y fuentes grandes)
 - Luminaria: `cct` (K) solo en el panel LED, de 2700 a 6500 K (didáctico); las halógenas van fijas a 3200 K y llevan `cct: null`. `filtro`: `null`, `cto`, `cto12`, `cto14`, `ctb`, `ctb12`, `ctb14` (datos de LEE Filters: mired y transmisión) o `rojo`, `verde`, `azul`, `amarillo`, `magenta`, `cian` (gelatinas ideales, valores didácticos).
@@ -233,8 +240,8 @@ Tipos de luminaria: `fresnel`, `pc`, `par`, `recorte`, `butanito`, `panel`.
 - `luminarias` y `rebotes` se mezclan por `id`: solo cambia la luminaria nombrada y solo los campos que vengan. Las demás quedan igual.
 - `palas` y `cuchillas` se mezclan por lado: `{palas:{der:-20}}` deja las otras tres como estaban.
 - `pos`, `apunta` y `normal` se sustituyen enteros.
-- Un id nuevo añade una luminaria. Para quitarla: `{id, quitar:true}`.
-- Valores fuera de rango se recortan al rango. Un `tipo` desconocido lanza `RangeError` y no cambia nada.
+- Los ids son fijos (`clave`, `relleno`, `contraluz`): no se pueden añadir ni quitar luminarias. Un id distinto o `quitar` lanzan `RangeError`; para apagar una, `encender(id, false)`.
+- Valores numéricos fuera de rango se recortan al rango. Un `tipo`, `gobo`, `fondo`, filtro o modelo desconocido lanza `RangeError` y no cambia nada: el cambio se valida entero antes de aplicarse.
 
 Ejemplo: `ctl.setState({luminarias:[{id:'clave', carro:0, palas:{der:-20}}]})`.
 

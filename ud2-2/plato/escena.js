@@ -27,6 +27,8 @@ export const MODELOS = {
   mammoth: { nombre: 'Mamut', archivo: 'mammoth/mammoth.glb', altura: 0.6, cara: 0.62, giro: 0 },
   velociraptor: { nombre: 'Velociraptor', archivo: 'velociraptor/velociraptor.glb', altura: 0.75, cara: 0.85, giro: -60 }
 };
+// Colores de papel de fondo. Solo cambian el aspecto: el fotómetro no cuenta la luz que rebota en el fondo.
+export const FONDOS = { blanco: { nombre: 'Blanco', color: '#d6d7d9' }, gris: { nombre: 'Gris medio', color: '#7b7c7f' }, negro: { nombre: 'Negro', color: '#1c1c1e' }, verde: { nombre: 'Croma verde', color: '#2f9a4c' }, azul: { nombre: 'Croma azul', color: '#2a55b0' }, rojo: { nombre: 'Rojo', color: '#a8262b' } };
 export const MATERIALES = { original: 'Original', escayola: 'Blanco mate (escayola)', gris: 'Gris neutro mate' };
 const ALTURA_PEANA = 1.1; // la base de cada modelo se apoya aquí; la cara queda hacia 1,4-1,6 m
 
@@ -36,7 +38,7 @@ const ALTURA_PEANA = 1.1; // la base de cada modelo se apoya aquí; la cara qued
 // Se muestrea fisica.intensidadEfectiva() a la distancia del sujeto: así el render incluye palas (también las
 // del panel), cuchillas, snoot, difusor y el tamaño real del panel, igual que el fotómetro.
 function mapaPerfil(f, angulo, D) {
-  const n = F.FOCOS[f.tipo].extensa || f.modificador?.tipo === 'seda' ? 48 : 96, data = new Uint8Array(n * n * 4), g = { ...f, pos: [0, 0, 0], apunta: [0, 0, 1], nivel: 100 };
+  const n = F.FOCOS[f.tipo].extensa || f.modificador?.tipo === 'seda' ? 48 : f.gobo ? 256 : 96, data = new Uint8Array(n * n * 4), g = { ...f, pos: [0, 0, 0], apunta: [0, 0, 1], nivel: 100 };
   const tn = Math.tan(angulo), { r, u } = F.marco(g), vals = new Float32Array(n * n); let max = 0;
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const x = ((i + 0.5) / n * 2 - 1) * tn, y = ((j + 0.5) / n * 2 - 1) * tn;
@@ -105,7 +107,7 @@ class Luminaria {
     if (this.palas) orientarPalas(this.palas, f.palas);
     const p = F.perfil(f), D = Math.max(0.3, F.vec.len(F.vec.sub(this.v.centro, f.pos)));
     const mt = f.modificador?.tipo, angulo = p.lambertiana || mt === 'seda' ? rad(85) : mt === 'gasa' ? Math.min(rad(80), rad(Math.max(60, p.fieldDeg))) : Math.min(rad(85), rad(Math.max(6, p.fieldDeg * 0.85)));
-    const firma = JSON.stringify([f.tipo, f.carro, f.lampara, f.enfoque, f.palas, f.cuchillas, f.modificador, Math.round(D * 20)]);
+    const firma = JSON.stringify([f.tipo, f.carro, f.lampara, f.enfoque, f.palas, f.cuchillas, f.gobo, f.goboGiro, f.modificador, Math.round(D * 20)]);
     if (firma !== this.firma) { this.luz.map?.dispose(); const m = mapaPerfil(f, angulo, D); this.luz.map = m.tex; this.pico = m.max; this.firma = firma }
     this.luz.angle = angulo; this.luz.penumbra = 0;
     this.luz.position.set(x, y, z); this.luz.target.position.set(...f.apunta); this.luz.target.updateMatrixWorld();
@@ -128,7 +130,7 @@ class Luminaria {
       this.luz.intensity = 0; this.luz.castShadow = false;
     } else { this.emisor.ajustar(0); this.luz.castShadow = true }
     this.brillo = on ? (f.nivel ?? 100) / 100 : 0;
-    const d = F.vec.len(F.vec.sub(f.apunta, f.pos)), ang = p.lambertiana ? 50 : p.beamDeg / 2, k = Math.tan(rad(ang)) * d;
+    const d = Math.max(1, D * 1.05), ang = p.lambertiana ? 50 : (f.modificador?.tipo === 'snoot' ? Math.min(p.beamDeg / 2, 8) : p.beamDeg / 2), k = Math.tan(rad(ang)) * d; // el haz visible llega hasta el sujeto
     this.haz.visible = this.v.haces && on; this.haz.position.set(x, y, z); this.haz.lookAt(...f.apunta); this.haz.scale.set(k, k, d);
   }
   quitar() { this.emisor.quitar(); this.raiz.traverse(o => { if (o.isMesh) o.geometry.dispose() }); this.lentes.forEach(l => l.dispose()); this.v.scene.remove(this.raiz, this.luz, this.luz.target); this.luz.map?.dispose(); this.luz.dispose() }
@@ -196,6 +198,7 @@ class Sujeto {
   }
   // Puntos de medida: se buscan sobre la superficie del modelo lanzando rayos hacia la cara.
   calcularPuntos() {
+    this.grupo.updateMatrixWorld(true);
     const e = this.cache.get(this.id), box = new T.Box3().setFromObject(e.obj), size = box.getSize(new T.Vector3());
     const yc = box.min.y + size.y * e.cfg.cara, centro = new T.Vector3((box.min.x + box.max.x) / 2, yc, (box.min.z + box.max.z) / 2);
     const ray = new T.Raycaster(), puntos = {};
@@ -233,7 +236,7 @@ export function crearPlato(host) {
   const camera = new T.PerspectiveCamera(40, 1, 0.05, 60);
   const controls = new T.OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true; controls.dampingFactor = 0.08; controls.maxPolarAngle = Math.PI / 2 - 0.02; controls.minDistance = 0.6; controls.maxDistance = 10;
-  scene.add(estudio(), peana(ALTURA_PEANA)); scene.fog = new T.Fog('#0f1113', 9, 18);
+  const isla = peana(ALTURA_PEANA); scene.add(estudio(), isla); scene.fog = new T.Fog('#0f1113', 9, 18);
   const ambiente = new T.AmbientLight('#ffffff', 0); scene.add(ambiente);
   // Luz de trabajo: solo en la vista del plató, para ver el equipo. No cuenta en el fotómetro ni en la vista de cámara.
   const trabajo = new T.HemisphereLight('#d8dde3', '#2a2b2d', 0); scene.add(trabajo);
@@ -243,6 +246,14 @@ export function crearPlato(host) {
   const marca = new T.Mesh(new T.RingGeometry(0.3, 0.33, 48).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#ff8a2a', transparent: true, opacity: 0.7, depthWrite: false, toneMapped: false })); marca.position.y = 0.006; marca.renderOrder = 2; scene.add(marca);
   const v = { renderer, scene, camera, controls, luminarias: new Map(), vista: 'plato', haces: false, necesita: true, diafragma: 4, ev: 0, centro: F.SUJETO.centro.slice(), ganancias: [1, 1, 1] };
   // Balance de blancos de la cámara: ganancias por canal (verde = 1) para que una fuente a esa temperatura salga neutra.
+  v.fondo = k => { const c = FONDOS[k]?.color || (/^#[0-9a-f]{6}$/i.test(k) ? k : null); if (!c) return; const m = materiales().papel; m.color.set(c); v.necesita = true };
+  v.moverSujeto = (x, z) => {
+    const s = v.sujeto, dx = x - s.grupo.position.x, dz = z - s.grupo.position.z; if (!dx && !dz) return;
+    s.grupo.position.set(x, 0, z); isla.position.set(x, 0, z); s.grupo.updateMatrixWorld(true);
+    const mv = p => { p[0] += dx; p[2] += dz };
+    if (s.centro) { mv(s.centro); for (const q of Object.values(s.puntos)) mv(q.pos); s.medio.x += dx; s.medio.z += dz; s.cara.x += dx; s.cara.z += dz }
+    v.centro = s.centro || [F.SUJETO.centro[0] + x, F.SUJETO.centro[1], F.SUJETO.centro[2] + z]; v.necesita = true;
+  };
   v.seleccionar = id => { v.seleccion = id; v.necesita = true };
   v.balance = K => { const w = F.rgbDeCCT(K); v.ganancias = [w[1] / w[0], 1, w[1] / w[2]] };
   v.matHaz = materialHaz(); v.sujeto = new Sujeto(v); v.rebote = new Rebote(v);

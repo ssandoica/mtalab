@@ -127,6 +127,26 @@ export function admite(tipo, accesorio) { return (ACCESORIOS[tipo] || []).includ
 function modificadorActivo(f) { const m = f.modificador; return m && admite(f.tipo, m.tipo) ? m : null }
 export const PALA_LARGO = 0.18; // m, didáctico
 
+// ---------- gobos (solo recorte: van en la ventana de la óptica, junto a las cuchillas) ----------
+// Plantillas didácticas. Cada una es una distancia con signo en coordenadas de la ventana
+// (x, y normalizadas al borde del campo): > 0 deja pasar la luz, < 0 la tapa.
+// El gobo solo quita luz; el enfoque (borde) suaviza sus bordes igual que los de las cuchillas.
+const fr = (v, p) => ((v % p) + p) % p;
+export const GOBOS = {
+  ventana: { nombre: 'Ventana', d: (x, y) => Math.min(0.62 - Math.max(Math.abs(x), Math.abs(y) * 0.8), Math.abs(x) - 0.035, Math.abs(y) - 0.035) },
+  persiana: { nombre: 'Persianas', d: (x, y) => { const s = fr(y, 0.22); return Math.min(s - 0.09, 0.22 - s) } },
+  rejilla: { nombre: 'Rejilla', d: (x, y) => { const a = fr(x, 0.25), b = fr(y, 0.25); return Math.min(a - 0.04, 0.25 - a, b - 0.04, 0.25 - b) } },
+  ramas: { nombre: 'Ramas y hojas', d: (x, y) => (Math.sin(7 * x + 2 * Math.sin(5 * y)) + Math.sin(9 * y + 1.7 * x) + 0.6 * Math.sin(13 * (x + y)) - 0.35) * 0.06 },
+  puntos: { nombre: 'Geométrico (puntos)', d: (x, y) => { const cx = Math.round(x / 0.32) * 0.32, cy = Math.round(y / 0.32) * 0.32; return 0.1 - Math.hypot(x - cx, y - cy) } },
+};
+export function transmisionGobo(f, ph, pv) {
+  const g = GOBOS[f.gobo]; if (!g) return 1;
+  const tf = Math.tan(rad(perfil(f).fieldDeg / 2)), x0 = Math.tan(rad(ph)) / tf, y0 = Math.tan(rad(pv)) / tf;
+  const gr = rad(f.goboGiro || 0), x = x0 * Math.cos(gr) + y0 * Math.sin(gr), y = -x0 * Math.sin(gr) + y0 * Math.cos(gr); // giro del gobo en su soporte
+  const w = 0.015 + 0.12 * clamp(f.enfoque ?? 0, 0, 1);
+  return smooth(-w, w, g.d(x, y));
+}
+
 // ---------- perfil del haz ----------
 export function perfil(f) {
   const cat = FOCOS[f.tipo]; if (!cat) throw new RangeError('Luminaria desconocida: ' + f.tipo);
@@ -193,6 +213,7 @@ export function intensidad(f, d) {
     const C = f.cuchillas, t = (q, phi) => (q ?? 0) > 0 ? transmisionLateral(phi, lim(q), borde) : 1; // 0 = cuchilla fuera
     I *= t(C.sup, pv) * t(C.inf, -pv) * t(C.der, ph) * t(C.izq, -ph);
   }
+  if (cat.cuchillas && f.gobo) I *= transmisionGobo(f, ph, pv);
   if (modificadorActivo(f)?.tipo === 'snoot') I *= transmisionLateral(deg(theta), SNOOT.corte, SNOOT.suavidad);
   return I;
 }
@@ -244,7 +265,7 @@ function iluminanciaSinFiltro(f, punto, n) {
 // Luminancia de cada parche del difusor. Solo depende de la luminaria, así que se guarda en caché.
 const cacheDifusor = new Map();
 function parchesDifusor(f, D, c, r, u, a) {
-  const key = JSON.stringify([f.tipo, f.carro, f.lampara, f.enfoque, f.nivel, f.palas, f.cuchillas, f.modificador, f.pos, f.apunta]);
+  const key = JSON.stringify([f.tipo, f.carro, f.lampara, f.enfoque, f.nivel, f.palas, f.cuchillas, f.gobo, f.goboGiro, f.modificador, f.pos, f.apunta]);
   let v = cacheDifusor.get(key); if (v) return v;
   const M = submuestras(f, D); v = [];
   for (const q of rejilla(c, r, u, D.tam, D.tam, PARCHES)) v.push([q, D.transmision * D.dispersion * irradianciaMedia(f, q, r, u, D.tam / PARCHES, M, a) / Math.PI]);

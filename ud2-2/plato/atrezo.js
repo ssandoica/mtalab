@@ -97,7 +97,7 @@ export function estudio() {
 
 // ---------- peana del sujeto ----------
 export function peana(alto) {
-  const g = new T.Group(), m = materiales();
+  const g = new T.Group(), m = materiales(); g.name = 'peana';
   malla(new T.BoxGeometry(0.34, alto - 0.04, 0.34).translate(0, (alto - 0.04) / 2, 0), m.peana, g);
   malla(new T.BoxGeometry(0.4, 0.04, 0.4).translate(0, alto - 0.02, 0), m.pinturaGris, g);
   malla(new T.BoxGeometry(0.38, 0.03, 0.38).translate(0, 0.015, 0), m.pinturaGris, g);
@@ -221,8 +221,8 @@ export function panelRebote() {
 export function materialHaz() {
   return new T.ShaderMaterial({
     transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, toneMapped: false,
-    uniforms: { color: { value: new T.Color('#ffd9a8') }, fuerza: { value: 0.16 } },
+    uniforms: { color: { value: new T.Color('#ffd9a8') }, fuerza: { value: 0.24 } },
     vertexShader: 'varying float vz; varying vec3 vn; varying vec3 vv; void main(){ vz = position.z; vec4 mv = modelViewMatrix * vec4(position,1.); vn = normalize(normalMatrix*normal); vv = normalize(-mv.xyz); gl_Position = projectionMatrix*mv; }',
-    fragmentShader: 'uniform vec3 color; uniform float fuerza; varying float vz; varying vec3 vn; varying vec3 vv; void main(){ float borde = pow(1.0-abs(dot(vn,vv)), 1.5); float largo = (1.0 - vz) * smoothstep(0.0, 0.08, vz); gl_FragColor = vec4(color * fuerza * (0.25 + borde) * largo, 1.0); }'
+    fragmentShader: 'uniform vec3 color; uniform float fuerza; varying float vz; varying vec3 vn; varying vec3 vv; void main(){ float borde = pow(1.0-abs(dot(vn,vv)), 1.5); float largo = (1.0 - 0.8 * vz) * smoothstep(0.0, 0.06, vz) * (1.0 - smoothstep(0.85, 1.0, vz)); gl_FragColor = vec4(color * fuerza * (0.25 + borde) * largo, 1.0); }'
   });
 }
