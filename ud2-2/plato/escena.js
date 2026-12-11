@@ -38,7 +38,7 @@ const ALTURA_PEANA = 1.1; // la base de cada modelo se apoya aquí; la cara qued
 // Se muestrea fisica.intensidadEfectiva() a la distancia del sujeto: así el render incluye palas (también las
 // del panel), cuchillas, snoot, difusor y el tamaño real del panel, igual que el fotómetro.
 function mapaPerfil(f, angulo, D) {
-  const n = F.FOCOS[f.tipo].extensa || f.modificador?.tipo === 'seda' ? 48 : f.gobo ? 256 : 96, data = new Uint8Array(n * n * 4), g = { ...f, pos: [0, 0, 0], apunta: [0, 0, 1], nivel: 100 };
+  const n = F.FOCOS[f.tipo].extensa || f.modificador?.tipo === 'seda' ? 48 : f.tipo === 'recorte' ? 256 : 96, data = new Uint8Array(n * n * 4), g = { ...f, pos: [0, 0, 0], apunta: [0, 0, 1], nivel: 100 };
   const tn = Math.tan(angulo), { r, u } = F.marco(g), vals = new Float32Array(n * n); let max = 0;
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const x = ((i + 0.5) / n * 2 - 1) * tn, y = ((j + 0.5) / n * 2 - 1) * tn;
@@ -107,7 +107,7 @@ class Luminaria {
     if (this.palas) orientarPalas(this.palas, f.palas);
     const p = F.perfil(f), D = Math.max(0.3, F.vec.len(F.vec.sub(this.v.centro, f.pos)));
     const mt = f.modificador?.tipo, angulo = p.lambertiana || mt === 'seda' ? rad(85) : mt === 'gasa' ? Math.min(rad(80), rad(Math.max(60, p.fieldDeg))) : Math.min(rad(85), rad(Math.max(6, p.fieldDeg * 0.85)));
-    const firma = JSON.stringify([f.tipo, f.carro, f.lampara, f.enfoque, f.palas, f.cuchillas, f.gobo, f.goboGiro, f.modificador, Math.round(D * 20)]);
+    const firma = JSON.stringify([f.tipo, f.carro, f.lampara, f.enfoque, f.palas, f.cuchillas, f.gobo, f.goboGiro, f.iris, f.modificador, Math.round(D * 20)]);
     if (firma !== this.firma) { this.luz.map?.dispose(); const m = mapaPerfil(f, angulo, D); this.luz.map = m.tex; this.pico = m.max; this.firma = firma }
     this.luz.angle = angulo; this.luz.penumbra = 0;
     this.luz.position.set(x, y, z); this.luz.target.position.set(...f.apunta); this.luz.target.updateMatrixWorld();
@@ -254,6 +254,11 @@ export function crearPlato(host) {
     if (s.centro) { mv(s.centro); for (const q of Object.values(s.puntos)) mv(q.pos); s.medio.x += dx; s.medio.z += dz; s.cara.x += dx; s.cara.z += dz }
     v.centro = s.centro || [F.SUJETO.centro[0] + x, F.SUJETO.centro[1], F.SUJETO.centro[2] + z]; v.necesita = true;
   };
+  // Marcador del punto donde mide el fotómetro: esfera pequeña y una varilla en la dirección del receptor.
+  const marcador = new T.Group(), matM = new T.MeshBasicMaterial({ color: '#ff8a2a', toneMapped: false });
+  marcador.add(new T.Mesh(new T.SphereGeometry(0.007, 16, 10), matM), new T.Mesh(new T.CylinderGeometry(0.0018, 0.0018, 0.04, 8).translate(0, 0.02, 0).rotateX(Math.PI / 2), matM));
+  marcador.visible = false; scene.add(marcador);
+  v.marcar = (pt) => { v.punto = pt; if (pt) { marcador.position.set(...pt.pos); marcador.lookAt(pt.pos[0] + pt.normal[0], pt.pos[1] + pt.normal[1], pt.pos[2] + pt.normal[2]) } v.necesita = true };
   v.seleccionar = id => { v.seleccion = id; v.necesita = true };
   v.balance = K => { const w = F.rgbDeCCT(K); v.ganancias = [w[1] / w[0], 1, w[1] / w[2]] };
   v.matHaz = materialHaz(); v.sujeto = new Sujeto(v); v.rebote = new Rebote(v);
@@ -276,6 +281,7 @@ export function crearPlato(host) {
     const enCamara = v.vista !== 'plato', exp = exposicionRender(v.diafragma) * 2 ** v.ev;
     renderer.toneMappingExposure = exp;
     const lt = enCamara ? 0 : luxCorrecto(v.diafragma); trabajo.intensity = lt * 0.7; techo.intensity = lt * 0.45; perfilado.intensity = lt * 0.35;
+    marcador.visible = !!v.punto && v.vista !== 'camara' && !v.limpio;
     const Ls = v.luminarias.get(v.seleccion); marca.visible = !enCamara && !!Ls; if (Ls) marca.position.set(Ls.base[0], 0.006, Ls.base[1]);
     for (const L of v.luminarias.values()) { L.haz.visible = v.haces && !enCamara && L.brillo > 0; for (const l of L.lentes) l.emissiveIntensity = L.brillo * 0.9 / exp }
     renderer.render(scene, camera); v.necesita = false;

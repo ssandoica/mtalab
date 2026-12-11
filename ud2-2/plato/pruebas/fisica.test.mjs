@@ -118,4 +118,10 @@ ok(Math.abs(f.intensidad({...r,gobo:'ventana',goboGiro:45},dv)-f.intensidad({...
 const bd=f.vec.norm([0.004,0.08,1]),du=f.intensidad({...r,gobo:'ventana'},bd)/f.intensidad(r,bd),bl=f.intensidad({...r,gobo:'ventana',enfoque:1},bd)/f.intensidad({...r,enfoque:1},bd);
 ok(du<0.05&&bl>du,'borde blando suaviza el gobo');
 ok(f.intensidad({tipo:'fresnel',carro:0.5,pos:[0,0,0],apunta:[0,0,1],gobo:'ventana'},[0,0,1])===f.intensidad({tipo:'fresnel',carro:0.5,pos:[0,0,0],apunta:[0,0,1]},[0,0,1]),'la Fresnel ignora el gobo')}
+// Iris: solo quita luz, cierra el campo en círculo y no toca el centro
+{const r={tipo:'recorte',pos:[0,0,0],apunta:[0,0,1],enfoque:0,cuchillas:null};
+for(let a=0;a<=0.3;a+=0.01){const d=f.vec.norm([a,0,1]);ok(f.intensidad({...r,iris:0.6},d)<=f.intensidad(r,d)+1e-9,'el iris no suma luz')}
+near(f.intensidad({...r,iris:0.6},[0,0,1]),f.intensidad(r,[0,0,1]),1e-9,'el iris no cambia el centro');
+const d1=f.vec.norm([0.12,0,1]),d2=f.vec.norm([0,0.12,1]);near(f.intensidad({...r,iris:0.6},d1),f.intensidad({...r,iris:0.6},d2),1e-9,'iris circular');
+ok(f.intensidad({...r,iris:0.6},d1)<0.1*f.intensidad(r,d1),'el iris recorta fuera de su radio')}
 console.log('fisica.js:',n,'comprobaciones correctas');

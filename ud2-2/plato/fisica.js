@@ -214,6 +214,8 @@ export function intensidad(f, d) {
     I *= t(C.sup, pv) * t(C.inf, -pv) * t(C.der, ph) * t(C.izq, -ph);
   }
   if (cat.cuchillas && f.gobo) I *= transmisionGobo(f, ph, pv);
+  // Iris (solo recorte): diafragma circular en la ventana. 0 = abierto; 0,9 = deja un 10 % del radio del campo.
+  if (cat.cuchillas && f.iris > 0) { const tf = Math.tan(rad(p.fieldDeg / 2)), lim = deg(Math.atan(tf * (1 - clamp(f.iris, 0, 0.9)))); I *= transmisionLateral(deg(theta), lim, Math.max(0.3, (p.fieldDeg - p.beamDeg) / 2)) }
   if (modificadorActivo(f)?.tipo === 'snoot') I *= transmisionLateral(deg(theta), SNOOT.corte, SNOOT.suavidad);
   return I;
 }
@@ -265,7 +267,7 @@ function iluminanciaSinFiltro(f, punto, n) {
 // Luminancia de cada parche del difusor. Solo depende de la luminaria, así que se guarda en caché.
 const cacheDifusor = new Map();
 function parchesDifusor(f, D, c, r, u, a) {
-  const key = JSON.stringify([f.tipo, f.carro, f.lampara, f.enfoque, f.nivel, f.palas, f.cuchillas, f.gobo, f.goboGiro, f.modificador, f.pos, f.apunta]);
+  const key = JSON.stringify([f.tipo, f.carro, f.lampara, f.enfoque, f.nivel, f.palas, f.cuchillas, f.gobo, f.goboGiro, f.iris, f.modificador, f.pos, f.apunta]);
   let v = cacheDifusor.get(key); if (v) return v;
   const M = submuestras(f, D); v = [];
   for (const q of rejilla(c, r, u, D.tam, D.tam, PARCHES)) v.push([q, D.transmision * D.dispersion * irradianciaMedia(f, q, r, u, D.tam / PARCHES, M, a) / Math.PI]);

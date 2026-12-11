@@ -11,6 +11,8 @@ const ctl = m.montar(document.getElementById('platoMount'));
 ## Novedades de la versión 6 (gobos, fondo y posición del busto)
 - Luminaria: `gobo` (`null`, `ventana`, `persiana`, `rejilla`, `ramas`, `puntos`) y `goboGiro` (0 a 180°). Solo el recorte admite gobo: en otro tipo, `setState` lanza `RangeError`. Al cambiar de tipo, el gobo se quita. Las plantillas son didácticas.
 - El gobo solo quita luz y entra en `intensidad`, así que el fotómetro, la gráfica y la imagen lo ven igual. Si el punto de medida cae en una barra del gobo, la lectura baja. `enfoque` (borde) suaviza sus bordes igual que los de las cuchillas.
+- `iris` (0 a 0,9; 0 = abierto), solo en el recorte: cierra el campo en círculo sin tocar el centro y con el mismo borde que las cuchillas. En otro foco, un iris distinto de 0 lanza `RangeError`.
+- Marcador: la escena señala con un punto naranja dónde mide el fotómetro (no se ve en la vista de cámara ni con imagen limpia).
 - `fondo`: `blanco`, `gris`, `negro`, `verde`, `azul`, `rojo` o un color `#rrggbb`. Cambia el material del papel, nada más: el fotómetro no cuenta la luz que rebota en el fondo.
 - `colocacionSujeto`: `{lateral, distanciaFondo}` en metros (lateral −1,2 a 1,2; distancia al fondo 1 a 3,8; inicial 0 y 2,6). Mueve el busto y la peana. Las luces y el rebote conservan su colocación respecto al busto, así que las medidas sobre la cara no cambian: lo que cambia es la separación del fondo. `geometria` se actualiza sola.
 - La gráfica del haz usa la distancia real al sujeto, no 3 m.

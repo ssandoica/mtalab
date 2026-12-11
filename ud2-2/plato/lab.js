@@ -25,7 +25,7 @@ function normalizarTipo(f) {
   const cat = F.FOCOS[f.tipo]; f.cct = cat.extensa ? (f.cct ?? 5600) : null;
   f.carro = cat.carro ? (f.carro ?? 0.5) : null; f.lampara = f.tipo === 'par' ? (f.lampara || 'media') : null; f.enfoque = f.tipo === 'recorte' ? (f.enfoque ?? 0) : 0;
   f.palas = cat.palas ? (f.palas || { sup: 90, inf: 90, izq: 90, der: 90 }) : null; f.cuchillas = cat.cuchillas ? (f.cuchillas || { sup: 0, inf: 0, izq: 0, der: 0 }) : null;
-  f.gobo = f.tipo === 'recorte' ? (f.gobo ?? null) : null; f.goboGiro = f.gobo ? (f.goboGiro ?? 0) : 0;
+  f.gobo = f.tipo === 'recorte' ? (f.gobo ?? null) : null; f.iris = f.tipo === 'recorte' ? (f.iris ?? 0) : 0; f.goboGiro = f.gobo ? (f.goboGiro ?? 0) : 0;
   if (f.modificador && !F.admite(f.tipo, f.modificador.tipo)) f.modificador = null;
 }
 const IDS = ['clave', 'relleno', 'contraluz'];
@@ -36,7 +36,7 @@ function estadoBase() {
   const e = F.estadoInicial();
   e.luminarias.push({ id: 'contraluz', tipo: 'fresnel', encendida: false, nivel: 60, pos: [1.6, 2.2, -1.5], apunta: [0, 1.55, 0], carro: 0.3, lampara: null, enfoque: 0, palas: { sup: 90, inf: 90, izq: 90, der: 90 }, cuchillas: null, modificador: null });
   e.luminarias.find(l => l.id === 'relleno').nivel = 50;
-  for (const f of e.luminarias) { f.cct = f.tipo === 'panel' ? 3200 : null; f.filtro = null; f.gobo = null }
+  for (const f of e.luminarias) { f.cct = f.tipo === 'panel' ? 3200 : null; f.filtro = null; f.gobo = null; f.iris = 0 }
   e.modelo = 'marble_bust_01'; e.material = 'original'; e.fondo = 'blanco'; e.colocacionSujeto = { lateral: 0, distanciaFondo: -PAPEL.zPared }; e.camara = { diafragma: 4, ev: 0, iso: CAMARA.iso, t: CAMARA.t, balance: 3200 };
   return e;
 }
@@ -81,6 +81,7 @@ export function montar(host) {
      <div class="pl-row" data-solo="carro"><span>Carro</span><input type="range" data-f="carro" min="0" max="1" step="0.01"><output></output></div>
      <label class="pl-sel" data-solo="lampara">Lámpara <select data-f="lampara"><option value="estrecha">Estrecha</option><option value="media">Media</option><option value="ancha">Ancha</option></select></label>
      <label class="pl-sel" data-solo="enfoque">Gobo <select data-f="gobo"><option value="">Sin gobo</option>${Object.entries(F.GOBOS).map(([k, g]) => `<option value="${k}">${g.nombre}</option>`).join('')}</select></label>
+     <div class="pl-row" data-solo="enfoque"><span>Iris</span><input type="range" data-f="iris" min="0" max="0.9" step="0.01"><output></output></div>
      <div class="pl-row" data-solo="gobo"><span>Giro del gobo</span><input type="range" data-f="goboGiro" min="0" max="180" step="1"><output></output></div>
      <div class="pl-row" data-solo="enfoque"><span>Borde</span><input type="range" data-f="enfoque" min="0" max="1" step="0.01"><output></output></div>
      <div class="pl-row"><span>Ángulo</span><input type="range" data-c="azimut" min="-170" max="170" step="1"><output></output></div>
@@ -150,6 +151,7 @@ export function montar(host) {
   }
   function leer() {
     const P = medida.punto, E = F.medir(estado, P, medida.fuente), L = lecturaF(E);
+    v?.marcar(estado.geometria?.puntos?.[P] || null);
     $('[data-o=f]').textContent = L.texto; $('[data-o=lux]').textContent = E > 0 && E < 1 ? '<1 lx' : fmt(E) + ' lx';
     const r = F.metricas(estado).relacion, q = x => x.valor == null ? (x.estado === 'sin lectura' ? 'sin lectura' : 'falta luz') : fmt(x.valor, 2) + ':1 · ' + fmt(x.pasos, 2) + ' pasos';
     $('[data-o=ratio]').innerHTML = `<span title="Cada luz medida sola en la cara">Clave/relleno</span><b>${q(r.fuentes)}</b><span title="(clave + relleno + ambiente) / (relleno + ambiente)">ASC</span><b>${q(r.asc)}</b><span title="Mejilla iluminada / mejilla en sombra">Mejillas</span><b>${q(r.mejillas)}</b>`;
@@ -178,7 +180,7 @@ export function montar(host) {
     for (const el of $$('[data-solo]')) el.hidden = !vis[el.dataset.solo];
     $$('[data-lum]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lum === sel)));
     $('[data-k=modelo]').value = estado.modelo; $('[data-k=material]').value = estado.material; $('[data-k=fondo]').value = FONDOS[estado.fondo] ? estado.fondo : 'otro'; if (!FONDOS[estado.fondo]) $('[data-k=fondoColor]').value = estado.fondo;
-    { const cs = estado.colocacionSujeto; set('[data-s=distanciaFondo]', cs.distanciaFondo, fmt(cs.distanciaFondo, 2) + ' m'); set('[data-s=lateral]', cs.lateral, fmt(cs.lateral, 2) + ' m'); set('[data-f=goboGiro]', f.goboGiro || 0, fmt(f.goboGiro || 0) + '°') } $('[data-f=gobo]').value = f.gobo || '';
+    { const cs = estado.colocacionSujeto; set('[data-s=distanciaFondo]', cs.distanciaFondo, fmt(cs.distanciaFondo, 2) + ' m'); set('[data-s=lateral]', cs.lateral, fmt(cs.lateral, 2) + ' m'); set('[data-f=goboGiro]', f.goboGiro || 0, fmt(f.goboGiro || 0) + '°'); set('[data-f=iris]', f.iris || 0, f.iris ? 'cierra ' + fmt(f.iris * 100) + ' %' : 'abierto') } $('[data-f=gobo]').value = f.gobo || '';
     $('[data-k=rebote]').value = estado.rebotes[0]?.activo ? estado.rebotes[0].tipo : ''; set('[data-k=ambiente]', estado.ambiente || 0, fmt(estado.ambiente || 0) + ' lx');
     $('[data-k=diafragma]').value = String(estado.camara.diafragma); set('[data-k=ev]', estado.camara.ev, (estado.camara.ev > 0 ? '+' : '') + fmt(estado.camara.ev, 1) + ' EV');
   }
@@ -218,6 +220,7 @@ export function montar(host) {
     else if (d.f === 'carro') f.carro = +t.value;
     else if (d.f === 'enfoque') f.enfoque = +t.value;
     else if (d.f === 'goboGiro') f.goboGiro = +t.value;
+    else if (d.f === 'iris') f.iris = +t.value;
     else if (d.s) { const prev = { ...estado.colocacionSujeto }; estado.colocacionSujeto[d.s] = +t.value; moverSujeto(prev) }
     else if (d.f === 'cct') f.cct = +t.value;
     else if (d.c) { col.get(sel)[d.c] = +t.value; aplicarColocacion(f, centro(), col.get(sel)) }
@@ -245,7 +248,7 @@ export function montar(host) {
     else if (d.k === 'diafragma') estado.camara.diafragma = +t.value;
     else if (d.k === 'rebote') { const rb = estado.rebotes[0]; if (t.value && !rb.activo) rb.colocacion = null; rb.activo = !!t.value; if (t.value) rb.tipo = t.value; colocarRebote() }
     else if (d.k === 'haces') { if (v) { v.haces = t.checked; v.necesita = true } return }
-    else if (d.k === 'limpio') { $('.pl-view').classList.toggle('pl-limpio', t.checked); return }
+    else if (d.k === 'limpio') { $('.pl-view').classList.toggle('pl-limpio', t.checked); if (v) { v.limpio = t.checked; v.necesita = true } return }
     else if (d.m) { medida[d.m] = t.value; leer(); return }
     cambio();
   }, opt);
@@ -283,6 +286,7 @@ export function montar(host) {
         if ('carro' in q && q.carro != null) f.carro = num(q.carro, 0, 1, 'carro');
         if ('enfoque' in q) f.enfoque = num(q.enfoque, 0, 1, 'enfoque');
         if ('cct' in q) f.cct = q.cct == null ? null : num(q.cct, 2700, 6500, 'cct');
+        if ('iris' in q) { if (+q.iris && (q.tipo ?? f.tipo) !== 'recorte') throw new RangeError('Solo el recorte tiene iris'); f.iris = num(q.iris, 0, 0.9, 'iris') }
         if ('goboGiro' in q) f.goboGiro = num(q.goboGiro, 0, 180, 'goboGiro');
         if ('gobo' in q) { if (q.gobo && !F.GOBOS[q.gobo]) throw new RangeError('Gobo desconocido: ' + q.gobo); if (q.gobo && (q.tipo ?? f.tipo) !== 'recorte') throw new RangeError('Solo el recorte admite gobo'); f.gobo = q.gobo || null }
         if ('filtro' in q) { if (q.filtro && !F.FILTROS[q.filtro]) throw new RangeError('Filtro desconocido: ' + q.filtro); f.filtro = q.filtro || null }
