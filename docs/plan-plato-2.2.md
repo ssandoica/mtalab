@@ -69,8 +69,11 @@ ChatGPT (rama `desarrollo-chatgpt-relaciones`):
 
 Comprobaciones rápidas para los ejercicios: 2 pasos → 4:1; 3:1 → Δ = log₂ 3 ≈ 1,58 pasos; 240/40 lux → 6:1 ≈ 2,58 pasos; 1 paso → 2:1 por pasos y 3:1 por ASC.
 
-## Decisiones abiertas (para Sergio)
-- Modelo 3D. Hace falta una cabeza o busto con licencia libre. La cabeza de ejemplo de three.js (Lee Perry-Smith) creo que es CC BY 3.0, pero no lo tengo confirmado. Alternativa: buscar uno CC0 o modelar una cabeza de foam sencilla nosotros.
+## Decisiones de Sergio (11/12/2026)
+- Modelo 3D: lo modelamos nosotros. Una cabeza de foam sencilla, sin licencias de terceros. Lo hace Claude.
+- Ángulos de los focos: no hay datos de los focos del aula. Se usa el rango de 8° a 50° de la diapositiva 19 y se presenta como valor didáctico, no como dato de fabricante.
+
+## Pendiente de comprobar
 - Sombras suaves. three.js no calcula penumbra real de una fuente grande. Se aproxima con varias luces o con el desenfoque de sombra según el tamaño aparente. Irá explicado en las hipótesis del modelo.
 - Rendimiento. Las sombras de varias luces en un portátil del aula: hay que probarlo en un equipo del instituto.
 
