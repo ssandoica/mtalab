@@ -188,6 +188,13 @@ export function crearPalas(tipo) {
     // hoja trapezoidal con borde doblado
     const s = new T.Shape(), a = largo / 2, b = largo / 2 * (sy || cat.extensa ? 0.9 : 0.6); s.moveTo(-a, 0); s.lineTo(a, 0); s.lineTo(b, F.PALA_LARGO); s.lineTo(-b, F.PALA_LARGO); s.lineTo(-a, 0);
     const hoja = malla(new T.ShapeGeometry(s), m.pala, bisagra, false);
+    // La cara exterior del butanito es negra y no recibe la luz de su propia fuente virtual.
+    // La cara interior (normal local -Z cuando se abre hacia delante) conserva el sombreado.
+    if (tipo === 'butanito') {
+      hoja.material = m.pala.clone(); hoja.material.side = T.BackSide;
+      const exterior = malla(hoja.geometry, new T.MeshBasicMaterial({ color: '#202125', side: T.FrontSide, toneMapped: false }), hoja, false);
+      exterior.receiveShadow = false;
+    }
     tubo([-a, 0, 0], [a, 0, 0], 0.004, m.acero, hoja, 6);
     g.add(bisagra); hojas[lado] = hoja;
   }

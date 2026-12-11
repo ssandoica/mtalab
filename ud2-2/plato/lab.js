@@ -45,11 +45,12 @@ function colocacionDe(f, c) {
   const dx = f.pos[0] - c[0], dz = f.pos[2] - c[2], k = { azimut: deg(Math.atan2(dx, dz)), distancia: Math.hypot(dx, dz), altura: f.pos[1], pan: 0, tilt: 0 };
   // pan y tilt reales: diferencia entre hacia dónde apunta y la dirección al sujeto
   const a = F.vec.sub(f.apunta, f.pos), b = F.vec.sub(c, f.pos), az = v => Math.atan2(v[0], v[2]), el = v => Math.atan2(v[1], Math.hypot(v[0], v[2]));
-  let dp = deg(az(a) - az(b)); dp = ((dp + 540) % 360) - 180; k.pan = clamp(dp, -30, 30); k.tilt = clamp(deg(el(a) - el(b)), -30, 30); return k;
+  let dp = deg(az(a) - az(b)); dp = ((dp + 540) % 360) - 180; k.pan = clamp(dp, -180, 180); k.tilt = clamp(deg(el(a) - el(b)), -180, 180); return k;
 }
 function aplicarColocacion(f, c, k) {
   f.pos = [c[0] + Math.sin(rad(k.azimut)) * k.distancia, k.altura, c[2] + Math.cos(rad(k.azimut)) * k.distancia];
-  const d = F.vec.sub(c, f.pos), r = Math.hypot(d[0], d[2]), az = Math.atan2(d[0], d[2]) + rad(k.pan || 0), el = Math.atan2(d[1], r) + rad(k.tilt || 0);
+  const objetivo = k.objetivo === 'fondo' ? [0, 1.5, PAPEL.zPared] : c;
+  const d = F.vec.sub(objetivo, f.pos), r = Math.hypot(d[0], d[2]), az = Math.atan2(d[0], d[2]) + rad(k.pan || 0), el = clamp(Math.atan2(d[1], r) + rad(k.tilt || 0), -Math.PI / 2, Math.PI / 2);
   f.apunta = [f.pos[0] + Math.sin(az) * Math.cos(el), f.pos[1] + Math.sin(el), f.pos[2] + Math.cos(az) * Math.cos(el)];
 }
 
@@ -87,14 +88,16 @@ export function montar(host) {
      <div class="pl-row"><span>Ángulo</span><input type="range" data-c="azimut" min="-170" max="170" step="1"><output></output></div>
      <div class="pl-row"><span>Distancia horiz.</span><input type="range" data-c="distancia" min="0.6" max="4" step="0.05"><output></output></div><p class="pl-note" data-o="dreal"></p>
      <div class="pl-row"><span>Altura</span><input type="range" data-c="altura" min="0.4" max="3.2" step="0.05"><output></output></div>
+     <label class="pl-sel">Apuntar a <select data-k="objetivo"><option value="sujeto">Sujeto</option><option value="fondo">Fondo</option></select></label>
+      <div class="pl-row"><span>Pan</span><input type="range" data-c="pan" min="-180" max="180" step="1"><output></output></div>
+      <div class="pl-row"><span>Tilt</span><input type="range" data-c="tilt" min="-180" max="180" step="1"><output></output></div>
+     <p class="pl-note">Pan y tilt permiten desviar el haz del objetivo elegido.</p>
      <div class="pl-row" data-solo="cct"><span>Temperatura</span><input type="range" data-f="cct" min="2700" max="6500" step="100"><output></output></div>
      <p class="pl-note" data-solo="halogena">Halógena: 3200 K fijos.</p>
      <label class="pl-sel">Filtro <select data-f="filtro"><option value="">Sin filtro</option><optgroup label="Corrección (LEE)">${['cto', 'cto12', 'cto14', 'ctb', 'ctb12', 'ctb14'].map(k => `<option value="${k}">${F.FILTROS[k].nombre}</option>`).join('')}</optgroup><optgroup label="Gelatinas de color (didácticas)">${['rojo', 'verde', 'azul', 'amarillo', 'magenta', 'cian'].map(k => `<option value="${k}">${F.FILTROS[k].nombre}</option>`).join('')}</optgroup></select></label>
      <p class="pl-note" data-o="color"></p>
      <details><summary>Ajustes avanzados</summary>
-      <div class="pl-row"><span>Pan</span><input type="range" data-c="pan" min="-30" max="30" step="1"><output></output></div>
-      <div class="pl-row"><span>Tilt</span><input type="range" data-c="tilt" min="-30" max="30" step="1"><output></output></div>
-      <div data-solo="palas">${['sup', 'inf', 'izq', 'der'].map(l => `<div class="pl-row"><span>Pala ${({ sup: 'superior', inf: 'inferior', izq: 'izquierda', der: 'derecha' })[l]}</span><input type="range" data-pala="${l}" min="-60" max="90" step="1"><output></output></div>`).join('')}</div>
+      <div data-solo="palas"><h3>Palas / viseras</h3><p class="pl-note">90°: abierta · 0°: paralela al haz · valores negativos: cierra.</p>${['sup', 'inf', 'izq', 'der'].map(l => `<div class="pl-row"><span>Pala ${({ sup: 'superior', inf: 'inferior', izq: 'izquierda', der: 'derecha' })[l]}</span><input type="range" data-pala="${l}" min="-90" max="90" step="1"><output></output></div>`).join('')}</div>
       <div data-solo="cuchillas">${['sup', 'inf', 'izq', 'der'].map(l => `<div class="pl-row"><span>Cuchilla ${({ sup: 'superior', inf: 'inferior', izq: 'izquierda', der: 'derecha' })[l]}</span><input type="range" data-cuch="${l}" min="0" max="0.5" step="0.01"><output></output></div>`).join('')}</div>
       <label class="pl-sel" data-solo="accesorio">Accesorio <select data-f="modificador"></select></label>
      </details></div>
@@ -168,6 +171,7 @@ export function montar(host) {
     $('[data-f=lampara]').value = f.lampara || 'media';
     set('[data-f=enfoque]', f.enfoque ?? 0, (f.enfoque ?? 0) < 0.3 ? 'duro' : (f.enfoque ?? 0) > 0.7 ? 'blando' : 'medio');
     set('[data-c=azimut]', k.azimut, fmt(k.azimut) + '°'); $('[data-o=dreal]').textContent = 'Distancia real al sujeto: ' + fmt(F.vec.len(F.vec.sub(centro(), f.pos)), 2) + ' m'; set('[data-c=distancia]', k.distancia, fmt(k.distancia, 2) + ' m'); set('[data-c=altura]', k.altura, fmt(k.altura, 2) + ' m');
+    $('[data-k=objetivo]').value = k.objetivo || 'sujeto';
     set('[data-c=pan]', k.pan, fmt(k.pan) + '°'); set('[data-c=tilt]', k.tilt, fmt(k.tilt) + '°');
     for (const l of ['sup', 'inf', 'izq', 'der']) { const b = f.palas?.[l] ?? 90; set(`[data-pala=${l}]`, b, b >= 90 ? 'abierta' : fmt(b) + '°'); const q = f.cuchillas?.[l] ?? 0; set(`[data-cuch=${l}]`, q, q ? fmt(q * 100) + ' %' : 'fuera') }
     const mod = $('[data-f=modificador]'), opts = ['', ...F.ACCESORIOS[f.tipo]];
@@ -239,6 +243,7 @@ export function montar(host) {
     else if (d.f === 'lampara') f.lampara = t.value;
     else if (d.f === 'filtro') f.filtro = t.value || null;
     else if (d.f === 'gobo') f.gobo = t.value || null;
+    else if (d.k === 'objetivo') { const k = col.get(sel); k.objetivo = t.value; k.pan = k.tilt = 0; aplicarColocacion(f, centro(), k) }
     else if (d.k === 'fondo') { estado.fondo = t.value === 'otro' ? $('[data-k=fondoColor]').value : t.value; v?.fondo(estado.fondo) }
     else if (d.k === 'fondoColor') { estado.fondo = t.value; v?.fondo(t.value) }
     else if (d.k === 'balance') estado.camara.balance = +t.value;

@@ -295,7 +295,7 @@ export function crearPlato(host) {
     const enCamara = v.vista !== 'plato', exp = exposicionRender(v.diafragma) * 2 ** v.ev;
     renderer.toneMappingExposure = exp;
     const lt = enCamara ? 0 : luxCorrecto(v.diafragma); trabajo.intensity = lt * 0.7; techo.intensity = lt * 0.45; perfilado.intensity = lt * 0.35;
-    marcador.visible = !!v.punto && v.vista !== 'camara' && !v.limpio;
+    marcador.visible = !!v.punto && v.vista === 'plato' && !v.limpio;
     const Ls = v.luminarias.get(v.seleccion); marca.visible = !enCamara && !!Ls; if (Ls) marca.position.set(Ls.base[0], 0.006, Ls.base[1]);
     for (const L of v.luminarias.values()) { L.haz.visible = v.haces && !enCamara && L.brillo > 0; for (const l of L.lentes) l.emissiveIntensity = L.brillo * 0.9 / exp }
     renderer.render(scene, camera); v.necesita = false;
