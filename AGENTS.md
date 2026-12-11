@@ -12,7 +12,7 @@ Trabajan en este repositorio ChatGPT y Claude. Este archivo vale para los dos.
 
 ## Contenido
 - Solo apartados que Sergio ha impartido o autoriza. No inventar programación ni adelantar unidades.
-- Publicado o en curso: 2.1 Electricidad aplicada. En preparación: 2.2 Control de la iluminación (ver `docs/plan-plato-2.2.md`).
+- Publicado: 2.1 Electricidad aplicada y 2.2 Control de la iluminación (plató 3D, relaciones y test; plan en `docs/plan-plato-2.2.md`).
 - Los datos técnicos que no salgan de los apuntes de Sergio se verifican con una fuente o con un cálculo. Si no, se marcan como no confirmados.
 
 ## Estructura (la de SoundLab)
