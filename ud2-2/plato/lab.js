@@ -114,12 +114,12 @@ export function montar(host) {
      </details></div>
     <div class="pl-block pl-meter"><h3>Fotómetro incidente</h3>
      <label class="pl-sel">Mide <select data-m="fuente"><option value="todas">Todas las luces</option><option value="clave">Solo clave</option><option value="relleno">Solo relleno</option><option value="contraluz">Solo contraluz</option></select></label>
-     <label class="pl-sel">Dónde <select data-m="punto"><option value="sujeto">Cara, hacia cámara</option><option value="izquierda">Mejilla izquierda</option><option value="derecha">Mejilla derecha</option></select></label>
+     <label class="pl-sel">Dónde <select data-m="punto"><option value="sujeto">Cara, hacia cámara</option><option value="izquierda">Mejilla izquierda</option><option value="derecha">Mejilla derecha</option><option value="lateralIzq">Lateral izquierdo (90°)</option><option value="lateralDer">Lateral derecho (90°)</option><option value="posterior">Posterior · contraluz</option><option value="superior">Superior · cenital</option><option value="fondo">Fondo · centro</option></select></label>
      <div class="pl-lcd"><b data-o="f">—</b><small data-o="lux">— lx</small></div>
      <div class="pl-ratio" data-o="ratio"></div>
      <div class="pl-grupo" data-solo="personas"><table data-o="grupo"></table><p class="pl-note" data-o="uniformidad"></p>
       <p class="pl-note">Cada persona se mide delante de su cara, mirando hacia donde mira. La física no calcula las sombras que unas personas hacen sobre otras: la imagen sí las muestra. «Uniforme» (hasta 1/3 de paso) y «aceptable» (hasta 1 paso) son criterios de clase, no una norma.</p></div>
-     <p class="pl-note">Calibración didáctica: ISO 100, 1/50 s, C = 250 (receptor plano). Valores de modelo, no de focos reales.</p></div>
+     <p class="pl-note">En grupos, los puntos posterior, superior y laterales corresponden a la persona de referencia. El receptor se orienta hacia fuera. Calibración didáctica: ISO 100, 1/50 s, C = 250 (receptor plano). Valores de modelo, no de focos reales.</p></div>
     <div class="pl-block"><h3>Rebote y ambiente</h3>
      <label class="pl-sel">Rebote <select data-k="rebote"><option value="">Ninguno</option><option value="blanco">Blanco</option><option value="plata">Plateado</option><option value="oro">Dorado</option></select></label>
      <div class="pl-row"><span>Luz ambiente</span><input type="range" data-k="ambiente" min="0" max="400" step="5"><output></output></div>
@@ -209,7 +209,7 @@ export function montar(host) {
   }
   function leer() {
     const P = medida.punto, E = F.medir(estado, P, medida.fuente), L = lecturaF(E);
-    v?.marcar(estado.geometria?.puntos?.[P] || null);
+    v?.marcar(P==='fondo'?{pos:F.ZONAS_DERRAME.fondo.centro,normal:F.ZONAS_DERRAME.fondo.normal}:estado.geometria?.puntos?.[P] || null);
     $('[data-o=f]').textContent = L.texto; $('[data-o=lux]').textContent = E > 0 && E < 1 ? '<1 lx' : fmt(E) + ' lx';
     const r = F.metricas(estado).relacion, q = x => x.valor == null ? (x.estado === 'sin lectura' ? 'sin lectura' : 'falta luz') : fmt(x.valor, 2) + ':1 · ' + fmt(x.pasos, 2) + ' pasos';
     $('[data-o=ratio]').innerHTML = `<span title="Cada luz medida sola en la cara">Clave/relleno</span><b>${q(r.fuentes)}</b><span title="(clave + relleno + ambiente) / (relleno + ambiente)">ASC</span><b>${q(r.asc)}</b><span title="Mejilla iluminada / mejilla en sombra">Mejillas</span><b>${q(r.mejillas)}</b>`;

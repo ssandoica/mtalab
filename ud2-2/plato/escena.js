@@ -283,6 +283,11 @@ class Sujeto {
       puntos[nombre] = { pos: [centro.x + dir[0] * size.x / 2, centro.y, centro.z + dir[2] * size.z / 2], normal: dir };
     };
     tirar(0, 'sujeto'); tirar(-40, 'izquierda'); tirar(40, 'derecha');
+    tirar(180,'posterior'); tirar(-90,'lateralIzq'); tirar(90,'lateralDer');
+    // Receptor plano orientado hacia la fuente trasera o lateral, no según la inclinación local de la malla.
+    for(const [id,az] of [['posterior',180],['lateralIzq',-90],['lateralDer',90]]) puntos[id].normal=[Math.sin(rad(az+g)),0,Math.cos(rad(az+g))];
+    const arriba=new T.Vector3(0,1,0), origen=new T.Vector3(centro.x,box.max.y+1,centro.z);ray.set(origen,arriba.clone().negate());const altoHit=ray.intersectObject(e.obj,true)[0];
+    puntos.superior={pos:altoHit?altoHit.point.toArray():[centro.x,box.max.y,centro.z],normal:[0,1,0]};
     if (puntos.sujeto) puntos.sujeto.normal = [0, 0, 1]; // fotómetro incidente mirando a cámara (aunque el sujeto esté girado)
     this.centro = centro.toArray(); this.puntos = puntos; this.personas = null; this.v.centro = this.centro;
     this.medio = box.getCenter(new T.Vector3());
@@ -309,7 +314,7 @@ class Sujeto {
     const pc = lista[ci].punto, n = pc.normal, cabeza = [pc.pos[0] - n[0] * 0.11, pc.pos[1] - 0.03, pc.pos[2] - n[2] * 0.11];
     const mejilla = grados => { const a = rad(grados), d = [n[0] * Math.cos(a) + n[2] * Math.sin(a), 0, -n[0] * Math.sin(a) + n[2] * Math.cos(a)];
       return { pos: [cabeza[0] + d[0] * 0.085, cabeza[1], cabeza[2] + d[2] * 0.085], normal: d } };
-    const puntos = { sujeto: { pos: pc.pos.slice(), normal: [0, 0, 1] }, izquierda: mejilla(-40), derecha: mejilla(40) };
+    const puntos = { sujeto: { pos: pc.pos.slice(), normal: [0, 0, 1] }, izquierda: mejilla(-40), derecha: mejilla(40), posterior:mejilla(180),lateralIzq:mejilla(-90),lateralDer:mejilla(90),superior:{pos:[cabeza[0],pc.pos[1]+.12,cabeza[2]],normal:[0,1,0]} };
     for (const p of lista) puntos[p.id] = p.punto;
     const yc = lista.reduce((a, p) => a + p.punto.pos[1], 0) / lista.length;
     const box = new T.Box3().setFromObject(e.obj, true), size = box.getSize(new T.Vector3());
