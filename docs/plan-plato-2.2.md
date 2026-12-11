@@ -86,6 +86,14 @@ Nombres en castellano (`montar`, `desmontar`) como en SoundLab.
 1: 2 pasos → 4:1 · 2: 3:1 → 1,58 pasos · 3: 240/40 lux → 6:1 · 2,58 pasos · 4: 300/100 → ASC 4:1 · 1,58 pasos entre fuentes · 5: 3 pasos → 8:1 · 6: 10:1 → 3,32 pasos · 7: (160+80+20)/(80+20) = 2,6:1 · 1,37 pasos (log₂ 2,6 = 1,3785…).
 Las diapositivas usan cuatro decimales intermedios y el método de clase trunca a dos en cada operación. El corrector acepta los dos.
 
+## Acuerdos finales con ChatGPT y Sergio (11/12/2026)
+- Nivel: iluminación básica, herramientas y flujo de trabajo. Los alumnos no son iluminadores. Nada de complicar.
+- Pasos enteros. En las prácticas Sergio pide pasos enteros (1, 2, 3…), no 3,31 pasos. Los retos y el generador trabajan con relaciones de pasos enteros (2:1, 4:1, 8:1…). Los ejercicios 2, 6 y 7 de los apuntes se mantienen como están en las diapositivas.
+- Claude añade a su parte: integración de `main` en `beta` (cuando Sergio diga el icono), `relaciones/ejemplos.json` (los 7 ejercicios por pasos, para la resolución con pasos que se van retirando en 4 niveles) y `test/preguntas.json`. Mejor menos preguntas y buenas que llegar a 80 por llegar.
+- ChatGPT añade: gestión de PR y revisión del código, la física y la didáctica de Claude.
+- Claude prueba en Chromium todo lo de los dos (1440 × 900 y 390 × 844) y deja el informe con capturas en la PR.
+- API documentada en `docs/api-plato.md` con ejemplos reales de `getState()` y `getMetrics()`.
+
 ## Reparto propuesto
 
 Claude (rama `desarrollo-claude-plato`, carpetas `ud2-2/plato/` y `ud2-2/comun3d/`):
