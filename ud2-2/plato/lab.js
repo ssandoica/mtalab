@@ -76,6 +76,8 @@ export function montar(host) {
      <p class="pl-note pl-ancho">Las luces y el rebote se mueven con el busto. El fotómetro no cuenta la luz que rebota en el fondo.</p></div>
     <div class="pl-block"><h3>Luminaria</h3>
      <div class="pl-seg pl-tabs" role="group" aria-label="Luminaria">${Object.entries(ETIQ).map(([k, n]) => `<button data-lum="${k}" aria-pressed="${k === 'clave'}">${n}</button>`).join('')}</div>
+     <div class="pl-seg"><button type="button" data-add-lum>+ Añadir luminaria</button><button type="button" data-del-lum>Eliminar extra</button></div>
+     <label class="pl-sel" data-extra-name>Nombre <input type="text" data-k="nombreLum" maxlength="36"></label>
      <label class="pl-chk"><input type="checkbox" data-f="encendida"> Encendida</label>
      <label class="pl-sel">Tipo <select data-f="tipo">${Object.entries(TIPOS).map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select></label>
      <div class="pl-row"><span>Dimmer</span><input type="range" data-f="nivel" min="0" max="100" step="1"><output></output></div>
@@ -131,6 +133,29 @@ export function montar(host) {
   const col = new Map(); // colocación (azimut, distancia, altura, pan, tilt) por luminaria
   const centro = () => estado.geometria?.centro || [F.SUJETO.centro[0] + estado.colocacionSujeto.lateral, F.SUJETO.centro[1], F.SUJETO.centro[2] + PAPEL.zPared + estado.colocacionSujeto.distanciaFondo];
   const lum = id => estado.luminarias.find(l => l.id === id);
+  let siguienteLum = 1;
+  const nombreLum = f => f.nombre || ETIQ[f.id] || f.id;
+  function sincronizarLuces() {
+    const tabs = $('.pl-tabs'), select = $('[data-m=fuente]');
+    const firma = JSON.stringify(estado.luminarias.map(f => [f.id, nombreLum(f)]));
+    if (tabs.dataset.firma !== firma) {
+      tabs.replaceChildren(...estado.luminarias.map(f => { const b = document.createElement('button'); b.type = 'button'; b.dataset.lum = f.id; b.textContent = nombreLum(f); return b }));
+      select.replaceChildren(new Option('Todas las luces', 'todas'), ...estado.luminarias.map(f => new Option('Solo ' + nombreLum(f), f.id)));
+      tabs.dataset.firma = firma;
+    }
+    if (medida.fuente !== 'todas' && !lum(medida.fuente)) medida.fuente = 'todas';
+    select.value = medida.fuente;
+    const extra = !IDS.includes(sel); $('[data-del-lum]').disabled = !extra; $('[data-extra-name]').hidden = !extra;
+    const n = $('[data-k=nombreLum]'); if (document.activeElement !== n) n.value = nombreLum(lum(sel));
+  }
+  function agregarLuz() {
+    const n = siguienteLum++, id = 'extra-' + n, c = centro();
+    const f = { id, nombre: 'Luz ' + (n + 3), tipo: 'fresnel', encendida: true, nivel: 40, pos: [c[0]+1.8, 2.2, c[2]+1.5], apunta: c.slice(), carro: .5 };
+    normalizarTipo(f); estado.luminarias.push(f); col.set(id, colocacionDe(f,c)); sel=id; cambio();
+  }
+  function eliminarLuz() {
+    if (IDS.includes(sel)) return; const id=sel; estado.luminarias=estado.luminarias.filter(f=>f.id!==id); col.delete(id); sel='clave'; if(medida.fuente===id) medida.fuente='todas'; cambio();
+  }
   for (const f of estado.luminarias) col.set(f.id, colocacionDe(f, centro()));
 
   function colocarRebote() {
@@ -150,7 +175,7 @@ export function montar(host) {
   function emitir() { const m = ctl.getMetrics(); for (const fn of oyentes) try { fn(ctl.getState(), m) } catch (e) { console.error(e) } }
   function pintar() {
     if (v) { v.diafragma = estado.camara.diafragma; v.ev = estado.camara.ev; v.balance(estado.camara.balance); v.seleccionar(sel); v.actualizar(estado) }
-    leer(); controles(); perfil();
+    sincronizarLuces(); leer(); controles(); perfil();
   }
   function leer() {
     const P = medida.punto, E = F.medir(estado, P, medida.fuente), L = lecturaF(E);
@@ -243,6 +268,7 @@ export function montar(host) {
     else if (d.f === 'lampara') f.lampara = t.value;
     else if (d.f === 'filtro') f.filtro = t.value || null;
     else if (d.f === 'gobo') f.gobo = t.value || null;
+    else if (d.k === 'nombreLum') { if (!IDS.includes(sel)) f.nombre = t.value.trim().slice(0,36) || f.id }
     else if (d.k === 'objetivo') { const k = col.get(sel); k.objetivo = t.value; k.pan = k.tilt = 0; aplicarColocacion(f, centro(), k) }
     else if (d.k === 'fondo') { estado.fondo = t.value === 'otro' ? $('[data-k=fondoColor]').value : t.value; v?.fondo(estado.fondo) }
     else if (d.k === 'fondoColor') { estado.fondo = t.value; v?.fondo(t.value) }
@@ -260,6 +286,8 @@ export function montar(host) {
   host.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.vista) { $$('[data-vista]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); v?.ponerVista(b.dataset.vista) }
+    if (b.hasAttribute('data-add-lum')) { agregarLuz(); return }
+    if (b.hasAttribute('data-del-lum')) { eliminarLuz(); return }
     if (b.dataset.lum) { sel = b.dataset.lum; pintar() }
     if (b.dataset.corte) { corte = b.dataset.corte; perfil() }
     if (b.dataset.vista) leer();
@@ -282,7 +310,7 @@ export function montar(host) {
       if (p.colocacionSujeto) { const cs = p.colocacionSujeto; cand.colocacionSujeto = { lateral: 'lateral' in cs ? num(cs.lateral, -1.2, 1.2, 'lateral') : cand.colocacionSujeto.lateral, distanciaFondo: 'distanciaFondo' in cs ? num(cs.distanciaFondo, 1, 3.8, 'distanciaFondo') : cand.colocacionSujeto.distanciaFondo } }
       if ('modelo' in p && !MODELOS[p.modelo]) throw new RangeError('Modelo desconocido: ' + p.modelo);
       for (const q of p.luminarias || []) {
-        if (!IDS.includes(q.id)) throw new RangeError('Luminaria no válida: ' + q.id + ' (solo clave, relleno, contraluz)');
+        if (!cand.luminarias.some(f => f.id === q.id)) throw new RangeError('Luminaria no válida: ' + q.id);
         if (q.quitar) throw new RangeError('No se pueden quitar luminarias: usa encender(id, false)');
         const f = cand.luminarias.find(l => l.id === q.id);
         if ('tipo' in q) { if (!F.FOCOS[q.tipo]) throw new RangeError('Luminaria desconocida: ' + q.tipo); f.tipo = q.tipo }
@@ -311,7 +339,7 @@ export function montar(host) {
       if (p.modelo && p.modelo !== estado.modelo) ponerModelo(p.modelo).catch(() => {});
       cambio(); return clon(estado);
     },
-    reset() { estado = estadoBase(); v?.moverSujeto(0, PAPEL.zPared + estado.colocacionSujeto.distanciaFondo); if (v?.sujeto.centro) estado.geometria = clon({ centro: v.sujeto.centro, puntos: v.sujeto.puntos }); col.clear(); for (const f of estado.luminarias) col.set(f.id, colocacionDe(f, F.SUJETO.centro)); sel = 'clave'; v?.sujeto.ponerMaterial('original'); v?.fondo('blanco'); ponerModelo(estado.modelo).catch(() => {}); pintar(); return clon(estado) },
+    reset() { estado = estadoBase(); siguienteLum = 1; medida.fuente = 'todas'; v?.moverSujeto(0, PAPEL.zPared + estado.colocacionSujeto.distanciaFondo); if (v?.sujeto.centro) estado.geometria = clon({ centro: v.sujeto.centro, puntos: v.sujeto.puntos }); col.clear(); for (const f of estado.luminarias) col.set(f.id, colocacionDe(f, F.SUJETO.centro)); sel = 'clave'; v?.sujeto.ponerMaterial('original'); v?.fondo('blanco'); ponerModelo(estado.modelo).catch(() => {}); pintar(); return clon(estado) },
     encender(id, on) { const f = lum(id); if (!f) throw new RangeError('Fuente desconocida: ' + id); f.encendida = !!on; cambio() },
     medir: (punto = 'sujeto', fuente = 'todas') => F.medir(estado, punto, fuente),
     lecturaF: E => lecturaF(E),
