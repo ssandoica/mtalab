@@ -32,11 +32,12 @@ const IDS = ['clave', 'relleno', 'contraluz'];
 const TIPOS = Object.fromEntries(Object.entries(F.FOCOS).map(([k, v]) => [k, v.nombre]));
 const ETIQ = { clave: 'Clave', relleno: 'Relleno', contraluz: 'Contraluz' };
 
-function estadoBase() {
+function estadoBase(completo = false) {
   const e = F.estadoInicial();
   e.luminarias.push({ id: 'contraluz', tipo: 'fresnel', encendida: false, nivel: 60, pos: [1.6, 2.2, -1.5], apunta: [0, 1.55, 0], carro: 0.3, lampara: null, enfoque: 0, palas: { sup: 90, inf: 90, izq: 90, der: 90 }, cuchillas: null, modificador: null });
   e.luminarias.find(l => l.id === 'relleno').nivel = 50;
   for (const f of e.luminarias) { f.cct = f.tipo === 'panel' ? 3200 : null; f.filtro = null; f.gobo = null; f.iris = 0 }
+  if (!completo) e.luminarias = e.luminarias.filter(f => f.id === 'clave');
   e.modelo = 'marble_bust_01'; e.material = 'original'; e.fondo = 'blanco'; e.colocacionSujeto = { lateral: 0, distanciaFondo: -PAPEL.zPared }; e.camara = { diafragma: 4, ev: 0, iso: CAMARA.iso, t: CAMARA.t, balance: 3200 };
   return e;
 }
@@ -76,7 +77,7 @@ export function montar(host) {
      <p class="pl-note pl-ancho">Las luces y el rebote se mueven con el busto. El fotómetro no cuenta la luz que rebota en el fondo.</p></div>
     <div class="pl-block"><h3>Luminaria</h3>
      <div class="pl-seg pl-tabs" role="group" aria-label="Luminaria">${Object.entries(ETIQ).map(([k, n]) => `<button data-lum="${k}" aria-pressed="${k === 'clave'}">${n}</button>`).join('')}</div>
-     <div class="pl-seg"><button type="button" data-add-lum>+ Añadir luminaria</button><button type="button" data-del-lum>Eliminar extra</button></div>
+     <div class="pl-seg"><label class="pl-sel">Añadir luminaria <select data-k="addLum"><option value="">+ Añadir…</option><option value="relleno">Relleno</option><option value="contraluz">Contraluz</option><option value="fondo">Fondo</option><option value="lateral">Lateral</option><option value="cenital">Cenital</option><option value="extra">Otra luminaria</option></select></label><button type="button" data-del-lum>Eliminar luminaria</button></div>
      <label class="pl-sel" data-extra-name>Nombre <input type="text" data-k="nombreLum" maxlength="36"></label>
      <label class="pl-chk"><input type="checkbox" data-f="encendida"> Encendida</label>
      <label class="pl-sel">Tipo <select data-f="tipo">${Object.entries(TIPOS).map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select></label>
@@ -145,16 +146,20 @@ export function montar(host) {
     }
     if (medida.fuente !== 'todas' && !lum(medida.fuente)) medida.fuente = 'todas';
     select.value = medida.fuente;
-    const extra = !IDS.includes(sel); $('[data-del-lum]').disabled = !extra; $('[data-extra-name]').hidden = !extra;
+    const extra = sel !== 'clave'; $('[data-del-lum]').disabled = !extra; $('[data-extra-name]').hidden = !extra;
     const n = $('[data-k=nombreLum]'); if (document.activeElement !== n) n.value = nombreLum(lum(sel));
   }
-  function agregarLuz() {
-    const n = siguienteLum++, id = 'extra-' + n, c = centro();
-    const f = { id, nombre: 'Luz ' + (n + 3), tipo: 'fresnel', encendida: true, nivel: 40, pos: [c[0]+1.8, 2.2, c[2]+1.5], apunta: c.slice(), carro: .5 };
-    normalizarTipo(f); estado.luminarias.push(f); col.set(id, colocacionDe(f,c)); sel=id; cambio();
+  function agregarLuz(rol) {
+    const n = siguienteLum++, id = ['relleno','contraluz'].includes(rol) && !lum(rol) ? rol : 'extra-' + n, c = centro();
+    const presets = { relleno: [35,2.4,1.8], contraluz:[140,2,2.6], fondo:[110,1.5,1.2], lateral:[90,2,1.8], cenital:[0,.6,3.2], extra:[45,2.4,2.2] };
+    const [azimut,distancia,altura]=presets[rol] || presets.extra;
+    const nombre = {relleno:'Relleno',contraluz:'Contraluz',fondo:'Fondo',lateral:'Lateral',cenital:'Cenital',extra:'Luz '+(n+1)}[rol];
+    const k={azimut,distancia,altura,pan:0,tilt:0,objetivo:rol==='fondo'?'fondo':'sujeto'};
+    const f={id,nombre:lum(rol)?nombre+' '+n:nombre,tipo:rol==='relleno'?'panel':'fresnel',encendida:true,nivel:40,carro:.5};
+    normalizarTipo(f); aplicarColocacion(f,c,k); estado.luminarias.push(f); col.set(id,k); sel=id; cambio();
   }
   function eliminarLuz() {
-    if (IDS.includes(sel)) return; const id=sel; estado.luminarias=estado.luminarias.filter(f=>f.id!==id); col.delete(id); sel='clave'; if(medida.fuente===id) medida.fuente='todas'; cambio();
+    if (sel === 'clave') return; const id=sel; estado.luminarias=estado.luminarias.filter(f=>f.id!==id); col.delete(id); sel='clave'; if(medida.fuente===id) medida.fuente='todas'; cambio();
   }
   for (const f of estado.luminarias) col.set(f.id, colocacionDe(f, centro()));
 
@@ -268,7 +273,8 @@ export function montar(host) {
     else if (d.f === 'lampara') f.lampara = t.value;
     else if (d.f === 'filtro') f.filtro = t.value || null;
     else if (d.f === 'gobo') f.gobo = t.value || null;
-    else if (d.k === 'nombreLum') { if (!IDS.includes(sel)) f.nombre = t.value.trim().slice(0,36) || f.id }
+    else if (d.k === 'addLum') { if(t.value) agregarLuz(t.value); t.value=''; return }
+    else if (d.k === 'nombreLum') { if (sel !== 'clave') f.nombre = t.value.trim().slice(0,36) || f.id }
     else if (d.k === 'objetivo') { const k = col.get(sel); k.objetivo = t.value; k.pan = k.tilt = 0; aplicarColocacion(f, centro(), k) }
     else if (d.k === 'fondo') { estado.fondo = t.value === 'otro' ? $('[data-k=fondoColor]').value : t.value; v?.fondo(estado.fondo) }
     else if (d.k === 'fondoColor') { estado.fondo = t.value; v?.fondo(t.value) }
@@ -286,7 +292,6 @@ export function montar(host) {
   host.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.vista) { $$('[data-vista]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); v?.ponerVista(b.dataset.vista) }
-    if (b.hasAttribute('data-add-lum')) { agregarLuz(); return }
     if (b.hasAttribute('data-del-lum')) { eliminarLuz(); return }
     if (b.dataset.lum) { sel = b.dataset.lum; pintar() }
     if (b.dataset.corte) { corte = b.dataset.corte; perfil() }
@@ -310,7 +315,12 @@ export function montar(host) {
       if (p.colocacionSujeto) { const cs = p.colocacionSujeto; cand.colocacionSujeto = { lateral: 'lateral' in cs ? num(cs.lateral, -1.2, 1.2, 'lateral') : cand.colocacionSujeto.lateral, distanciaFondo: 'distanciaFondo' in cs ? num(cs.distanciaFondo, 1, 3.8, 'distanciaFondo') : cand.colocacionSujeto.distanciaFondo } }
       if ('modelo' in p && !MODELOS[p.modelo]) throw new RangeError('Modelo desconocido: ' + p.modelo);
       for (const q of p.luminarias || []) {
-        if (!cand.luminarias.some(f => f.id === q.id)) throw new RangeError('Luminaria no válida: ' + q.id);
+        if (!cand.luminarias.some(f => f.id === q.id)) {
+          const nueva = estadoBase(true).luminarias.find(f=>f.id===q.id);
+          if (!nueva) throw new RangeError('Luminaria no válida: ' + q.id);
+          if(q.encendida===false) continue;
+          cand.luminarias.push(nueva); const c=cand.geometria?.centro||F.SUJETO.centro; colCand.set(q.id,colocacionDe(nueva,c));
+        }
         if (q.quitar) throw new RangeError('No se pueden quitar luminarias: usa encender(id, false)');
         const f = cand.luminarias.find(l => l.id === q.id);
         if ('tipo' in q) { if (!F.FOCOS[q.tipo]) throw new RangeError('Luminaria desconocida: ' + q.tipo); f.tipo = q.tipo }
