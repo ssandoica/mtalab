@@ -99,7 +99,7 @@ class Luminaria {
   actualizar(f) {
     if (this.tipo !== f.tipo) this.construir(f.tipo);
     const on = f.encendida !== false && (f.nivel ?? 100) > 0, [x, y, z] = f.pos, a = F.vec.norm(F.vec.sub(f.apunta, f.pos));
-    this.pie.g.position.set(x, 0, z); this.pie.ajustar(y - (f.tipo === 'panel' ? 0.3 : 0.26));
+    this.base = [x, z]; this.pie.g.position.set(x, 0, z); this.pie.ajustar(y - (f.tipo === 'panel' ? 0.3 : 0.26));
     this.giro.position.set(x, y, z); this.giro.rotation.set(0, Math.atan2(a[0], a[2]), 0);
     this.cuerpoG.rotation.set(-Math.asin(Math.max(-1, Math.min(1, a[1]))), 0, 0);
     if (this.palas) orientarPalas(this.palas, f.palas);
@@ -238,13 +238,17 @@ export function crearPlato(host) {
   // Luz de trabajo: solo en la vista del plató, para ver el equipo. No cuenta en el fotómetro ni en la vista de cámara.
   const trabajo = new T.HemisphereLight('#d8dde3', '#2a2b2d', 0); scene.add(trabajo);
   const techo = new T.DirectionalLight('#e8ecf2', 0); techo.position.set(2, 6, 4); scene.add(techo); // luz de trabajo cenital, solo vista del plató
+  const perfilado = new T.DirectionalLight('#cfd8e6', 0); perfilado.position.set(-4, 3.5, -4); scene.add(perfilado); // recorta el equipo negro contra el fondo oscuro
+  // Marca discreta en el suelo bajo la luminaria seleccionada (solo vista del plató)
+  const marca = new T.Mesh(new T.RingGeometry(0.3, 0.33, 48).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#ff8a2a', transparent: true, opacity: 0.7, depthWrite: false, toneMapped: false })); marca.position.y = 0.006; marca.renderOrder = 2; scene.add(marca);
   const v = { renderer, scene, camera, controls, luminarias: new Map(), vista: 'plato', haces: false, necesita: true, diafragma: 4, ev: 0, centro: F.SUJETO.centro.slice(), ganancias: [1, 1, 1] };
   // Balance de blancos de la cámara: ganancias por canal (verde = 1) para que una fuente a esa temperatura salga neutra.
+  v.seleccionar = id => { v.seleccion = id; v.necesita = true };
   v.balance = K => { const w = F.rgbDeCCT(K); v.ganancias = [w[1] / w[0], 1, w[1] / w[2]] };
   v.matHaz = materialHaz(); v.sujeto = new Sujeto(v); v.rebote = new Rebote(v);
   v.ponerVista = (nombre) => {
     v.vista = nombre; const c = new T.Vector3(...v.centro), alto = v.sujeto.alto || 0.5;
-    if (nombre === 'plato') { camera.fov = 42; camera.position.set(3.7, 3.0, 2.3); controls.target.set(-0.35, 1.1, -0.6) }
+    if (nombre === 'plato') { camera.fov = 40; camera.position.set(0.4, 4.1, 5.0); controls.target.set(-0.2, 0.95, -0.6) }
     else { const ancho = v.sujeto.ancho || alto, base = Math.max(alto, ancho / Math.max(0.6, camera.aspect)), enc = nombre === 'rostro' ? alto * 0.45 : base * 1.25; const t = nombre === 'rostro' ? c : (v.sujeto.medio || c); camera.fov = 2 * Math.atan(enc / 2 / 3) * 180 / Math.PI; camera.position.set(t.x, t.y, c.z + 3); controls.target.copy(t) }
     camera.updateProjectionMatrix(); controls.update(); controls.enabled = nombre === 'plato'; v.necesita = true;
   };
@@ -260,7 +264,8 @@ export function crearPlato(host) {
   v.render = () => {
     const enCamara = v.vista !== 'plato', exp = exposicionRender(v.diafragma) * 2 ** v.ev;
     renderer.toneMappingExposure = exp;
-    trabajo.intensity = enCamara ? 0 : luxCorrecto(v.diafragma) * 0.5; techo.intensity = enCamara ? 0 : luxCorrecto(v.diafragma) * 0.45;
+    const lt = enCamara ? 0 : luxCorrecto(v.diafragma); trabajo.intensity = lt * 0.7; techo.intensity = lt * 0.45; perfilado.intensity = lt * 0.35;
+    const Ls = v.luminarias.get(v.seleccion); marca.visible = !enCamara && !!Ls; if (Ls) marca.position.set(Ls.base[0], 0.006, Ls.base[1]);
     for (const L of v.luminarias.values()) { L.haz.visible = v.haces && !enCamara && L.brillo > 0; for (const l of L.lentes) l.emissiveIntensity = L.brillo * 0.9 / exp }
     renderer.render(scene, camera); v.necesita = false;
   };

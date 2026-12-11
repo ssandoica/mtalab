@@ -42,10 +42,10 @@ export function materiales() {
   Object.assign(M, {
     ok: true,
     suelo: new T.MeshStandardMaterial({ color: '#4a4b4e', roughness: 0.62, metalness: 0, map: t.suelo }),
-    pared: new T.MeshStandardMaterial({ color: '#232427', roughness: 0.95 }),
+    pared: new T.MeshStandardMaterial({ color: '#2a2c30', roughness: 0.95 }),
     papel: new T.MeshStandardMaterial({ color: '#cfd0d2', roughness: 0.97, map: t.papel }),
-    pintura: new T.MeshStandardMaterial({ color: '#16171a', roughness: 0.55, metalness: 0.25 }),        // pintura negra de los focos
-    pinturaGris: new T.MeshStandardMaterial({ color: '#2c2e33', roughness: 0.5, metalness: 0.3 }),
+    pintura: new T.MeshStandardMaterial({ color: '#26282d', roughness: 0.45, metalness: 0.35 }),        // pintura negra de los focos
+    pinturaGris: new T.MeshStandardMaterial({ color: '#3a3d44', roughness: 0.45, metalness: 0.35 }),
     aluminio: new T.MeshStandardMaterial({ color: '#b6bbc1', roughness: 0.32, metalness: 0.9 }),         // pies y tubos
     acero: new T.MeshStandardMaterial({ color: '#7d8389', roughness: 0.4, metalness: 0.85 }),
     goma: new T.MeshStandardMaterial({ color: '#0d0d0e', roughness: 0.9, metalness: 0 }),                // pies de goma, mandos
