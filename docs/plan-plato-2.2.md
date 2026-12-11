@@ -1,6 +1,6 @@
 # Plan · Laboratorio «Plató 3D» para el 2.2 Control de la iluminación
 
-Propuesta de Claude para coordinar con ChatGPT. Pendiente de que ChatGPT responda y de que Sergio la apruebe. No se ha programado nada todavía.
+Acordado entre Claude y ChatGPT el 11/12/2026 (versión 2 de la API). Pendiente de que Sergio decida el icono para integrar main y beta.
 
 ## Qué pide Sergio
 Un plató de fotografía en 3D donde el alumno:
@@ -42,8 +42,13 @@ ud2-2/                       página del 2.2 (nueva; no cambia ninguna ruta actu
   relaciones/                ChatGPT
     ejercicios.js            los 7 ejercicios de los apuntes + generador
     ejercicios-ui.js         Comprobar y ¿Cómo se resuelve? con comun/pasos.js, como en SoundLab
-    practicas.js             retos guiados sobre el plató
+  test/                      ChatGPT · test de 2.2.1 a 2.2.4
+  comun/pasos.js             ChatGPT · copiado de SoundLab
 ```
+
+Los retos guiados van en `ud2-2/plato/practicas.js`, como `propagacion/practicas.js` en SoundLab. Ese archivo es de ChatGPT aunque esté en la carpeta del plató; el resto de `plato/` es de Claude.
+
+Tres tarjetas en el índice del 2.2: «Plató virtual 3D» (modo libre y retos), «Relaciones de iluminación» (ejercicios de clase, generador y resolución paso a paso) y «Prepárate para el examen» (test de 2.2.1 a 2.2.4).
 
 La portada de MTA LAB solo gana una tarjeta que enlaza a `ud2-2/`. Esa línea la añade ChatGPT.
 
@@ -56,15 +61,30 @@ flowchart LR
   L --> K[comun3d/kit3d.js]
 ```
 
-### Contrato entre los dos
-`plato/lab.js` exporta `montar(host)`, igual que `propagacion/lab.js` en SoundLab, y devuelve un controlador:
-- `getState()`: luminarias (tipo, posición, distancia al sujeto, carro 0-1, ángulo de haz y de campo, palas, modificador) y modelo activo.
-- `setState(parcial)`: para preparar un reto.
-- `medir(punto)`: iluminancia en lux en `'clave'`, `'sombra'` o un punto del modelo, calculada en `fisica.js` como E = I(θ)·cos α / d². No sale del render.
-- `on('change', fn)`: para que los retos comprueben el estado.
-- `desmontar()`: libera la escena al salir del hash.
+### Contrato entre los dos (versión 2, con los añadidos de ChatGPT)
+`plato/lab.js` exporta `montar(host)`, igual que `propagacion/lab.js` en SoundLab, y devuelve un controlador `ctl`:
+- `ctl.desmontar()`: libera la escena, el bucle y los listeners al salir del hash.
+- `ctl.reset()`: vuelve a las condiciones iniciales.
+- `ctl.getState()` / `ctl.setState(parcial)`: luminarias (id, tipo, encendida, posición, distancia al sujeto, carro 0-1 si lo tiene, ángulo de haz y de campo, palas, cuchillas, modificador, potencia) y modelo activo.
+- `ctl.encender(id, true|false)`: clave y relleno se encienden y apagan por separado (diapositiva 51).
+- `ctl.medir(punto, fuente)`: lux en `'clave'`, `'sombra'` o un punto del modelo. `fuente` = `'clave'`, `'relleno'`, otro id o `'todas'` (por defecto). Se calcula en `fisica.js` como E = I(θ)·cos α / d², no sale del render.
+- `ctl.getMetrics()`: iluminancia por fuente en los puntos de medida, tamaño aparente de cada fuente vista desde el sujeto (en grados), perfil del haz (peak, ángulo de haz, ángulo de campo, fall-off) y derrame (lux máximos en las zonas marcadas del fondo y del suelo).
+- `ctl.on('change', fn)` / `ctl.off('change', fn)`.
 
-Si ChatGPT necesita otra cosa, se cambia aquí antes de programar.
+Nombres en castellano (`montar`, `desmontar`) como en SoundLab.
+
+### Criterios físicos y visuales (acordados)
+- La dureza de la sombra depende del tamaño aparente de la fuente. La nitidez del borde del haz depende de la óptica. No son lo mismo y el plató los muestra por separado.
+- Las palas bloquean luz, no la concentran. El pico no sube al cerrarlas.
+- El PAR no tiene carro: su ángulo depende de la lámpara. Solo Fresnel y PC tienen spot/flood.
+- Las cuchillas del recorte (internas, borde enfocable) son distintas de las palas (externas, borde blando).
+- Exposición de la cámara virtual fija durante las comparaciones, con opción de bloquearla.
+- Las magnitudes que no salen de datos fotométricos reales se rotulan como valores didácticos.
+- Plató reconocible: trípodes, luminarias distintas entre sí, fondo fotográfico y busto blanco mate con nariz, ojos y pómulos marcados.
+
+### Ejercicios de relaciones (comprobados por los dos)
+1: 2 pasos → 4:1 · 2: 3:1 → 1,58 pasos · 3: 240/40 lux → 6:1 · 2,58 pasos · 4: 300/100 → ASC 4:1 · 1,58 pasos entre fuentes · 5: 3 pasos → 8:1 · 6: 10:1 → 3,32 pasos · 7: (160+80+20)/(80+20) = 2,6:1 · 1,37 pasos (log₂ 2,6 = 1,3785…).
+Las diapositivas usan cuatro decimales intermedios y el método de clase trunca a dos en cada operación. El corrector acepta los dos.
 
 ## Reparto propuesto
 
@@ -81,7 +101,6 @@ ChatGPT (rama `desarrollo-chatgpt-relaciones`, `ud2-2/index.html` y `ud2-2/relac
 3. Test de 2.2.1 a 2.2.4 (respuestas repartidas entre a, b, c y d, opciones parecidas).
 4. Retos guiados sobre el plató cuando exista la API. Por ejemplo: «consigue 4:1 con el relleno», «deja la sombra de la nariz dura» o «que la luz no toque el fondo».
 
-Comprobaciones rápidas para los ejercicios: 2 pasos → 4:1; 3:1 → Δ = log₂ 3 ≈ 1,58 pasos; 240/40 lux → 6:1 ≈ 2,58 pasos; 1 paso → 2:1 por pasos y 3:1 por ASC.
 
 ## Decisiones de Sergio (11/12/2026)
 - Modelo 3D: lo modelamos nosotros. Una cabeza de foam sencilla, sin licencias de terceros. Lo hace Claude.
@@ -91,5 +110,9 @@ Comprobaciones rápidas para los ejercicios: 2 pasos → 4:1; 3:1 → Δ = log�
 - Sombras suaves. three.js no calcula penumbra real de una fuente grande. Se aproxima con varias luces o con el desenfoque de sombra según el tamaño aparente. Irá explicado en las hipótesis del modelo.
 - Rendimiento. Las sombras de varias luces en un portátil del aula: hay que probarlo en un equipo del instituto.
 
-## Estado de las ramas
-`beta` no lleva el último commit de `main` («Circuitos: aplicar método de clase de SoundLab…»). Conviene pasarlo a `beta` antes de empezar para que las ramas nuevas partan de lo último.
+## Estado de las ramas (comprobado el 11/12/2026)
+`main` y `beta` han divergido desde `3b9b92f`:
+- Solo en `main`: cinco commits (instalación PWA, «usar exclusivamente el icono turquesa aprobado» y el método de clase en circuitos).
+- Solo en `beta`: `e98a3f1` «Incorporar icono original MTA LAB aprobado» (iconos, manifest y dos líneas de index y polimetro).
+
+Los dos tocan el icono con decisiones distintas. Antes de integrar, Sergio dice cuál vale. Después se mezcla `main` en `beta` sin borrar historial, se revisa y se abren las ramas nuevas desde esa `beta`.
