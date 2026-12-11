@@ -91,10 +91,10 @@ export function montar(host) {
      <p class="pl-note" data-solo="halogena">Halógena: 3200 K fijos.</p>
      <label class="pl-sel">Filtro <select data-f="filtro"><option value="">Sin filtro</option><optgroup label="Corrección (LEE)">${['cto', 'cto12', 'cto14', 'ctb', 'ctb12', 'ctb14'].map(k => `<option value="${k}">${F.FILTROS[k].nombre}</option>`).join('')}</optgroup><optgroup label="Gelatinas de color (didácticas)">${['rojo', 'verde', 'azul', 'amarillo', 'magenta', 'cian'].map(k => `<option value="${k}">${F.FILTROS[k].nombre}</option>`).join('')}</optgroup></select></label>
      <p class="pl-note" data-o="color"></p>
+      <div data-solo="palas" style="border-top:1px solid var(--pl-line);padding-top:8px;margin-top:8px"><h3>Palas / viseras</h3><p class="pl-note">90°: abierta · 0°: paralela al haz · valores negativos: cierra.</p>${['sup', 'inf', 'izq', 'der'].map(l => `<div class="pl-row"><span>Pala ${({ sup: 'superior', inf: 'inferior', izq: 'izquierda', der: 'derecha' })[l]}</span><input type="range" data-pala="${l}" min="-90" max="90" step="1"><output></output></div>`).join('')}</div>
      <details><summary>Ajustes avanzados</summary>
       <div class="pl-row"><span>Pan</span><input type="range" data-c="pan" min="-30" max="30" step="1"><output></output></div>
       <div class="pl-row"><span>Tilt</span><input type="range" data-c="tilt" min="-30" max="30" step="1"><output></output></div>
-      <div data-solo="palas">${['sup', 'inf', 'izq', 'der'].map(l => `<div class="pl-row"><span>Pala ${({ sup: 'superior', inf: 'inferior', izq: 'izquierda', der: 'derecha' })[l]}</span><input type="range" data-pala="${l}" min="-60" max="90" step="1"><output></output></div>`).join('')}</div>
       <div data-solo="cuchillas">${['sup', 'inf', 'izq', 'der'].map(l => `<div class="pl-row"><span>Cuchilla ${({ sup: 'superior', inf: 'inferior', izq: 'izquierda', der: 'derecha' })[l]}</span><input type="range" data-cuch="${l}" min="0" max="0.5" step="0.01"><output></output></div>`).join('')}</div>
       <label class="pl-sel" data-solo="accesorio">Accesorio <select data-f="modificador"></select></label>
      </details></div>
