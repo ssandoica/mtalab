@@ -1,12 +1,19 @@
 # API del plató 3D (`ud2-2/plato/lab.js`)
 
-Versión 4 · 11/12/2026 (laboratorio montado: modelos, materiales, cámara y fotómetro en f) · la mantiene Claude. Los números de ejemplo salen de `fisica.js` con el estado inicial; son valores didácticos, no medidas de focos reales.
+Versión 5 · 11/12/2026 (laboratorio montado: modelos, materiales, cámara y fotómetro en f) · la mantiene Claude. Los números de ejemplo salen de `fisica.js` con el estado inicial; son valores didácticos, no medidas de focos reales.
 
 ```js
 const m = await import('./plato/lab.js');
 const ctl = m.montar(document.getElementById('platoMount'));
 ```
 
+
+## Novedades de la versión 5 (color y fuentes grandes)
+- Luminaria: `cct` (K) solo en el panel LED, de 2700 a 6500 K (didáctico); las halógenas van fijas a 3200 K y llevan `cct: null`. `filtro`: `null`, `cto`, `cto12`, `cto14`, `ctb`, `ctb12`, `ctb14` (datos de LEE Filters: mired y transmisión) o `rojo`, `verde`, `azul`, `amarillo`, `magenta`, `cian` (gelatinas ideales, valores didácticos).
+- El filtro multiplica la iluminancia por su transmisión y cambia el color; no cambia el haz. CTB con tungsteno: 3200 → 5700 K y deja pasar el 35 %. Una gelatina azul delante de una halógena deja pasar muy poca luz (unos 8 % con nuestros valores didácticos).
+- Cámara: `camara.balance` 3200 o 5600 K. No cambia los lux.
+- Rebote: `rebotes[0].colocacion = {azimut, distancia}`. Al activarlo se coloca frente a la clave y después se queda donde está (antes seguía a la clave). Devuelve el color de la luz que recibe, teñido por su superficie.
+- Render de fuentes grandes (panel, difusor de seda y rebote): 4 luces con sombra repartidas por la superficie emisora, para que la penumbra salga de la geometría. Fotómetro y física no cambian.
 
 ## Novedades de la versión 4 (revisión de GPT aplicada)
 - `setState` es atómico: valida todo sobre una copia y, si algo falla, lanza `RangeError` sin cambiar nada. Solo existen `clave`, `relleno` y `contraluz`; no se pueden añadir ni quitar luminarias (para apagar: `encender(id, false)`). Cambiar `tipo` normaliza los campos (carro, lámpara, palas, cuchillas, accesorio incompatible fuera). Con `pos`/`apunta`, el pan y el tilt de la interfaz se calculan a partir de la orientación real.

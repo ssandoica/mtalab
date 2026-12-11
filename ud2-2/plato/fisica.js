@@ -76,6 +76,48 @@ export const REBOTES = {
   oro: { nombre: 'Dorado', reflectancia: 0.75, color: [1, 0.82, 0.55] }
 };
 export const SNOOT = { corte: 7, suavidad: 1.5 };
+
+// ---------- temperatura de color y filtros ----------
+// Color de un cuerpo negro en sRGB lineal (iluminante D65), con luminancia Y = 1. Calculado con colour-science
+// (CIE 1931 2°, cuerpo negro de Planck, 360-830 nm). Cada 100 K de 1800 a 10000 K.
+const CCT_RGB = [[1800,2.7709,0.5765,-0.0189],[1900,2.639,0.6138,-0.0],[2000,2.52,0.6471,0.0205],[2100,2.4121,0.677,0.0423],[2200,2.314,0.7038,0.0654],[2300,2.2246,0.728,0.0893],[2400,2.1427,0.7498,0.1141],[2500,2.0676,0.7696,0.1396],[2600,1.9986,0.7875,0.1655],[2700,1.9349,0.8038,0.1919],[2800,1.876,0.8186,0.2185],[2900,1.8214,0.8321,0.2452],[3000,1.7707,0.8444,0.2721],[3100,1.7236,0.8557,0.299],[3200,1.6796,0.8661,0.3259],[3300,1.6385,0.8756,0.3526],[3400,1.6001,0.8844,0.3792],[3500,1.5641,0.8924,0.4056],[3600,1.5303,0.8998,0.4318],[3700,1.4985,0.9066,0.4576],[3800,1.4686,0.9129,0.4832],[3900,1.4404,0.9188,0.5085],[4000,1.4138,0.9242,0.5335],[4100,1.3887,0.9291,0.5581],[4200,1.3649,0.9338,0.5823],[4300,1.3424,0.938,0.6062],[4400,1.321,0.942,0.6297],[4500,1.3007,0.9457,0.6528],[4600,1.2815,0.9491,0.6755],[4700,1.2632,0.9523,0.6978],[4800,1.2458,0.9553,0.7197],[4900,1.2292,0.9581,0.7413],[5000,1.2133,0.9606,0.7624],[5100,1.1983,0.963,0.7832],[5200,1.1838,0.9652,0.8035],[5300,1.1701,0.9673,0.8235],[5400,1.1569,0.9693,0.8431],[5500,1.1443,0.9711,0.8623],[5600,1.1322,0.9728,0.8812],[5700,1.1206,0.9743,0.8997],[5800,1.1095,0.9758,0.9178],[5900,1.0989,0.9772,0.9356],[6000,1.0887,0.9784,0.953],[6100,1.0789,0.9796,0.9701],[6200,1.0694,0.9808,0.9868],[6300,1.0604,0.9818,1.0032],[6400,1.0516,0.9828,1.0193],[6500,1.0432,0.9837,1.035],[6600,1.0351,0.9845,1.0505],[6700,1.0273,0.9853,1.0656],[6800,1.0198,0.9861,1.0805],[6900,1.0125,0.9867,1.095],[7000,1.0055,0.9874,1.1093],[7100,0.9988,0.988,1.1233],[7200,0.9922,0.9885,1.137],[7300,0.9859,0.9891,1.1504],[7400,0.9798,0.9895,1.1636],[7500,0.9739,0.99,1.1765],[7600,0.9682,0.9904,1.1892],[7700,0.9627,0.9908,1.2016],[7800,0.9573,0.9912,1.2138],[7900,0.9521,0.9915,1.2257],[8000,0.9471,0.9918,1.2374],[8100,0.9422,0.9921,1.2489],[8200,0.9375,0.9924,1.2602],[8300,0.9329,0.9926,1.2712],[8400,0.9284,0.9929,1.2821],[8500,0.9241,0.9931,1.2927],[8600,0.9199,0.9933,1.3032],[8700,0.9158,0.9934,1.3134],[8800,0.9118,0.9936,1.3235],[8900,0.908,0.9938,1.3333],[9000,0.9042,0.9939,1.343],[9100,0.9006,0.994,1.3525],[9200,0.897,0.9941,1.3619],[9300,0.8936,0.9942,1.371],[9400,0.8902,0.9943,1.38],[9500,0.887,0.9944,1.3889],[9600,0.8838,0.9945,1.3975],[9700,0.8807,0.9945,1.4061],[9800,0.8776,0.9946,1.4145],[9900,0.8747,0.9946,1.4227],[10000,0.8718,0.9947,1.4308]];
+export function rgbDeCCT(K) {
+  const k = clamp(K, 1800, 10000), i = Math.min(CCT_RGB.length - 2, Math.floor((k - 1800) / 100)), a = CCT_RGB[i], b = CCT_RGB[i + 1], t = (k - a[0]) / 100;
+  return [a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t];
+}
+export const LUMA = [0.2126, 0.7152, 0.0722]; // luminancia Y desde sRGB lineal
+// Filtros de corrección: datos de LEE Filters (mired shift y transmisión Y%, medida con fuente C 6774 K y con tungsteno 3200 K).
+// La transmisión de ¼ CTO con tungsteno (82,6 %) no la hemos encontrado en una hoja de LEE con la fuente indicada.
+// Gelatinas de color: filtros ideales (valores didácticos), cada uno deja pasar una parte de R, G y B.
+export const FILTROS = {
+  cto: { nombre: 'CTO completo (LEE 204)', tipo: 'ct', mired: 159, T: { dia: 0.554, tungsteno: 0.628 } },
+  cto12: { nombre: '½ CTO (LEE 205)', tipo: 'ct', mired: 109, T: { dia: 0.708, tungsteno: 0.745 } },
+  cto14: { nombre: '¼ CTO (LEE 206)', tipo: 'ct', mired: 64, T: { dia: 0.791, tungsteno: 0.826 } },
+  ctb: { nombre: 'CTB completo (LEE 201)', tipo: 'ct', mired: -137, T: { dia: 0.34, tungsteno: 0.35 } },
+  ctb12: { nombre: '½ CTB (LEE 202)', tipo: 'ct', mired: -78, T: { dia: 0.549, tungsteno: 0.532 } },
+  ctb14: { nombre: '¼ CTB (LEE 203)', tipo: 'ct', mired: -35, T: { dia: 0.693, tungsteno: 0.705 } },
+  rojo: { nombre: 'Rojo', tipo: 'color', rgb: [0.85, 0.03, 0.02] },
+  verde: { nombre: 'Verde', tipo: 'color', rgb: [0.05, 0.8, 0.08] },
+  azul: { nombre: 'Azul', tipo: 'color', rgb: [0.04, 0.08, 0.85] },
+  amarillo: { nombre: 'Amarillo', tipo: 'color', rgb: [0.9, 0.85, 0.05] },
+  magenta: { nombre: 'Magenta', tipo: 'color', rgb: [0.85, 0.05, 0.8] },
+  cian: { nombre: 'Cian', tipo: 'color', rgb: [0.05, 0.8, 0.85] }
+};
+// Temperatura de la fuente: halógenas a 3200 K fijas; el panel LED se regula entre 2700 y 6500 K (rango didáctico).
+export function cctFuente(f) { return FOCOS[f.tipo]?.extensa ? clamp(f.cct ?? 5600, 2700, 6500) : 3200 }
+export function cctEfectiva(f) { const F = FILTROS[f.filtro], K = cctFuente(f); return F?.tipo === 'ct' ? 1e6 / (1e6 / K + F.mired) : K }
+// Transmisión luminosa del filtro (0-1). No cambia el ángulo ni la forma del haz.
+export function transmisionFiltro(f) {
+  const F = FILTROS[f.filtro]; if (!F) return 1;
+  if (F.tipo === 'ct') return cctFuente(f) < 4500 ? F.T.tungsteno : F.T.dia;
+  const c = rgbDeCCT(cctFuente(f)); return (LUMA[0] * c[0] * F.rgb[0] + LUMA[1] * c[1] * F.rgb[1] + LUMA[2] * c[2] * F.rgb[2]) / (LUMA[0] * c[0] + LUMA[1] * c[1] + LUMA[2] * c[2]);
+}
+// Color de la luz que sale del filtro, en sRGB lineal con Y = 1 (la cantidad de luz la lleva la intensidad).
+export function colorLuz(f) {
+  const F = FILTROS[f.filtro]; let c = rgbDeCCT(cctEfectiva(f));
+  if (F?.tipo === 'color') c = c.map((x, i) => x * F.rgb[i]);
+  const Y = LUMA[0] * c[0] + LUMA[1] * c[1] + LUMA[2] * c[2]; return c.map(x => x / Y);
+}
 // Accesorios que admite cada luminaria en el laboratorio (nivel básico: solo los que tienen efecto en el modelo).
 export const ACCESORIOS = {
   fresnel: ['gasa', 'seda', 'snoot'], pc: ['gasa', 'seda', 'snoot'], par: ['gasa', 'seda'],
@@ -165,8 +207,9 @@ function rejilla(centro, eu, ev, ancho, alto, N) {
 export const PARCHES = 6;
 function difusorDe(f) { const m = modificadorActivo(f); return m && DIFUSORES[m.tipo] ? { ...DIFUSORES[m.tipo], distancia: m.distancia ?? 0.6, tam: m.tam ?? 1.0 } : null }
 
-// Iluminancia directa (lx) de una luminaria sobre un punto con normal n.
-export function iluminanciaFoco(f, punto, n) {
+// Iluminancia directa (lx) de una luminaria sobre un punto con normal n. Incluye la transmisión del filtro.
+export function iluminanciaFoco(f, punto, n) { return iluminanciaSinFiltro(f, punto, n) * transmisionFiltro(f) }
+function iluminanciaSinFiltro(f, punto, n) {
   if (f.encendida === false) return 0;
   const cat = FOCOS[f.tipo]; const nn = norm(n);
   if (cat.extensa) {

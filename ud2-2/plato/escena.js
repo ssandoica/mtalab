@@ -152,7 +152,7 @@ function orientarPalas(p, palas) { for (const [lado, hoja] of Object.entries(p.h
 // Se muestrea fisica.intensidadEfectiva() a la distancia del sujeto: así el render incluye palas (también las
 // del panel), cuchillas, snoot, difusor y el tamaño real del panel, igual que el fotómetro.
 function mapaPerfil(f, angulo, D) {
-  const n = F.FOCOS[f.tipo].extensa || f.modificador ? 48 : 96, data = new Uint8Array(n * n * 4), g = { ...f, pos: [0, 0, 0], apunta: [0, 0, 1], nivel: 100 };
+  const n = F.FOCOS[f.tipo].extensa || f.modificador?.tipo === 'seda' ? 48 : 96, data = new Uint8Array(n * n * 4), g = { ...f, pos: [0, 0, 0], apunta: [0, 0, 1], nivel: 100 };
   const tn = Math.tan(angulo), { r, u } = F.marco(g), vals = new Float32Array(n * n); let max = 0;
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const x = ((i + 0.5) / n * 2 - 1) * tn, y = ((j + 0.5) / n * 2 - 1) * tn;
@@ -169,13 +169,36 @@ function mapaCoseno() {
   const t = new T.DataTexture(data, n, n); t.colorSpace = T.NoColorSpace; t.magFilter = t.minFilter = T.LinearFilter; t.needsUpdate = true; return t;
 }
 
+// ---------- fuentes grandes: varias luces repartidas por la superficie emisora ----------
+// Una SpotLight es un punto y da sombras de borde duro. Para un panel, un difusor o un rebote se reparte la luz en
+// 4 luces con sombra situadas en la superficie: la penumbra sale de la geometría real, no de un desenfoque.
+const UMBRAL_EXTENSA = 8; // grados de tamaño aparente a partir de los que se reparte
+class Emisor {
+  constructor(scene) { this.scene = scene; this.luces = [] }
+  ajustar(n, mapa, mapSize) {
+    while (this.luces.length < n) { const l = new T.SpotLight('#fff', 0, 0, rad(30), 0, 2); l.castShadow = true; l.shadow.mapSize.set(mapSize, mapSize); l.shadow.bias = -0.0015; l.shadow.normalBias = 0.02; l.shadow.camera.near = 0.3; l.shadow.camera.far = 14; this.scene.add(l, l.target); this.luces.push(l) }
+    while (this.luces.length > n) { const l = this.luces.pop(); this.scene.remove(l, l.target); l.dispose() }
+    for (const l of this.luces) l.map = mapa;
+  }
+  // centro, ejes r y u, tamaño (ancho, alto), dirección a, ángulo, intensidad total, color
+  colocar({ centro, r, u, ancho, alto, a, angulo, I, color, radio }) {
+    const k = this.luces.length, off = k === 4 ? [[-1, -1], [1, -1], [-1, 1], [1, 1]] : [[0, 0]];
+    this.luces.forEach((l, i) => {
+      const [sx, sy] = off[i], p = F.vec.add(F.vec.add(centro, F.vec.mul(r, sx * ancho * 0.28)), F.vec.mul(u, sy * alto * 0.28));
+      l.position.set(...p); l.target.position.set(...F.vec.add(p, a)); l.target.updateMatrixWorld();
+      l.angle = angulo; l.penumbra = 0; l.intensity = I / k; l.color.copy(color); l.shadow.radius = radio; l.shadow.blurSamples = 12;
+    });
+  }
+  quitar() { for (const l of this.luces) { this.scene.remove(l, l.target); l.dispose() } this.luces = [] }
+}
+
 // ---------- una luminaria ----------
 class Luminaria {
   constructor(v, f) {
     this.v = v; this.id = f.id; this.raiz = new T.Group(); v.scene.add(this.raiz); this.lentes = [];
     this.luz = new T.SpotLight('#ffffff', 0, 0, rad(30), 0, 2);
     this.luz.castShadow = true; this.luz.shadow.mapSize.set(1024, 1024); this.luz.shadow.bias = -0.0015; this.luz.shadow.normalBias = 0.02; this.luz.shadow.camera.near = 0.5; // por delante de la boca de cualquier foco (el recorte llega a 0,42 m) this.luz.shadow.camera.far = 14;
-    v.scene.add(this.luz, this.luz.target); this.tipo = null; this.firma = '';
+    v.scene.add(this.luz, this.luz.target); this.tipo = null; this.firma = ''; this.emisor = new Emisor(v.scene);
   }
   construir(tipo) {
     this.raiz.traverse(o => { if (o.isMesh) o.geometry.dispose() }); this.lentes.forEach(l => l.dispose()); this.raiz.clear(); this.lentes = []; this.tipo = tipo;
@@ -197,22 +220,33 @@ class Luminaria {
     this.cuerpoG.rotation.set(-Math.asin(Math.max(-1, Math.min(1, a[1]))), 0, 0);
     if (this.palas) orientarPalas(this.palas, f.palas);
     const p = F.perfil(f), D = Math.max(0.3, F.vec.len(F.vec.sub(this.v.centro, f.pos)));
-    const angulo = p.lambertiana || f.modificador?.tipo === 'gasa' || f.modificador?.tipo === 'seda' ? rad(85) : Math.min(rad(85), rad(Math.max(6, p.fieldDeg * 0.85)));
+    const mt = f.modificador?.tipo, angulo = p.lambertiana || mt === 'seda' ? rad(85) : mt === 'gasa' ? Math.min(rad(80), rad(Math.max(60, p.fieldDeg))) : Math.min(rad(85), rad(Math.max(6, p.fieldDeg * 0.85)));
     const firma = JSON.stringify([f.tipo, f.carro, f.lampara, f.enfoque, f.palas, f.cuchillas, f.modificador, Math.round(D * 20)]);
     if (firma !== this.firma) { this.luz.map?.dispose(); const m = mapaPerfil(f, angulo, D); this.luz.map = m.tex; this.pico = m.max; this.firma = firma }
     this.luz.angle = angulo; this.luz.penumbra = 0;
     this.luz.position.set(x, y, z); this.luz.target.position.set(...f.apunta); this.luz.target.updateMatrixWorld();
     this.luz.intensity = on ? this.pico * (f.nivel ?? 100) / 100 : 0; // candelas (three.js r155+ usa unidades físicas)
-    this.luz.color.set(f.color || '#ffffff');
+    const c = F.colorLuz(f), g = this.v.ganancias; this.luz.color.setRGB(c[0] * g[0], c[1] * g[1], c[2] * g[2], T.LinearSRGBColorSpace);
+    for (const l of this.lentes) l.emissive.setRGB(Math.min(1, c[0] * g[0] / 2), Math.min(1, c[1] * g[1] / 2), Math.min(1, c[2] * g[2] / 2), T.LinearSRGBColorSpace);
     const md = f.modificador, dif = md && F.DIFUSORES[md.tipo] && F.admite(f.tipo, md.tipo);
     this.difusor.visible = !!dif; if (dif) { const t = md.tam ?? 1; this.difusor.position.set(...F.vec.add(f.pos, F.vec.mul(a, md.distancia ?? 0.6))); this.difusor.lookAt(...f.pos); this.difusor.scale.set(t, t, 1); this.difusorMat.opacity = md.tipo === 'seda' ? 0.75 : 0.45 }
     const tam = F.tamanoAparente(f, this.v.centro);
-    this.luz.shadow.radius = Math.min(28, 1.5 + tam * 1.1); this.luz.shadow.blurSamples = 20;
+    this.luz.shadow.radius = Math.min(6, 1.5 + tam * 0.4); this.luz.shadow.blurSamples = 16;
+    // Fuente grande (panel o difusor que dispersa mucho): la luz se reparte en 4 puntos de la superficie emisora
+    const grande = F.FOCOS[f.tipo].extensa || (dif && F.DIFUSORES[md.tipo].dispersion >= 0.5);
+    if (on && grande && tam > UMBRAL_EXTENSA) {
+      const { r, u } = F.marco(f), cat = F.FOCOS[f.tipo];
+      const centro = dif && !cat.extensa ? F.vec.add(f.pos, F.vec.mul(a, md.distancia ?? 0.6)) : f.pos;
+      const [w, h] = cat.extensa ? [cat.ancho, cat.alto] : [md.tam ?? 1, md.tam ?? 1];
+      this.emisor.ajustar(4, this.luz.map, 512);
+      this.emisor.colocar({ centro, r, u, ancho: w, alto: h, a, angulo, I: this.luz.intensity, color: this.luz.color, radio: 2 });
+      this.luz.intensity = 0; this.luz.castShadow = false;
+    } else { this.emisor.ajustar(0); this.luz.castShadow = true }
     this.brillo = on ? (f.nivel ?? 100) / 100 : 0;
     const d = F.vec.len(F.vec.sub(f.apunta, f.pos)), ang = p.lambertiana ? 50 : p.beamDeg / 2, k = Math.tan(rad(ang)) * d;
     this.haz.visible = this.v.haces && on; this.haz.position.set(x, y, z); this.haz.lookAt(...f.apunta); this.haz.scale.set(k, k, d);
   }
-  quitar() { this.raiz.traverse(o => { if (o.isMesh) o.geometry.dispose() }); this.lentes.forEach(l => l.dispose()); this.v.scene.remove(this.raiz, this.luz, this.luz.target); this.luz.map?.dispose(); this.luz.dispose() }
+  quitar() { this.emisor.quitar(); this.raiz.traverse(o => { if (o.isMesh) o.geometry.dispose() }); this.lentes.forEach(l => l.dispose()); this.v.scene.remove(this.raiz, this.luz, this.luz.target); this.luz.map?.dispose(); this.luz.dispose() }
 }
 
 // ---------- rebote: panel visible y fuente secundaria lambertiana (un solo rebote, como en fisica.js) ----------
@@ -220,20 +254,23 @@ class Rebote {
   constructor(v) {
     this.v = v; this.malla = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9, side: T.DoubleSide }));
     this.malla.receiveShadow = true; this.marco = new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(1, 1, 0.001)), new T.LineBasicMaterial({ color: '#333' })); this.malla.add(this.marco);
-    this.luz = new T.SpotLight('#ffffff', 0, 0, rad(85), 0, 2); this.luz.map = mapaCoseno(); v.scene.add(this.malla, this.luz, this.luz.target);
+    this.mapa = mapaCoseno(); this.emisor = new Emisor(v.scene); v.scene.add(this.malla);
   }
   actualizar(rb, luminarias) {
-    const on = rb && rb.activo !== false; this.malla.visible = on; this.luz.intensity = 0; if (!on) return;
+    const on = rb && rb.activo !== false; this.malla.visible = on; if (!on) { this.emisor.ajustar(0); return }
     const R = F.REBOTES[rb.tipo], n = F.vec.norm(rb.normal);
     this.malla.position.set(...rb.pos); this.malla.lookAt(...F.vec.add(rb.pos, n)); this.malla.scale.set(rb.ancho, rb.alto, 1);
     this.malla.material.color.setRGB(...(rb.tipo === 'oro' ? [0.95, 0.75, 0.4] : rb.tipo === 'plata' ? [0.85, 0.87, 0.9] : [0.95, 0.95, 0.93]));
     this.malla.material.metalness = rb.tipo === 'blanco' ? 0 : 0.6; this.malla.material.roughness = rb.tipo === 'blanco' ? 0.95 : 0.45;
-    let Ein = 0; for (const f of luminarias) Ein += F.iluminanciaFoco(f, rb.pos, n);
-    this.luz.position.set(...F.vec.add(rb.pos, F.vec.mul(n, 0.01))); this.luz.target.position.set(...F.vec.add(rb.pos, n)); this.luz.target.updateMatrixWorld();
-    this.luz.intensity = R.reflectancia * Ein * rb.ancho * rb.alto / Math.PI; // I0 = L·A con L = ρE/π
-    this.luz.color.setRGB(...R.color);
+    let Ein = 0; const cin = [0, 0, 0];
+    for (const f of luminarias) { const E = F.iluminanciaFoco(f, rb.pos, n), c = F.colorLuz(f); Ein += E; for (let i = 0; i < 3; i++) cin[i] += E * c[i] }
+    if (Ein > 0) for (let i = 0; i < 3; i++) cin[i] /= Ein; else cin.fill(1); // el rebote devuelve el color de la luz que recibe, teñido por su superficie
+    let r = F.vec.cross(n, [0, 1, 0]); r = F.vec.len(r) < 1e-6 ? [1, 0, 0] : F.vec.norm(r); const u = F.vec.cross(r, n);
+    this.emisor.ajustar(4, this.mapa, 512);
+    const g = this.v.ganancias, col = new T.Color().setRGB(cin[0] * R.color[0] * g[0], cin[1] * R.color[1] * g[1], cin[2] * R.color[2] * g[2], T.LinearSRGBColorSpace);
+    this.emisor.colocar({ centro: F.vec.add(rb.pos, F.vec.mul(n, 0.02)), r, u, ancho: rb.ancho, alto: rb.alto, a: n, angulo: rad(85), I: R.reflectancia * Ein * rb.ancho * rb.alto / Math.PI, color: col, radio: 2 }); // I0 = L·A con L = ρE/π
   }
-  quitar() { this.v.scene.remove(this.malla, this.luz, this.luz.target); this.malla.geometry.dispose(); this.malla.material.dispose(); this.luz.map.dispose(); this.luz.dispose() }
+  quitar() { this.emisor.quitar(); this.v.scene.remove(this.malla); this.malla.geometry.dispose(); this.malla.material.dispose(); this.mapa.dispose() }
 }
 
 // ---------- sujeto: carga bajo demanda, escala, encuadre y puntos de medida ----------
@@ -317,7 +354,9 @@ export function crearPlato(host) {
   const ambiente = new T.AmbientLight('#ffffff', 0); scene.add(ambiente);
   // Luz de trabajo: solo en la vista del plató, para ver el equipo. No cuenta en el fotómetro ni en la vista de cámara.
   const trabajo = new T.HemisphereLight('#d8dde3', '#2a2b2d', 0); scene.add(trabajo);
-  const v = { renderer, scene, camera, controls, luminarias: new Map(), vista: 'plato', haces: false, necesita: true, diafragma: 4, ev: 0, centro: F.SUJETO.centro.slice() };
+  const v = { renderer, scene, camera, controls, luminarias: new Map(), vista: 'plato', haces: false, necesita: true, diafragma: 4, ev: 0, centro: F.SUJETO.centro.slice(), ganancias: [1, 1, 1] };
+  // Balance de blancos de la cámara: ganancias por canal (verde = 1) para que una fuente a esa temperatura salga neutra.
+  v.balance = K => { const w = F.rgbDeCCT(K); v.ganancias = [w[1] / w[0], 1, w[1] / w[2]] };
   v.sujeto = new Sujeto(v); v.rebote = new Rebote(v);
   v.ponerVista = (nombre) => {
     v.vista = nombre; const c = new T.Vector3(...v.centro), alto = v.sujeto.alto || 0.5;

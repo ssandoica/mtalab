@@ -96,4 +96,17 @@ near(f.intensidad({...but,palas:{sup:90,inf:90,izq:90,der:90}},d85),f.intensidad
 near(f.perfil({tipo:'butanito',carro:1}).beamDeg,50,0,'butanito sin carro');
 // Posición coincidente: sin NaN
 near(f.iluminanciaFoco({...frc,pos:[0,0,0]},[0,0,0],[0,0,1]),0,0,'punto en la fuente');
+// Filtros (datos LEE): CTB completo convierte 3200 K en unos 5700 K; ½ CTB, en unos 4300 K; CTO completo, 6500 K en unos 3200 K
+near(f.cctEfectiva({tipo:'fresnel',filtro:'ctb'}),5700,30,'CTB 3200→5700');
+near(f.cctEfectiva({tipo:'fresnel',filtro:'ctb12'}),4300,60,'½ CTB 3200→4300');
+near(f.cctEfectiva({tipo:'panel',cct:6500,filtro:'cto'}),3200,30,'CTO 6500→3200');
+near(f.transmisionFiltro({tipo:'fresnel',filtro:'ctb'}),0.35,1e-12,'T CTB con tungsteno');
+near(f.transmisionFiltro({tipo:'panel',cct:6500,filtro:'cto'}),0.554,1e-12,'T CTO con luz día');
+// El filtro solo quita luz: misma forma de haz, iluminancia multiplicada por T
+const fx={tipo:'fresnel',carro:0.5,nivel:100,pos:[0,0,2],apunta:[0,0,0]};
+near(f.iluminanciaFoco({...fx,filtro:'cto'},[0,0,0],[0,0,1]),0.628*f.iluminanciaFoco(fx,[0,0,0],[0,0,1]),1e-9,'filtro multiplica');
+near(f.perfil({...fx,filtro:'rojo'}).beamDeg,f.perfil(fx).beamDeg,0,'el filtro no cambia el haz');
+// Color con luminancia 1 y un tungsteno más rojo que la luz día
+const Y=c=>f.LUMA[0]*c[0]+f.LUMA[1]*c[1]+f.LUMA[2]*c[2];near(Y(f.colorLuz({tipo:'fresnel',filtro:'azul'})),1,1e-12,'Y=1');
+ok(f.rgbDeCCT(3200)[0]/f.rgbDeCCT(3200)[2]>f.rgbDeCCT(5600)[0]/f.rgbDeCCT(5600)[2],'3200 K más cálida');
 console.log('fisica.js:',n,'comprobaciones correctas');
