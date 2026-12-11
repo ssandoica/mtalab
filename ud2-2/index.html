@@ -21,21 +21,53 @@ a{color:var(--accent)}button,input,select{font:inherit;color:inherit}button{curs
 @media(max-width:900px){.cards{grid-template-columns:1fr}.card{min-height:0}.study-grid{grid-template-columns:1fr}.study-grid aside{flex-direction:row;flex-wrap:wrap}.study-grid aside h3{flex-basis:100%}.school{display:none}}
 @media(max-width:600px){.wrap{padding:8px 10px 28px}.hero{padding:18px}.panel{padding:12px}.options{grid-template-columns:1fr}.brand{font-size:23px}.top{gap:7px}.btn{min-height:40px}.crumbs{font-size:12px}.fields label{min-width:120px}.card strong{font-size:19px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+/* Cabecera y estructura compartidas: copiadas del 2.1, integración ddc4584. */
+:root{--electro:#36e2e8}
+.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:10px max(18px,calc((100vw - 1180px)/2));background:#0e1018ee;border-bottom:1px solid var(--line);backdrop-filter:blur(10px)}
+.brand{font-size:26px;font-weight:700;letter-spacing:-.04em;white-space:nowrap}
+.brand span{color:var(--accent)}
+.pill{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--line2);background:transparent;text-decoration:none;color:var(--text);font-weight:600;font-size:14px}
+.pill:hover{border-color:var(--electro)}
+.wrap{max-width:1180px;margin:0 auto;padding:22px 18px 60px}
+.crumbs{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 14px;font-size:14px;color:var(--dim)}
+.crumbs button{background:none;border:none;color:var(--electro);font-weight:700;padding:0}
+.top .brand small{font-size:13px;color:var(--dim);font-weight:400;letter-spacing:0;margin-left:2px}
+.top .brand span{color:#69e6c6}
+.school{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;font-size:12px;color:var(--muted);line-height:1.35}
+.school b{font-weight:500;color:#c4dbe9}
+.kicker{display:inline-flex;padding:6px 12px;border-radius:999px;border:1px solid #36e2e855;background:#36e2e815;color:var(--electro);font-weight:800;font-size:11px;letter-spacing:.14em}
+.labhead h2{margin:4px 0 4px;font-size:30px;font-weight:800;letter-spacing:-.04em}
+.labhead p{margin:0;color:var(--muted);max-width:760px}
+.hero{position:relative;overflow:hidden;padding:30px 34px;border:1px solid #1f4a55;border-radius:26px;background:radial-gradient(ellipse at 10% 0%,#17444d,transparent 50%),radial-gradient(ellipse at 95% 100%,#3a2a14,transparent 45%),linear-gradient(125deg,#0f2a33,#0d1f2a 60%,#0b1a24)}
+.hero h1{margin:10px 0 6px;font-size:clamp(32px,5vw,52px);font-weight:800;letter-spacing:-.05em;line-height:1.04}
+.hero p{margin:0;max-width:720px;color:#c3d4e5;font-size:16px}
+.crumbs a{color:var(--electro);font-weight:700;text-decoration:none}
+@media(max-width:700px){.leds,.school{display:none}}
+@media(min-width:701px){.school{display:flex}}
+/* El encabezado fijo no debe cubrir el visor fijo del plató. */
+@media(min-width:901px){#content .pl-lab .pl-main,#content .pl-lab .pl-side{top:72px}#content .pl-lab .pl-side{max-height:calc(100vh - 82px)}}
 </style></head>
-<body><header class="top"><a class="brand" href="../">MTA<span>Lab</span></a><a class="btn" href="../#mta">Inicio</a><span class="school">IES Puerta Bonita · CFGS Realización<b>Sergio Bernardos Sandoica</b></span></header>
-<main class="wrap"><nav class="crumbs" aria-label="Ruta"><a href="../">Inicio</a><span>›</span><a href="../#mta">Medios técnicos</a><span>›</span><a href="#">2.2 · Control de la iluminación</a><span id="crumb"></span></nav>
+<body><header class="top">
+<span class="brand">MTA<span>Lab</span><small>/ Medios técnicos</small></span>
+<a class="pill" href="../"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M3 11l9-7 9 7M5 10v10h14V10"/></svg>Inicio</a>
+<span class="school">IES Puerta Bonita · CFGS Producción y Realización<b>Sergio Bernardos Sandoica</b></span>
+
+</header>
+<main class="wrap"><nav class="crumbs" aria-label="Ruta"><a href="../">Inicio</a><span>›</span><a href="../#mta">Medios Técnicos Audiovisuales y Escénicos</a><span>›</span><a href="#">2.2 · Control de la iluminación</a><span id="crumb"></span></nav>
 <section id="menu"><div class="hero"><span class="kicker">MTA · UD2 · TEMA 2.2</span><h1>Control de la iluminación</h1><p>Explora la luz, practica con el fotómetro y comprueba lo que has aprendido.</p></div>
 <div class="cards"><a class="card" href="#plato"><span class="kicker">01 · EXPLORA</span><strong>Plató virtual 3D</strong><small>Coloca las luminarias, controla los haces y mide la luz. Exploración libre y siete retos.</small><span class="go">Entrar →</span></a><a class="card" href="#relaciones"><span class="kicker">02 · CALCULA</span><strong>Relaciones de iluminación</strong><small>Siete ejercicios originales, resolución paso a paso y generador infinito.</small><span class="go">Practicar →</span></a><a class="card" href="#test"><span class="kicker">03 · COMPRUEBA</span><strong>Prepárate para el examen</strong><small>Preguntas del tema con corrección razonada.</small><span class="go">Empezar →</span></a></div></section>
 <nav id="labnav" class="labnav" aria-label="Laboratorios" hidden><a href="#plato">Plató 3D</a><a href="#relaciones">Relaciones</a><a href="#test">Test</a><a href="#">Menú 2.2</a></nav>
-<section id="labhead" class="labhead" hidden><h2 id="title"></h2><p id="subtitle"></p></section><div id="content"></div></main>
+<section id="labhead" class="labhead" hidden><span class="kicker" id="labKicker"></span><h2 id="title"></h2><p id="subtitle"></p></section><div id="content"></div></main>
 <script type="module">
 const $=id=>document.getElementById(id);let generation=0,cleanup=()=>{},active='';
+const kickers={plato:'PARTE 01 · EXPLORA',relaciones:'PARTE 02 · CÁLCULO',test:'PARTE 03 · TEST'};
 const routes={plato:['Plató virtual 3D','Manipula las luminarias, observa el resultado y mide la luz incidente.'],relaciones:['Relaciones de iluminación','En los cálculos, utiliza los dos primeros decimales sin redondear. Los ejercicios nuevos trabajan con pasos enteros.'],test:['Prepárate para el examen','Comprueba tus conocimientos del apartado 2.2.']};
 async function route(){
  const key=location.hash.slice(1);const id=Object.hasOwn(routes,key)?key:'';
  if(id===active&&generation)return;active=id;const token=++generation;cleanup();cleanup=()=>{};$('content').replaceChildren();$('menu').hidden=!!id;$('labhead').hidden=!id;$('labnav').hidden=!id;$('crumb').textContent=id?'› '+routes[id][0]:'';
  if(!id){window.scrollTo(0,0);return}
- $('title').textContent=routes[id][0];$('subtitle').textContent=routes[id][1];for(const a of $('labnav').querySelectorAll('a')){if(a.hash==='#'+id)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}
+ $('labKicker').textContent=kickers[id];$('title').textContent=routes[id][0];$('subtitle').textContent=routes[id][1];for(const a of $('labnav').querySelectorAll('a')){if(a.hash==='#'+id)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}
  const host=document.createElement('div');host.className='loading';host.textContent='Cargando…';$('content').append(host);window.scrollTo(0,0);
  try{
   if(id==='plato'){
