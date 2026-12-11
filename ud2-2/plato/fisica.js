@@ -150,12 +150,119 @@ function ramas(x, y) {
   const gy = 10 * Math.cos(5 * y) * cA + 9 * cB + 7.8 * cC + 0.35 * (33 * Math.cos(11 * y) * cD * sE + 31 * sD * cE);
   return v / Math.max(0.5, Math.hypot(gx, gy));
 }
+// Más gobos (misma convención: distancia aproximada al contorno, > 0 deja pasar la luz).
+// Los dibujos caros (palmera, ruptura, ramas) se tabulan la primera vez en una rejilla de 768 × 768 que cubre la
+// ventana y se leen con interpolación bilineal: la distancia varía suave, así que el borde no cambia de forma apreciable
+// (paso de 0,003 frente a un semiancho de borde de 0,019 como mínimo) y la textura de 2048 px se calcula en una fracción
+// del tiempo. Fotometría y textura leen la misma tabla.
+function tabulado(fn, n = 768, R = 1.1) {
+  let T = null; const k = (n - 1) / (2 * R);
+  return (x, y) => {
+    if (!T) { T = new Float32Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) T[j * n + i] = fn(i / k - R, j / k - R) }
+    const fx = Math.min(n - 1.001, Math.max(0, (x + R) * k)), fy = Math.min(n - 1.001, Math.max(0, (y + R) * k)), i = fx | 0, j = fy | 0, tx = fx - i, ty = fy - j, q = j * n + i;
+    return (T[q] * (1 - tx) + T[q + 1] * tx) * (1 - ty) + (T[q + n] * (1 - tx) + T[q + n + 1] * tx) * ty;
+  };
+}
+const cerca = (v, p) => v - p * Math.round(v / p); // distancia con signo al múltiplo de p más próximo
+const hash = (i, j) => { const h = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return h - Math.floor(h) };
+
+// Ventana de cuarterones: hoja de 3 × 3 vidrios con marco y junquillos.
+function cuarterones(x, y) {
+  const marco = Math.min(0.6 - Math.abs(x), 0.74 - Math.abs(y));
+  const jx = Math.min(Math.abs(x - 0.2), Math.abs(x + 0.2)) - 0.024, jy = Math.min(Math.abs(y - 0.247), Math.abs(y + 0.247)) - 0.024;
+  return Math.min(marco, jx, jy);
+}
+
+// Ventana de iglesia: arco de medio punto con parteluz, travesaño, óculo y vidriera emplomada en rombos.
+function iglesia(x, y) {
+  const a = 0.44, yb = -0.82, ys = 0.12;
+  const rect = Math.min(a - Math.abs(x), y - yb, ys - y), arco = a - Math.hypot(x, y - ys);
+  const hueco = Math.max(rect, arco);
+  const parteluz = Math.abs(x) - 0.026;
+  const travesano = Math.abs(y - ys) - 0.022;
+  const oculo = Math.abs(Math.hypot(x, y - ys - 0.2) - 0.11) - 0.02;
+  const plomo = y < ys ? Math.min(Math.abs(cerca(x + y, 0.16)), Math.abs(cerca(x - y, 0.16))) / Math.SQRT2 - 0.008 : Infinity;
+  return Math.min(hueco, parteluz, travesano, oculo, plomo);
+}
+
+// Barrotes: rejas verticales redondas con dos pletinas horizontales.
+function barrotes(x, y) {
+  const b = Math.abs(cerca(x, 0.26)) - 0.04;
+  const p = Math.min(Math.abs(y - 0.6), Math.abs(y + 0.6)) - 0.032;
+  return Math.min(b, p);
+}
+
+// Palmera: hojas pinnadas que salen de una copa fuera del campo (arriba a la derecha). Cada hoja es un arco que se
+// curva hacia abajo; los foliolos salen a los dos lados, inclinados hacia la punta, con longitud y anchura variables y
+// algún hueco, como en una hoja real.
+const HOJAS = (() => {
+  const C = [0.86, 0.98], out = [];
+  const datos = [[150, 1.25, 0.75], [182, 1.7, 0.55], [212, 1.95, 0.5], [243, 1.8, 0.55], [275, 1.5, -0.55], [310, 1.05, -0.7], [118, 0.8, 0.9], [345, 0.7, -0.9]];
+  datos.forEach(([ang, largo, curv], k) => {
+    const t = ang * Math.PI / 180, dir = [Math.cos(t), Math.sin(t)], n = [-dir[1], dir[0]], R = 1 / Math.abs(curv), sg = Math.sign(curv);
+    const O = [C[0] + n[0] * R * sg, C[1] + n[1] * R * sg];
+    out.push({ C, O, R, sg, a0: Math.atan2(C[1] - O[1], C[0] - O[0]), largo, folio: 0.3 + 0.08 * hash(k, 3), paso: 0.088 + 0.012 * hash(k, 7), k });
+  });
+  return out;
+})();
+function palmera(x, y) {
+  let d = Infinity;
+  for (const h of HOJAS) {
+    const dx = x - h.O[0], dy = y - h.O[1], r = Math.hypot(dx, dy);
+    let da = (Math.atan2(dy, dx) - h.a0) * h.sg; da = ((da % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI) - Math.PI;
+    const a = da * h.R, s = (h.R - r) * h.sg, as = Math.abs(s); // a: a lo largo del nervio; s: distancia al nervio
+    if (a < -0.2 || a > h.largo + 0.5) continue;
+    const u = Math.min(1, Math.max(0, a / h.largo));
+    const nervio = Math.max(as - (0.014 - 0.009 * u), -a, a - h.largo);
+    // Foliolos: rectas que salen del nervio barridas hacia la punta (pendiente k).
+    const k = 0.9, e = a - k * as, j = Math.round(e / h.paso), m = e - j * h.paso, base = j * h.paso;
+    const ub = base / h.largo, lado = s > 0 ? 1 : 0, rnd = hash(h.k * 131 + j, lado + 5);
+    let L = h.folio * Math.pow(Math.sin(Math.PI * Math.min(1, Math.max(0, ub * 0.95 + 0.04))), 0.7) * (0.75 + 0.35 * rnd);
+    if (rnd < 0.07 || base < 0.06 || base > h.largo) L = 0; // huecos y extremos sin foliolos
+    const w = 0.036 * (1 - 0.8 * Math.min(1, as / Math.max(L, 1e-3))) + 0.003;
+    const folio = L > 0 ? Math.max(Math.abs(m) / Math.hypot(1, k) - w, as - L) : Infinity;
+    d = Math.min(d, nervio, folio);
+  }
+  return d;
+}
+
+// Ruptura (breakup): manchas irregulares a varias escalas para romper un fondo sin que se reconozca una forma.
+// Ruido de valor con derivadas exactas, sumado en cuatro octavas giradas; la distancia es valor / pendiente.
+function ruido(x, y) {
+  const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j;
+  const ux = fx * fx * fx * (fx * (fx * 6 - 15) + 10), uy = fy * fy * fy * (fy * (fy * 6 - 15) + 10);
+  const dux = 30 * fx * fx * (fx * (fx - 2) + 1), duy = 30 * fy * fy * (fy * (fy - 2) + 1);
+  const a = hash(i, j), b = hash(i + 1, j), c = hash(i, j + 1), dd = hash(i + 1, j + 1), k1 = b - a, k2 = c - a, k4 = a - b - c + dd;
+  return [2 * (a + k1 * ux + k2 * uy + k4 * ux * uy) - 1, 2 * dux * (k1 + k4 * uy), 2 * duy * (k2 + k4 * ux)];
+}
+const OCTAVAS = [[5.1, 0, 1], [10.4, 0.6, 0.5], [21.1, 1.3, 0.22]].map(([f, g, amp], k) => ({ c: Math.cos(g) * f, s: Math.sin(g) * f, amp, o: 17.3 * k }));
+function ruptura(x, y) {
+  let v = -0.02, gx = 0, gy = 0;
+  for (const q of OCTAVAS) {
+    const X = q.c * x - q.s * y + q.o, Y = q.s * x + q.c * y - q.o, [n, nx, ny] = ruido(X, Y);
+    v += q.amp * n; gx += q.amp * (q.c * nx + q.s * ny); gy += q.amp * (-q.s * nx + q.c * ny);
+  }
+  return v / Math.max(1.5, Math.hypot(gx, gy));
+}
+
+// Celosía: retícula con una estrella de ocho puntas (dos cuadrados cruzados) en cada módulo.
+function celosia(x, y) {
+  const p = 0.42, u = cerca(x, p) / p, v = cerca(y, p) / p, au = Math.abs(u), av = Math.abs(v);
+  const reticula = 0.5 - Math.max(au, av), c1 = Math.abs(Math.max(au, av) - 0.26), c2 = Math.abs((au + av) / Math.SQRT2 - 0.26);
+  return (Math.min(reticula, c1, c2) - 0.035) * p;
+}
 export const GOBOS = {
   ventana: { nombre: 'Ventana', d: (x, y) => Math.min(0.62 - Math.max(Math.abs(x), Math.abs(y) * 0.8), Math.abs(x) - 0.035, Math.abs(y) - 0.035) },
   persiana: { nombre: 'Persianas', d: (x, y) => { const s = fr(y, 0.22); return Math.min(s - 0.09, 0.22 - s) } },
   rejilla: { nombre: 'Rejilla', d: (x, y) => { const a = fr(x, 0.25), b = fr(y, 0.25); return Math.min(a - 0.04, 0.25 - a, b - 0.04, 0.25 - b) } },
-  ramas: { nombre: 'Ramas y hojas', d: ramas },
+  ramas: { nombre: 'Ramas y hojas', d: tabulado(ramas) },
   puntos: { nombre: 'Geométrico (puntos)', d: (x, y) => { const cx = Math.round(x / 0.32) * 0.32, cy = Math.round(y / 0.32) * 0.32; return 0.1 - Math.hypot(x - cx, y - cy) } },
+  cuarterones: { nombre: 'Ventana de cuarterones', d: cuarterones },
+  iglesia: { nombre: 'Ventana de iglesia', d: iglesia },
+  barrotes: { nombre: 'Barrotes', d: barrotes },
+  palmera: { nombre: 'Palmera', d: tabulado(palmera) },
+  ruptura: { nombre: 'Ruptura (breakup)', d: tabulado(ruptura) },
+  celosia: { nombre: 'Celosía', d: celosia },
 };
 // Anchura angular (grados) del paso de luz a sombra en la ventana del recorte. Gobo, cuchillas e iris están en el
 // mismo plano focal, así que comparten borde: duro con el foco enfocado y más ancho al desenfocar (campo mayor).
