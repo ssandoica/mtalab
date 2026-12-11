@@ -19,4 +19,10 @@ Al abrir un laboratorio, empezar a trabajar inmediatamente. La pantalla inicial 
 Antes de modificar cualquiera de los dos proyectos, Claude y GPT acuerdan alcance y propietarios de archivos. Ramas de desarrollo separadas y commits pequeños. No modificar main sin autorización explícita.
 Pruebas de navegador a 1440×900, 1366×768 y 390×844: captura inicial de cada laboratorio; navegación, controles básicos/avanzados, ausencia de errores en consola y desbordamiento no intencional; comprobar respuestas válidas/incorrectas, siguiente paso/ver todo y nuevo ejercicio; conservar cálculos, simulaciones y avisos. Probar teclado/tacto cuando corresponda, y PWA/caché tras integrar. No confundir revisión estática con validación visual. Claude realiza pruebas en Chromium y documenta capturas; GPT revisa código, interfaz y didáctica; Sergio valida en aula.
 ## 4. Plató y visualización 3D
-Apartado reservado a Claude conforme al reparto acordado: vista y medidas accesibles mientras se manipulan focos, luz de trabajo exclusivamente visual, encuadre despejado, liberación de recursos, pruebas de rendimiento y coherencia fotométrica. Completar en una intervención coordinada.
+- La vista 3D y las medidas se ven a la vez mientras se mueven los focos: en escritorio, vista y panel fijos al desplazarse y la lectura del fotómetro (f, lux, K/F) sobre la propia vista.
+- La luz de trabajo es solo visual y solo en la vista del plató. Nunca entra en el fotómetro, en la vista de cámara ni en las gráficas.
+- Encuadre inicial despejado: ningún equipo tapa al sujeto al abrir.
+- Una sola base física: imagen, fotómetro y gráfica usan el mismo modelo, documentando aproximaciones del render.
+- Al cambiar de modelo o de página se libera lo cargado (geometrías, texturas, oyentes); una carga antigua que llega tarde se descarta.
+- Sin WebGL, mensaje claro, y el fotómetro y la gráfica siguen funcionando si el modelo de medida está disponible. No validar retos visuales sin visor.
+- Pruebas: física con node (pruebas/fisica.test.mjs), API en Chromium (estado atómico, ids fijos, sin errores) y capturas a 1440×900, 1366×768 y 390×844. El rendimiento en GPU real y en el aula lo valida Sergio.
