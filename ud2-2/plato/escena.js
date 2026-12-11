@@ -135,7 +135,7 @@ class Luminaria {
       this.emisor.ajustar(4, this.mapa, 512);
       this.emisor.colocar({ centro, r, u, ancho: w, alto: h, a, angulo, I: this.luz.intensity, color: this.luz.color, radio: 2 });
       this.luz.intensity = 0; this.luz.castShadow = false; this.luz.map = null;
-    } else { this.emisor.ajustar(0); this.luz.castShadow = on; this.luz.map = on ? this.mapa : null }
+    } else { this.emisor.ajustar(0); this.luz.castShadow = on && this.v.reservarSombra(); this.luz.map = on && this.v.reservarPerfil() ? this.mapa : null }
     this.brillo = on ? (f.nivel ?? 100) / 100 : 0;
     const d = Math.max(1, D * 1.05), ang = p.lambertiana ? 50 : (f.modificador?.tipo === 'snoot' ? Math.min(p.beamDeg / 2, 8) : p.beamDeg / 2), k = Math.tan(rad(ang)) * d; // el haz visible llega hasta el sujeto
     this.haz.visible = this.v.haces && on; this.haz.position.set(x, y, z); this.haz.lookAt(...f.apunta); this.haz.scale.set(k, k, d);
@@ -279,11 +279,16 @@ export function crearPlato(host) {
   // Cada SpotLight activa consume hasta dos samplers (perfil y sombra).
   // Reservamos ocho para los materiales glTF y otros mapas del shader.
   // En GPUs de 16 unidades, cuatro fuentes de luz caben sin perder texturas del sujeto.
-  let muestrasExtra = 0;
+  let muestrasExtra = 0, sombras = 0, perfiles = 0;
+  v.reservarSombra = () => sombras-- > 0;
+  v.reservarPerfil = () => perfiles-- > 0;
   v.reservarMuestras = () => { if (muestrasExtra < 3) return false; muestrasExtra -= 3; return true };
   v.actualizar = (estado) => {
     const activas = estado.luminarias.filter(f => f.encendida !== false && (f.nivel ?? 100) > 0).length + (estado.rebotes?.[0] && estado.rebotes[0].activo !== false ? 1 : 0);
-    muestrasExtra = Math.max(0, Math.floor((renderer.capabilities.maxTextures - 8) / 2) - activas);
+    const presupuesto = Math.max(0, renderer.capabilities.maxTextures - 8);
+    // Prioriza perfiles de las primeras fuentes y después sombras; las restantes siguen iluminando.
+    perfiles = Math.min(activas, Math.floor(presupuesto / 2)); sombras = Math.min(activas, presupuesto - perfiles);
+    muestrasExtra = Math.max(0, Math.floor(presupuesto / 2) - activas);
     const vivos = new Set();
     for (const f of estado.luminarias) { let L = v.luminarias.get(f.id); if (!L) { L = new Luminaria(v, f); v.luminarias.set(f.id, L) } L.actualizar(f); vivos.add(f.id) }
     for (const [id, L] of v.luminarias) if (!vivos.has(id)) { L.quitar(); v.luminarias.delete(id) }
