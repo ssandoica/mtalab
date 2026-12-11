@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><title>Prueba busto</title><style>body{margin:0;background:#111}</style>
+<script type="module">
+import * as T from '../../comun3d/vendor/three-mtalab.js';
+const q=new URLSearchParams(location.search),W=900,H=600;
+const r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setSize(W,H);r.shadowMap.enabled=true;r.shadowMap.type=T.VSMShadowMap;r.toneMapping=T.NeutralToneMapping;r.outputColorSpace=T.SRGBColorSpace;document.body.appendChild(r.domElement);
+const s=new T.Scene();s.background=new T.Color('#2a2d31');
+const g=await new T.GLTFLoader().loadAsync('../modelos/'+(q.get('m')||'marble_bust_01')+'/'+(q.get('m')||'marble_bust_01')+'_1k.gltf');const m=g.scene;
+m.rotation.y=(+q.get('rot')||0)*Math.PI/180;s.add(m);
+if(q.get('mat')==='foam')m.traverse(o=>{if(o.isMesh){o.material=new T.MeshStandardMaterial({color:'#f2efe8',roughness:0.95,normalMap:o.material.normalMap})}});
+m.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true}});
+const box=new T.Box3().setFromObject(m),c=box.getCenter(new T.Vector3()),sz=box.getSize(new T.Vector3());
+const k=new T.SpotLight('#fff3e0',30,0,0.5,0,2);k.position.set(-1.0,1.3,1.1);k.target.position.set(0,0.38,0);k.castShadow=true;k.shadow.mapSize.set(2048,2048);k.shadow.radius=3;k.shadow.bias=-0.0005;s.add(k,k.target);
+const f=new T.SpotLight('#ffffff',4,0,0.9,1,2);f.position.set(1.2,0.6,1.6);f.target.position.set(0,0.38,0);s.add(f,f.target);
+const ang=(+q.get('az')||0)*Math.PI/180,d=1.4;const cam=new T.PerspectiveCamera(30,W/H,0.05,20);const D=Math.max(sz.y,sz.x)*2.6;cam.position.set(Math.sin(ang)*D,c.y+0.05,Math.cos(ang)*D);cam.lookAt(c.x,c.y,c.z);k.target.position.copy(c);f.target.position.copy(c);
+r.render(s,cam);document.title='ok';console.log('centro',c.toArray().map(v=>v.toFixed(3)).join(','));
+</script>
