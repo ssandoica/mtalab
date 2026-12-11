@@ -64,7 +64,15 @@ export const FOCOS = {
   par: { nombre: 'PAR', carro: false, lamparas: { estrecha: 12, media: 24, ancha: 50 }, campoSobreHaz: 1.5, apertura: 0.2, flujo: 15000, palas: false },
   recorte: { nombre: 'Recorte (perfil)', carro: false, beam: [26, 26], campoSobreHaz: 1.1, enfoque: [1.04, 1.5], apertura: 0.15, flujo: 10000, palas: false, cuchillas: true },
   butanito: { nombre: 'Butanito (cuarzo)', carro: false, beam: [50, 50], campoSobreHaz: 1.9, apertura: 0.12, flujo: 14000, palas: true },
-  panel: { nombre: 'Panel LED', carro: false, extensa: true, ancho: 0.6, alto: 0.3, flujo: 8000, palas: true }
+  panel: { nombre: 'Panel LED', carro: false, extensa: true, ancho: 0.6, alto: 0.3, flujo: 8000, palas: true },
+  hmi: { nombre:'HMI Fresnel', carro:true, beam:[12,55], campoSobreHaz:1.55, apertura:.22, flujo:24000, palas:true, cctFija:5600 },
+  hmipar: { nombre:'HMI PAR', carro:false, lamparas:{estrecha:12,media:28,ancha:55}, campoSobreHaz:1.5, apertura:.25, flujo:26000, palas:false, cctFija:5600 },
+  pallas: { nombre:'Pallas (luz extensiva)', carro:false, beam:[75,75], campoSobreHaz:1.5, apertura:.32, flujo:15000, palas:true, angular:[90,65,0] },
+  panorama: { nombre:'Panorama simétrico', carro:false, beam:[85,85], campoSobreHaz:1.5, apertura:.3, flujo:12000, palas:false, angular:[100,65,0] },
+  panoramaSuelo: { nombre:'Panorama asimétrico · suelo', carro:false, beam:[70,70], campoSobreHaz:1.5, apertura:.3, flujo:12000, palas:false, angular:[100,60,30] },
+  panoramaTecho: { nombre:'Panorama asimétrico · techo', carro:false, beam:[70,70], campoSobreHaz:1.5, apertura:.3, flujo:12000, palas:false, angular:[100,60,-30] },
+  tuboLed: { nombre:'Tubo LED', carro:false, extensa:true, ancho:1.2, alto:.06, flujo:3000, palas:false },
+  fluorescente: { nombre:'Pantalla fluorescente', carro:false, extensa:true, ancho:1.2, alto:.35, flujo:6500, palas:false, cctFija:5600 }
 };
 export const DIFUSORES = {
   gasa: { nombre: 'Gasa', transmision: 0.8, dispersion: 0.4 },
@@ -104,7 +112,7 @@ export const FILTROS = {
   cian: { nombre: 'Cian', tipo: 'color', rgb: [0.05, 0.8, 0.85] }
 };
 // Temperatura de la fuente: halógenas a 3200 K fijas; el panel LED se regula entre 2700 y 6500 K (rango didáctico).
-export function cctFuente(f) { return FOCOS[f.tipo]?.extensa ? clamp(f.cct ?? 5600, 2700, 6500) : 3200 }
+export function cctFuente(f) { return FOCOS[f.tipo]?.cctFija ?? (FOCOS[f.tipo]?.extensa ? clamp(f.cct ?? 5600, 2700, 6500) : 3200) }
 export function cctEfectiva(f) { const F = FILTROS[f.filtro], K = cctFuente(f); return F?.tipo === 'ct' ? 1e6 / (1e6 / K + F.mired) : K }
 // Transmisión luminosa del filtro (0-1). No cambia el ángulo ni la forma del haz.
 export function transmisionFiltro(f) {
@@ -121,7 +129,7 @@ export function colorLuz(f) {
 // Accesorios que admite cada luminaria en el laboratorio (nivel básico: solo los que tienen efecto en el modelo).
 export const ACCESORIOS = {
   fresnel: ['gasa', 'seda', 'snoot'], pc: ['gasa', 'seda', 'snoot'], par: ['gasa', 'seda'],
-  recorte: ['gasa', 'seda'], butanito: ['gasa', 'seda'], panel: []
+  recorte: ['gasa', 'seda'], butanito: ['gasa', 'seda'], panel: [], hmi:['gasa','seda','snoot'], hmipar:['gasa','seda'], pallas:['gasa','seda'], panorama:[], panoramaSuelo:[], panoramaTecho:[], tuboLed:[], fluorescente:[]
 };
 export function admite(tipo, accesorio) { return (ACCESORIOS[tipo] || []).includes(accesorio) }
 function modificadorActivo(f) { const m = f.modificador; return m && admite(f.tipo, m.tipo) ? m : null }
@@ -157,7 +165,7 @@ function perfilSin(f) {
   const cat = FOCOS[f.tipo]; if (!cat) throw new RangeError('Luminaria desconocida: ' + f.tipo);
   if (cat.extensa) return { lambertiana: true, beamDeg: 120, fieldDeg: 2 * deg(Math.acos(0.1)), n: null };
   let beam;
-  if (f.tipo === 'par') { beam = cat.lamparas[f.lampara || 'media']; if (!beam) throw new RangeError('Lámpara PAR desconocida') }
+  if (cat.lamparas) { beam = cat.lamparas[f.lampara || 'media']; if (!beam) throw new RangeError('Lámpara PAR desconocida') }
   else { const c = cat.carro ? clamp(f.carro ?? 0.5, 0, 1) : 0; beam = cat.beam[0] + (cat.beam[1] - cat.beam[0]) * c }
   let ratio = cat.campoSobreHaz;
   if (f.tipo === 'recorte') ratio = cat.enfoque[0] + (cat.enfoque[1] - cat.enfoque[0]) * clamp(f.enfoque ?? 0, 0, 1);
@@ -177,7 +185,9 @@ export function flujoEfectivo(f) { return FOCOS[f.tipo].flujo * clamp((f.nivel ?
 // Intensidad de pico en cd: conserva el flujo al cambiar el ángulo.
 // Panel (lambertiano): intensidad en el eje vista de lejos, I(0) = Φ/π.
 export function intensidadPico(f) { return recordar(f, 'pico', () => picoSin(f)) }
-function picoSin(f) { const p = perfil(f); return p.lambertiana ? flujoEfectivo(f) / Math.PI : flujoEfectivo(f) / integralForma(p) }
+function formaAngular(cat, h, v) { const [bh,bv,despl]=cat.angular; return Math.exp(-LN2*((h/(bh/2))**2+((v-despl)/(bv/2))**2)) }
+function integralAngular(cat) { const key='angular:'+cat.angular.join(','); if(normCache.has(key)) return normCache.get(key); let sum=0; const N=90,M=180,dt=Math.PI/2/N,dp=2*Math.PI/M; for(let i=0;i<N;i++){const t=(i+.5)*dt, z=Math.cos(t), st=Math.sin(t); for(let j=0;j<M;j++){const p=(j+.5)*dp; sum+=formaAngular(cat,deg(Math.atan2(st*Math.cos(p),z)),deg(Math.atan2(st*Math.sin(p),z)))*st*dt*dp}} normCache.set(key,sum);return sum }
+function picoSin(f) { const cat=FOCOS[f.tipo]; if(cat.angular) return flujoEfectivo(f)/integralAngular(cat); const p = perfil(f); return p.lambertiana ? flujoEfectivo(f) / Math.PI : flujoEfectivo(f) / integralForma(p) }
 
 // ---------- marco local de la luminaria ----------
 export function marco(f) { return recordar(f, 'marco', () => marcoSin(f)) }
@@ -206,6 +216,7 @@ export function intensidad(f, d) {
   const theta = Math.acos(clamp(ca, -1, 1));
   let I = intensidadPico(f) * forma(p, theta);
   const ph = deg(Math.atan2(dot(d, r), ca)), pv = deg(Math.atan2(dot(d, u), ca));
+  if(cat.angular) I=intensidadPico(f)*formaAngular(cat,ph,pv);
   if (cat.palas && f.palas) {
     const ancho = deg(Math.atan(cat.apertura ? cat.apertura / (PALA_LARGO + 0.1) : 0.5)); // borde blando: palas pegadas a una fuente grande
     const P = f.palas;
@@ -447,13 +458,13 @@ function relaciones(estado, Ec, Es) {
 // 'nominal' = solo la óptica (beam y field no cambian con palas, diap. 24).
 // 'efectiva' = con palas, cuchillas y snoot, en el plano horizontal o vertical de la luminaria, relativa al pico nominal.
 export function curvaPerfil(f, plano = 'horizontal', pasos = 121, D = 3) {
-  const p = perfil(f), maxDeg = Math.min(90, Math.max(30, p.fieldDeg / 2 + 10)), out = [];
+  const p = perfil(f), maxDeg = FOCOS[f.tipo].angular ? 90 : Math.min(90, Math.max(30, p.fieldDeg / 2 + 10)), out = [];
   const g = { ...f, pos: [0, 0, 0], apunta: [0, 0, 1], nivel: 100, encendida: true };
-  const ref = intensidadEfectiva({ ...g, palas: null, cuchillas: null, modificador: null }, [0, 0, 1], D) || 1;
+  const cat=FOCOS[f.tipo]; const ref = (cat.angular ? intensidadPico(g) : intensidadEfectiva({ ...g, palas: null, cuchillas: null, modificador: null }, [0, 0, 1], D)) || 1;
   const { r, u } = marco(g), eje = plano === 'vertical' ? u : r;
   for (let i = 0; i < pasos; i++) {
     const t = -maxDeg + 2 * maxDeg * i / (pasos - 1), d = add(mul([0, 0, 1], Math.cos(rad(t))), mul(eje, Math.sin(rad(t))));
-    out.push([t, forma(p, Math.abs(rad(t))), intensidadEfectiva(g, d, D) / ref]);
+    out.push([t, cat.angular ? formaAngular(cat,plano==='vertical'?0:t,plano==='vertical'?t:0) : forma(p, Math.abs(rad(t))), intensidadEfectiva(g, d, D) / ref]);
   }
   return { plano, beamDeg: p.beamDeg, fieldDeg: p.fieldDeg, maxDeg, distancia: D, columnas: ['angulo', 'nominal', 'efectiva'], puntos: out };
 }
