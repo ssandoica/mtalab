@@ -8,8 +8,7 @@ Versión glTF 1K, sin modificar.
 |---|---|---|---|
 | marble_bust_01 | Marble Bust 01 | Rico Cilliers | https://polyhaven.com/a/marble_bust_01 |
 | lion_head | Lion Head | Tina | https://polyhaven.com/a/lion_head |
-| bull_head | Bull Head | Tina | https://polyhaven.com/a/bull_head |
 
-marble_bust_01 lo descargó Sergio de polyhaven.com. Los otros dos salen de la copia CC0 de
-github.com/zuujis-cc0/polyhaven-models-decor-and-art; sus SHA-256 coinciden con el manifiesto de esa copia,
+marble_bust_01 lo descargó Sergio de polyhaven.com. El león sale de la copia CC0 de
+github.com/zuujis-cc0/polyhaven-models-decor-and-art; su SHA-256 coincide con el manifiesto de esa copia,
 y el .bin del busto de mármol es idéntico byte a byte al descargado de Poly Haven.
