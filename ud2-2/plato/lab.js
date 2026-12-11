@@ -2,6 +2,7 @@
 // export montar(host) → ctl. La página lo carga con import() al abrir su hash, como propagacion/lab.js en SoundLab.
 import * as F from './fisica.js';
 import { PAPEL } from './atrezo.js';
+import * as G from './grupo.js';
 import { crearPlato, MODELOS, MATERIALES, FONDOS, numeroF, luxCorrecto, CAMARA } from './escena.js';
 
 const css = new URL('./plato.css', import.meta.url).href;
@@ -38,7 +39,7 @@ function estadoBase(completo = false) {
   e.luminarias.find(l => l.id === 'relleno').nivel = 50;
   for (const f of e.luminarias) { f.cct = f.tipo === 'panel' ? 3200 : null; f.filtro = null; f.gobo = null; f.iris = 0 }
   if (!completo) e.luminarias = e.luminarias.filter(f => f.id === 'clave');
-  e.modelo = 'marble_bust_01'; e.material = 'original'; e.fondo = 'blanco'; e.colocacionSujeto = { lateral: 0, distanciaFondo: -PAPEL.zPared }; e.giroSujeto = 0; e.camara = { diafragma: 4, ev: 0, iso: CAMARA.iso, t: CAMARA.t, balance: 3200 };
+  e.modelo = 'marble_bust_01'; e.material = 'original'; e.fondo = 'blanco'; e.colocacionSujeto = { lateral: 0, distanciaFondo: -PAPEL.zPared }; e.giroSujeto = 0; e.separacionGrupo = 1; e.camara = { diafragma: 4, ev: 0, iso: CAMARA.iso, t: CAMARA.t, balance: 3200 };
   return e;
 }
 // Colocación alrededor del sujeto: azimut (0 = desde cámara, + hacia la derecha de la imagen), distancia horizontal y altura.
@@ -76,6 +77,7 @@ export function montar(host) {
      <div class="pl-row pl-ancho"><span>Lateral</span><input type="range" data-s="lateral" min="-1.2" max="1.2" step="0.05"><output></output></div>
      <div class="pl-row pl-ancho"><span>Giro</span><input type="range" data-giro min="-180" max="180" step="1" aria-label="Giro del sujeto"><output></output></div>
      <button type="button" class="pl-ancho" data-giro-original>Orientación original</button>
+     <div class="pl-row pl-ancho" data-solo="personas"><span>Separación</span><input type="range" data-sep min="0.6" max="2" step="0.05" aria-label="Separación entre personas"><output></output></div>
      <p class="pl-note pl-ancho">El giro solo mueve el sujeto: las luces se quedan donde están. Las luces y el rebote se mueven con el busto al desplazarlo. El fotómetro no cuenta la luz que rebota en el fondo.</p></div>
     <div class="pl-block"><h3>Luminaria</h3>
      <div class="pl-seg pl-tabs" role="group" aria-label="Luminaria">${Object.entries(ETIQ).map(([k, n]) => `<button data-lum="${k}" aria-pressed="${k === 'clave'}">${n}</button>`).join('')}</div>
@@ -111,6 +113,8 @@ export function montar(host) {
      <label class="pl-sel">Dónde <select data-m="punto"><option value="sujeto">Cara, hacia cámara</option><option value="izquierda">Mejilla izquierda</option><option value="derecha">Mejilla derecha</option></select></label>
      <div class="pl-lcd"><b data-o="f">—</b><small data-o="lux">— lx</small></div>
      <div class="pl-ratio" data-o="ratio"></div>
+     <div class="pl-grupo" data-solo="personas"><table data-o="grupo"></table><p class="pl-note" data-o="uniformidad"></p>
+      <p class="pl-note">Cada persona se mide delante de su cara, mirando hacia donde mira. La física no calcula las sombras que unas personas hacen sobre otras: la imagen sí las muestra. «Uniforme» (hasta 1/3 de paso) y «aceptable» (hasta 1 paso) son criterios de clase, no una norma.</p></div>
      <p class="pl-note">Calibración didáctica: ISO 100, 1/50 s, C = 250 (receptor plano). Valores de modelo, no de focos reales.</p></div>
     <div class="pl-block"><h3>Rebote y ambiente</h3>
      <label class="pl-sel">Rebote <select data-k="rebote"><option value="">Ninguno</option><option value="blanco">Blanco</option><option value="plata">Plateado</option><option value="oro">Dorado</option></select></label>
@@ -174,13 +178,15 @@ export function montar(host) {
   // Mueve busto y peana. Las luces y el rebote conservan su colocación respecto al busto.
   function moverSujeto(prev, recolocarLuces = true) {
     const cs = estado.colocacionSujeto, x = cs.lateral, z = PAPEL.zPared + cs.distanciaFondo, dx = cs.lateral - prev.lateral, dz = cs.distanciaFondo - prev.distanciaFondo;
-    if (v) { v.moverSujeto(x, z); if (v.sujeto.centro && estado.geometria) estado.geometria = clon({ centro: v.sujeto.centro, puntos: v.sujeto.puntos }) }
+    if (v) { v.moverSujeto(x, z); if (v.sujeto.centro && estado.geometria) estado.geometria = geoSujeto() }
     else if (estado.geometria && (dx || dz)) { const mv = p => { p[0] += dx; p[2] += dz }; mv(estado.geometria.centro); for (const q of Object.values(estado.geometria.puntos || {})) mv(q.pos) }
     if (recolocarLuces) recolocar();
   }
   // Gira el sujeto sobre el eje de la peana. No se recolocan las luces: el centro no cambia.
+  // Geometría del sujeto que pasa al estado: centro, puntos de medida y, con personas, la lista de caras.
+  function geoSujeto() { return clon({ centro: v.sujeto.centro, puntos: v.sujeto.puntos, personas: v.sujeto.personas || null }) }
   function girarSujeto() {
-    if (v) { v.girarSujeto(estado.giroSujeto); if (v.sujeto.centro && estado.geometria) estado.geometria = clon({ centro: v.sujeto.centro, puntos: v.sujeto.puntos }) }
+    if (v) { v.girarSujeto(estado.giroSujeto); if (v.sujeto.centro && estado.geometria) estado.geometria = geoSujeto() }
   }
   function recolocar() { colocarRebote(); for (const f of estado.luminarias) aplicarColocacion(f, centro(), col.get(f.id)) }
   function emitir() { const m = ctl.getMetrics(); for (const fn of oyentes) try { fn(ctl.getState(), m) } catch (e) { console.error(e) } }
@@ -194,6 +200,10 @@ export function montar(host) {
     $('[data-o=f]').textContent = L.texto; $('[data-o=lux]').textContent = E > 0 && E < 1 ? '<1 lx' : fmt(E) + ' lx';
     const r = F.metricas(estado).relacion, q = x => x.valor == null ? (x.estado === 'sin lectura' ? 'sin lectura' : 'falta luz') : fmt(x.valor, 2) + ':1 · ' + fmt(x.pasos, 2) + ' pasos';
     $('[data-o=ratio]').innerHTML = `<span title="Cada luz medida sola en la cara">Clave/relleno</span><b>${q(r.fuentes)}</b><span title="(clave + relleno + ambiente) / (relleno + ambiente)">ASC</span><b>${q(r.asc)}</b><span title="Mejilla iluminada / mejilla en sombra">Mejillas</span><b>${q(r.mejillas)}</b>`;
+    { const pers = estado.geometria?.personas; if (pers?.length) {
+      const r2 = G.medirPersonas(estado, pers, medida.fuente), u = r2.resumen, p2 = x => x == null ? '—' : fmt(x, 2);
+      $('[data-o=grupo]').innerHTML = '<tr><th>Persona</th><th>lx</th><th>f</th><th>bajo la máx.</th></tr>' + r2.lecturas.map(l => `<tr><td>${l.nombre}</td><td>${l.lux > 0 && l.lux < 1 ? '<1' : fmt(l.lux)}</td><td>${l.N ? lecturaF(l.lux).texto : '—'}</td><td>${l.pasosBajoMax == null ? '—' : p2(l.pasosBajoMax) + ' pasos'}</td></tr>`).join('');
+      $('[data-o=uniformidad]').textContent = u.pasos == null ? 'Uniformidad: ' + u.estado + '.' : `Uniformidad: ${u.estado}. Máxima/mínima ${p2(u.relacion)}:1 (${p2(u.pasos)} pasos); mínima/media ${p2(u.minSobreMedia)}.` } }
     $('.pl-live').innerHTML = `<b>${L.texto}</b> · ${$('[data-o=lux]').textContent}<br>K/F ${r.fuentes.valor == null ? '—' : fmt(r.fuentes.valor, 2) + ':1'}`;
     const ok = luxCorrecto(estado.camara.diafragma) / 2 ** estado.camara.ev;
     $('.pl-hud').textContent = `Cámara f/${String(estado.camara.diafragma).replace('.', ',')}${estado.camara.ev ? ' ' + (estado.camara.ev > 0 ? '+' : '') + fmt(estado.camara.ev, 1) + ' EV' : ''} → ${fmt(ok)} lx dan gris medio` + (v?.vista === 'plato' ? ' · luz de trabajo solo en esta vista' : '') + (cargando ? ' · cargando modelo…' : '');
@@ -216,12 +226,16 @@ export function montar(host) {
     $('[data-o=color]').textContent = `Luz: ${fmt(F.cctEfectiva(f), 0)} K` + (f.filtro ? ` · el filtro deja pasar el ${fmt(100 * F.transmisionFiltro(f))} % de la luz` : '');
     $('[data-k=balance]').value = String(estado.camara.balance);
     const rb = estado.rebotes[0]; if (rb?.colocacion) { set('[data-rb=azimut]', rb.colocacion.azimut, fmt(rb.colocacion.azimut) + '°'); set('[data-rb=distancia]', rb.colocacion.distancia, fmt(rb.colocacion.distancia, 2) + ' m') }
-    const vis = { rebote: !!rb?.activo, cct: !!cat.extensa && !cat.cctFija, halogena: !cat.extensa || !!cat.cctFija, carro: cat.carro, lampara: !!cat.lamparas, enfoque: f.tipo === 'recorte', palas: !!cat.palas, cuchillas: !!cat.cuchillas, accesorio: opts.length > 1, gobo: !!f.gobo, fondoColor: !FONDOS[estado.fondo] };
+    const vis = { rebote: !!rb?.activo, cct: !!cat.extensa && !cat.cctFija, halogena: !cat.extensa || !!cat.cctFija, carro: cat.carro, lampara: !!cat.lamparas, enfoque: f.tipo === 'recorte', palas: !!cat.palas, cuchillas: !!cat.cuchillas, accesorio: opts.length > 1, gobo: !!f.gobo, fondoColor: !FONDOS[estado.fondo], personas: !!estado.geometria?.personas?.length };
     $('[data-o=cctFija]').textContent = 'Temperatura nominal fija: ' + (cat.cctFija || 3200) + ' K';
     for (const el of $$('[data-solo]')) el.hidden = !vis[el.dataset.solo];
     $$('[data-lum]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lum === sel)));
     $('[data-k=modelo]').value = estado.modelo; $('[data-k=material]').value = estado.material; $('[data-k=fondo]').value = FONDOS[estado.fondo] ? estado.fondo : 'otro'; if (!FONDOS[estado.fondo]) $('[data-k=fondoColor]').value = estado.fondo;
-    set('[data-giro]', estado.giroSujeto || 0, fmt(estado.giroSujeto || 0) + '°');
+    set('[data-giro]', estado.giroSujeto || 0, fmt(estado.giroSujeto || 0) + '°'); set('[data-sep]', estado.separacionGrupo, '×' + fmt(estado.separacionGrupo, 2));
+    { const sp = $('[data-m=punto]'), pers = estado.geometria?.personas || [], firma = pers.map(p => p.id + p.nombre).join('|');
+      if (sp.dataset.firma !== firma) { const val = sp.value; sp.querySelectorAll('[data-persona]').forEach(o => o.remove());
+        for (const p of pers) { const o = new Option(p.nombre, p.id); o.dataset.persona = ''; sp.add(o) }
+        sp.dataset.firma = firma; sp.value = [...sp.options].some(o => o.value === val) ? val : 'sujeto'; if (sp.value !== medida.punto) medida.punto = sp.value } }
     { const cs = estado.colocacionSujeto; set('[data-s=distanciaFondo]', cs.distanciaFondo, fmt(cs.distanciaFondo, 2) + ' m'); set('[data-s=lateral]', cs.lateral, fmt(cs.lateral, 2) + ' m'); set('[data-f=goboGiro]', f.goboGiro || 0, fmt(f.goboGiro || 0) + '°'); set('[data-f=iris]', f.iris || 0, f.iris ? 'cierra ' + fmt(f.iris * 100) + ' %' : 'abierto') } $('[data-f=gobo]').value = f.gobo || '';
     $('[data-k=rebote]').value = estado.rebotes[0]?.activo ? estado.rebotes[0].tipo : ''; set('[data-k=ambiente]', estado.ambiente || 0, fmt(estado.ambiente || 0) + ' lx');
     $('[data-k=diafragma]').value = String(estado.camara.diafragma); set('[data-k=ev]', estado.camara.ev, (estado.camara.ev > 0 ? '+' : '') + fmt(estado.camara.ev, 1) + ' EV');
@@ -248,7 +262,7 @@ export function montar(host) {
       if (!v) { estado.modelo = id; return }
       let e; try { e = await v.sujeto.cargar(id) } catch (err) { if (gen === genModelo && vivo) { cargando = false; $('.pl-hud').textContent = 'No se ha podido cargar el modelo. Vuelve a elegirlo para reintentar.' } throw err }
       if (!e || gen !== genModelo || !vivo) return;
-      estado.modelo = id; estado.geometria = { centro: v.sujeto.centro, puntos: v.sujeto.puntos }; v.sujeto.ponerMaterial(estado.material);
+      estado.modelo = id; estado.geometria = geoSujeto(); v.sujeto.ponerMaterial(estado.material);
       recolocar(); v.ponerVista(v.vista); cargando = false; pintar(); emitir();
     })();
     listo = p.catch(() => {}); return p;
@@ -263,6 +277,7 @@ export function montar(host) {
     else if (d.f === 'enfoque') f.enfoque = +t.value;
     else if (d.f === 'goboGiro') f.goboGiro = +t.value;
     else if (d.f === 'iris') f.iris = +t.value;
+    else if ('sep' in d) { estado.separacionGrupo = +t.value; if (v) { v.sujeto.separar(estado.separacionGrupo); if (v.sujeto.centro && estado.geometria) estado.geometria = geoSujeto() } }
     else if ('giro' in d) { estado.giroSujeto = +t.value; girarSujeto() }
     else if (d.s) { const prev = { ...estado.colocacionSujeto }; estado.colocacionSujeto[d.s] = +t.value; moverSujeto(prev) }
     else if (d.f === 'cct') f.cct = +t.value;
@@ -322,6 +337,7 @@ export function montar(host) {
       if (p.camara) { if ('balance' in p.camara) { if (![3200, 5600].includes(+p.camara.balance)) throw new RangeError('Balance: 3200 o 5600'); cand.camara.balance = +p.camara.balance } if ('diafragma' in p.camara) cand.camara.diafragma = num(p.camara.diafragma, 1, 64, 'diafragma'); if ('ev' in p.camara) cand.camara.ev = num(p.camara.ev, -3, 3, 'ev') }
       if ('material' in p) { if (!MATERIALES[p.material]) throw new RangeError('Material desconocido: ' + p.material); cand.material = p.material }
       if ('fondo' in p) { if (!FONDOS[p.fondo] && !/^#[0-9a-f]{6}$/i.test(p.fondo)) throw new RangeError('Fondo: ' + Object.keys(FONDOS).join(', ') + ' o un color #rrggbb'); cand.fondo = p.fondo }
+      if ('separacionGrupo' in p) cand.separacionGrupo = num(p.separacionGrupo, 0.6, 2, 'separacionGrupo');
       if ('giroSujeto' in p) cand.giroSujeto = num(p.giroSujeto, -180, 180, 'giroSujeto');
       if (p.colocacionSujeto) { const cs = p.colocacionSujeto; cand.colocacionSujeto = { lateral: 'lateral' in cs ? num(cs.lateral, -1.2, 1.2, 'lateral') : cand.colocacionSujeto.lateral, distanciaFondo: 'distanciaFondo' in cs ? num(cs.distanciaFondo, 1, 3.8, 'distanciaFondo') : cand.colocacionSujeto.distanciaFondo } }
       if ('modelo' in p && !MODELOS[p.modelo]) throw new RangeError('Modelo desconocido: ' + p.modelo);
@@ -354,13 +370,13 @@ export function montar(host) {
         if (q.pos || q.apunta) colCand.set(f.id, colocacionDe(f, cand.geometria?.centro || F.SUJETO.centro));
       }
       for (const q of p.rebotes || []) { const r = cand.rebotes.find(x => x.id === q.id); if (!r) throw new RangeError('Rebote desconocido: ' + q.id); if ('tipo' in q && !F.REBOTES[q.tipo]) throw new RangeError('Tipo de rebote no válido'); if ('tipo' in q) r.tipo = q.tipo; if ('activo' in q) { if (q.activo && !r.activo) r.colocacion = null; r.activo = !!q.activo } if (q.colocacion) r.colocacion = { azimut: num(q.colocacion.azimut ?? r.colocacion?.azimut ?? 45, -180, 180, 'azimut'), distancia: num(q.colocacion.distancia ?? r.colocacion?.distancia ?? 0.9, 0.4, 3, 'distancia') } }
-      const prevS = { ...estado.colocacionSujeto }, giroAntes = estado.giroSujeto; estado = cand; for (const [k, v2] of colCand) col.set(k, v2); moverSujeto(prevS, !!p.colocacionSujeto); if (estado.giroSujeto !== giroAntes) girarSujeto(); colocarRebote();
+      const prevS = { ...estado.colocacionSujeto }, giroAntes = estado.giroSujeto; estado = cand; for (const [k, v2] of colCand) col.set(k, v2); moverSujeto(prevS, !!p.colocacionSujeto); if (estado.giroSujeto !== giroAntes) girarSujeto(); if (v && v.sujeto.separacion !== estado.separacionGrupo) { v.sujeto.separar(estado.separacionGrupo); if (v.sujeto.centro && estado.geometria) estado.geometria = geoSujeto() } colocarRebote();
       if (p.material) v?.sujeto.ponerMaterial(p.material);
       v?.fondo(estado.fondo);
       if (p.modelo && p.modelo !== estado.modelo) ponerModelo(p.modelo).catch(() => {});
       cambio(); return clon(estado);
     },
-    reset() { estado = estadoBase(); siguienteLum = 1; medida.fuente = 'todas'; v?.girarSujeto(0); v?.moverSujeto(0, PAPEL.zPared + estado.colocacionSujeto.distanciaFondo); if (v?.sujeto.centro) estado.geometria = clon({ centro: v.sujeto.centro, puntos: v.sujeto.puntos }); col.clear(); for (const f of estado.luminarias) col.set(f.id, colocacionDe(f, F.SUJETO.centro)); sel = 'clave'; v?.sujeto.ponerMaterial('original'); v?.fondo('blanco'); ponerModelo(estado.modelo).catch(() => {}); pintar(); return clon(estado) },
+    reset() { estado = estadoBase(); siguienteLum = 1; medida.fuente = 'todas'; v?.girarSujeto(0); v?.sujeto.separar(1); v?.moverSujeto(0, PAPEL.zPared + estado.colocacionSujeto.distanciaFondo); if (v?.sujeto.centro) estado.geometria = geoSujeto(); col.clear(); for (const f of estado.luminarias) col.set(f.id, colocacionDe(f, F.SUJETO.centro)); sel = 'clave'; v?.sujeto.ponerMaterial('original'); v?.fondo('blanco'); ponerModelo(estado.modelo).catch(() => {}); pintar(); return clon(estado) },
     encender(id, on) { const f = lum(id); if (!f) throw new RangeError('Fuente desconocida: ' + id); f.encendida = !!on; cambio() },
     medir: (punto = 'sujeto', fuente = 'todas') => F.medir(estado, punto, fuente),
     lecturaF: E => lecturaF(E),

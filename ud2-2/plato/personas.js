@@ -46,12 +46,15 @@ export function posar(obj, postura) {
   const sentado = postura === 'sentado';
   for (const s of ['L', 'R']) {
     const k = s === 'L' ? 1 : -1;
-    if (sentado) {
-      girar(obj, `Bip01_${s}_UpperArm`, [0, 1, 0], 66 * k); girar(obj, `Bip01_${s}_UpperArm`, [0, 0, 1], -12); girar(obj, `Bip01_${s}_Forearm`, [0, 0, 1], -48);
+    // Clavícula algo bajada: sin ella el brazo se mete en el torso al bajarlo desde la pose en T.
+    girar(obj, `Bip01_${s}_Clavicle`, [0, 0, 1], sentado ? -12 : -10);
+    if (sentado) { // manos apoyadas en los muslos
+      girar(obj, `Bip01_${s}_UpperArm`, [0, 1, 0], 66 * k); girar(obj, `Bip01_${s}_UpperArm`, [0, 0, 1], -24); girar(obj, `Bip01_${s}_UpperArm`, [1, 0, 0], -55 * k);
+      girar(obj, `Bip01_${s}_Forearm`, [0, 0, 1], -28); girar(obj, `Bip01_${s}_Forearm`, [1, 0, 0], 45 * k);
       girar(obj, `Bip01_${s}_Thigh`, [0, 0, 1], 88); girar(obj, `Bip01_${s}_Thigh`, [0, 1, 0], -6 * k); girar(obj, `Bip01_${s}_Calf`, [0, 0, 1], -86);
-    } else {
-      girar(obj, `Bip01_${s}_UpperArm`, [0, 1, 0], 72 * k); girar(obj, `Bip01_${s}_UpperArm`, [0, 0, 1], -12); girar(obj, `Bip01_${s}_UpperArm`, [1, 0, 0], -60 * k);
-      girar(obj, `Bip01_${s}_Forearm`, [0, 0, 1], -10); girar(obj, `Bip01_${s}_Thigh`, [0, 1, 0], -2 * k);
+    } else { // brazos caídos a los lados con algo de aire bajo la axila, palmas hacia los muslos
+      girar(obj, `Bip01_${s}_UpperArm`, [0, 1, 0], 54 * k); girar(obj, `Bip01_${s}_UpperArm`, [0, 0, 1], -6); girar(obj, `Bip01_${s}_UpperArm`, [1, 0, 0], -60 * k);
+      girar(obj, `Bip01_${s}_Forearm`, [0, 0, 1], -12); girar(obj, `Bip01_${s}_Forearm`, [1, 0, 0], 50 * k); girar(obj, `Bip01_${s}_Thigh`, [0, 1, 0], -2 * k);
     }
   }
   obj.userData.postura = sentado ? 'sentado' : 'pie';
@@ -124,7 +127,7 @@ export async function montarDisposicion(escena, nombre, centro = [0, 0, 0], opci
   for (const m of lista) if (!PERSONAS[m.persona]) throw new RangeError('Persona desconocida: ' + m.persona);
   const raiz = new T.Group(); raiz.name = 'personas:' + nombre;
   raiz.position.set(centro[0], 0, centro[2]); raiz.rotation.y = rad(opciones.giro || 0);
-  const sep = opciones.separacion ?? 1;
+  let sep = opciones.separacion ?? 1;
   const objs = await Promise.all(lista.map(m => cargarArchivo(m.persona)));
   const miembros = lista.map((m, i) => {
     const obj = objs[i];
@@ -143,6 +146,11 @@ export async function montarDisposicion(escena, nombre, centro = [0, 0, 0], opci
       raiz.remove(mi.cuerpo); mi.cuerpo.traverse(c => { if (c.isMesh && c.parent?.name === 'silla') c.geometry.dispose() });
       mi.cuerpo = colocar(raiz, mi.obj, { ...mi.datos, x: mi.datos.x * sep, z: mi.datos.z * sep }, [0, 0, 0]);
       raiz.updateMatrixWorld(true);
+    },
+    // Cambia la separación de todo el grupo (factor sobre las distancias de la disposición) sin recargar.
+    separar(s) {
+      sep = Math.max(0.5, Math.min(2.5, +s || 1));
+      for (let i = 0; i < miembros.length; i++) g.ajustar(i, {});
     },
     estado: () => ({ nombre, separacion: sep, giro: opciones.giro || 0, miembros: miembros.map(m => ({ ...m.datos })) }),
     quitar() { escena.remove(raiz); raiz.traverse(c => { if (c.isMesh) { c.geometry.dispose(); for (const mt of [].concat(c.material)) { for (const k of ['map', 'normalMap']) mt[k]?.dispose(); if (!Object.values(MAT).includes(mt)) mt.dispose() } } }) },
