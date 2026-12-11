@@ -242,7 +242,11 @@ class Sujeto {
     if (puntos.sujeto) puntos.sujeto.normal = [0, 0, 1]; // fotómetro incidente mirando a cámara (aunque el sujeto esté girado)
     this.centro = centro.toArray(); this.puntos = puntos; this.personas = null; this.v.centro = this.centro;
     this.medio = box.getCenter(new T.Vector3());
-    this.alto = size.y; this.ancho = Math.max(size.x, size.z * 0.6); this.cara = centro.clone();
+    this.alto = size.y; this.ancho = size.x; this.caja = box.clone();
+    this.cara = centro.clone();
+    // La cabeza del velociraptor está desplazada del eje de apoyo. Estimar su centro con la banda superior de la geometría.
+    if(this.id==='velociraptor') { const cabeza=new T.Box3(), p=new T.Vector3(), limite=box.min.y+size.y*.86; e.obj.traverse(o=>{if(!o.isMesh)return;const a=o.geometry.attributes.position;if(!a)return;for(let i=0;i<a.count;i++){p.fromBufferAttribute(a,i).applyMatrix4(o.matrixWorld);if(p.y>=limite)cabeza.expandByPoint(p)}});if(!cabeza.isEmpty())this.cara=cabeza.getCenter(new T.Vector3()); }
+    this.caraEncuadre = this.id==='velociraptor' ? Math.max(.30,size.y*.55) : size.y*.45;
   }
   // Personas: un punto delante de cada cara (mirando hacia donde mira la persona). La persona más cercana al eje
   // hace de «sujeto» para el fotómetro, las relaciones y los retos; sus mejillas son los puntos izquierda/derecha.
@@ -259,7 +263,7 @@ class Sujeto {
     const yc = lista.reduce((a, p) => a + p.punto.pos[1], 0) / lista.length;
     const box = new T.Box3().setFromObject(e.obj, true), size = box.getSize(new T.Vector3());
     this.centro = [eje.x, yc, eje.z]; this.puntos = puntos; this.personas = lista; this.v.centro = this.centro;
-    this.medio = box.getCenter(new T.Vector3()); this.alto = size.y; this.ancho = Math.max(size.x, size.z * 0.6);
+    this.medio = box.getCenter(new T.Vector3()); this.alto = size.y; this.ancho = size.x; this.caja = box.clone(); this.caraEncuadre=.5;
     this.cara = new T.Vector3(...pc.pos);
   }
   // Separación del grupo (factor sobre las distancias de la disposición).
@@ -307,14 +311,14 @@ export function crearPlato(host) {
   const v = { renderer, scene, camera, controls, luminarias: new Map(), vista: 'plato', haces: false, necesita: true, diafragma: 4, ev: 0, centro: F.SUJETO.centro.slice(), ganancias: [1, 1, 1] };
   // Balance de blancos de la cámara: ganancias por canal (verde = 1) para que una fuente a esa temperatura salga neutra.
   v.fondo = k => { const c = FONDOS[k]?.color || (/^#[0-9a-f]{6}$/i.test(k) ? k : null); if (!c) return; const m = materiales().papel; m.color.set(c); v.necesita = true };
-  v.girarSujeto = g => v.sujeto.girar(g);
+  v.girarSujeto = g => { v.sujeto.girar(g); if(v.vista!=='plato')v.ponerVista(v.vista); };
   v.moverSujeto = (x, z) => {
     const s = v.sujeto, dx = x - s.grupo.position.x, dz = z - s.grupo.position.z; if (!dx && !dz) return;
     s.grupo.position.set(x, 0, z); isla.position.set(x, 0, z); s.grupo.updateMatrixWorld(true);
     const mv = p => { p[0] += dx; p[2] += dz };
     if (s.id && s.cache.get(s.id)) s.calcularPuntos();
     else if (s.centro) { mv(s.centro); for (const q of Object.values(s.puntos)) mv(q.pos); s.medio.x += dx; s.medio.z += dz; s.cara.x += dx; s.cara.z += dz }
-    v.centro = s.centro || [F.SUJETO.centro[0] + x, F.SUJETO.centro[1], F.SUJETO.centro[2] + z]; v.necesita = true;
+    v.centro = s.centro || [F.SUJETO.centro[0] + x, F.SUJETO.centro[1], F.SUJETO.centro[2] + z]; if(v.vista!=='plato')v.ponerVista(v.vista); v.necesita = true;
   };
   // Marcador del punto donde mide el fotómetro: esfera pequeña y una varilla en la dirección del receptor.
   const marcador = new T.Group(), matM = new T.MeshBasicMaterial({ color: '#ff8a2a', toneMapped: false });
@@ -327,10 +331,17 @@ export function crearPlato(host) {
   v.ponerVista = (nombre) => {
     v.vista = nombre; const c = new T.Vector3(...v.centro), alto = v.sujeto.alto || 0.5;
     if (nombre === 'plato') { camera.fov = 40; camera.position.set(0.4, 4.1, 5.0); controls.target.set(-0.2, 0.95, -0.6) }
-    else { const ancho = v.sujeto.ancho || alto, base = Math.max(alto, ancho / Math.max(0.6, camera.aspect)), enc = nombre === 'rostro' ? (v.sujeto.personas ? 0.5 : alto * 0.45) : base * 1.25; const t = nombre === 'rostro' ? (v.sujeto.personas ? v.sujeto.cara.clone() : c) : (v.sujeto.medio || c); camera.fov = 2 * Math.atan(enc / 2 / 3) * 180 / Math.PI; camera.position.set(t.x, t.y, c.z + 3); controls.target.copy(t) }
+    else {
+      const s=v.sujeto, t=nombre==='rostro'?(s.cara?.clone()||c):(s.medio?.clone()||c), aspect=Math.max(.1,camera.aspect);
+      let distancia=3, pendiente;
+      if(nombre==='rostro'){pendiente=(s.caraEncuadre||alto*.45)*.5/Math.min(1,aspect)/distancia;}
+      else if(s.caja){distancia=Math.max(3,s.caja.max.z-t.z+1); pendiente=0; for(const x of [s.caja.min.x,s.caja.max.x])for(const y of [s.caja.min.y,s.caja.max.y])for(const z of [s.caja.min.z,s.caja.max.z]){const d=t.z+distancia-z;pendiente=Math.max(pendiente,Math.abs(y-t.y)/d,Math.abs(x-t.x)/(d*aspect));} pendiente*=1.18;}
+      else pendiente=Math.max(alto,(s.ancho||alto)/aspect)*.625/distancia;
+      camera.fov=2*Math.atan(Math.max(.01,pendiente))*180/Math.PI;camera.position.set(t.x,t.y,t.z+distancia);controls.target.copy(t);
+    }
     camera.updateProjectionMatrix(); controls.update(); controls.enabled = nombre === 'plato'; v.necesita = true;
   };
-  v.ajustar = () => { const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); v.necesita = true };
+  v.ajustar = () => { const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h; if(v.vista!=='plato')v.ponerVista(v.vista); else camera.updateProjectionMatrix(); v.necesita = true };
   // Cada SpotLight activa consume hasta dos samplers (perfil y sombra).
   // Reservamos ocho para los materiales glTF y otros mapas del shader.
   // En GPUs de 16 unidades, cuatro fuentes de luz caben sin perder texturas del sujeto.
