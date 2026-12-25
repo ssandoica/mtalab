@@ -116,3 +116,6 @@ Vocabulario visible para el alumno pendiente de los apuntes de Sergio (construct
 - «Perfil de intensidad» alterna la gráfica de intensidad relativa y la envolvente; está oculto por defecto.
 - «Zonas de anulación» alterna guías geométricas de diferencia de camino semientera desde los centros de las aberturas en la cubeta escalada; no son mínimos exactos del campo de rendijas finitas.
 - Sin cambios en la escena 3D ni en la pestaña Fotones. La ruta sigue siendo `#propiedades/difraccion`.
+
+- «Ampliar ×4» muestra el tramo central de ±18,75 mm en una textura independiente, sin afectar a la pared 3D ni las medidas. El perfil y la sonda comparten la escala ampliada. El reto 7 entra ampliado en pantallas de hasta 600 px. Si el punto original queda fuera al ampliar, no se mueve automáticamente.
+- Las dos ondas se representan con amplitud relativa unitaria para comparar su fase, y la suma conserva la escala común 0–2. En un mínimo de difracción ambas se representan planas para no confundirlo con la cancelación por interferencia.
