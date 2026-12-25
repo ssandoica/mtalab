@@ -51,7 +51,7 @@ const escribir = (e, control, v) => { const [g, k] = control.split('.'); if (k) 
 
 const PLANTILLA = `
 <nav class="prop-tabs" aria-label="Experimento"><a class="prop-tab" href="#propiedades/reflexion">Reflexión</a><a class="prop-tab" href="#propiedades/refraccion">Refracción</a><a class="prop-tab" href="#propiedades/dispersion">Dispersión</a><button type="button" aria-pressed="true" aria-current="page">Polarización</button></nav>
-<div class="pol-montajes" role="group" aria-label="Montaje"><button type="button" data-m="superpuestos" aria-pressed="false">Dos filtros sobre la mesa de luz</button><button type="button" data-m="banco" aria-pressed="true">Banco óptico</button><button type="button" data-m="camara" aria-pressed="false">Cámara simulada</button><button type="button" data-m="fotografia" aria-pressed="false">Fotografías reales</button></div>
+<div class="pol-montajes" role="group" aria-label="Montaje"><button type="button" data-m="superpuestos" aria-pressed="false">Dos filtros sobre la mesa de luz</button><button type="button" data-m="banco" aria-pressed="true">Banco óptico</button><button type="button" data-m="fotografia" aria-pressed="false">Fotografías reales</button><button type="button" data-m="camara" aria-pressed="false">Ángulo de Brewster</button></div>
 <div class="layout">
  <section class="panel"><div class="toolbar"><strong data-k="titulo">Polarización · Banco óptico</strong><button type="button" data-k="pausa" aria-pressed="false">Pausar</button></div>
   <div class="view pol-view" data-k="vistaSuperpuestos" hidden></div>
@@ -74,13 +74,13 @@ const PLANTILLA = `
    <hr><h2>Luz que pasa</h2>
    <div class="reading"><div>Un solo filtro<b data-r="solo">50 %</b><small>de la luz de la mesa</small></div><div>Los dos filtros<b data-r="ambos">—</b><small>de la luz de la mesa</small></div></div>
   </div>
-  <div data-k="ctlCamara" hidden><h2>Cámara</h2>
+  <div data-k="ctlCamara" hidden><h2>Ángulo del reflejo</h2>
    <label for="pol-m">Superficie</label><select id="pol-m" data-c="camara.medio"><option value="agua">Agua</option><option value="vidrio">Cristal</option></select>
    <label for="pol-t">Ángulo de la cámara respecto a la normal <output data-o="camara.theta"></output></label><input id="pol-t" type="range" data-c="camara.theta">
    <label><input type="checkbox" data-c="camara.conFiltro"> Filtro polarizador</label>
    <label for="pol-f">Giro del filtro <output data-o="camara.filtro"></output></label><input id="pol-f" type="range" data-c="camara.filtro">
    <hr><h2>Reflejo</h2>
-   <div class="reading"><div class="pol-ancho">Reflejo que deja pasar el filtro<b data-r="reflejo">—</b><small>comparado con la foto sin filtro</small></div></div>
+   <div class="reading"><div class="pol-ancho">Reflejo que deja pasar el filtro<b data-r="reflejo">—</b><small>respecto al mismo reflejo sin filtro</small></div></div>
   </div>
   <div data-k="ctlFotografia" hidden><h2>Fotografía</h2>
    <label for="pol-foto-escena">Escena</label><select id="pol-foto-escena" data-c="fotografia.escena"><option value="agua">Agua y superficies húmedas</option><option value="objetos">Reflejos sobre objetos</option></select>
@@ -93,9 +93,8 @@ const PLANTILLA = `
 <details class="panel onda-modelo pol-hipotesis"><summary>Modelo e hipótesis</summary><ul>
  <li>La luz de la mesa, de la fuente, del cielo y del fondo no está polarizada: su campo eléctrico vibra en todos los planos perpendiculares a la propagación. La dirección cambia muchísimo más deprisa de lo que se puede dibujar, por eso se representa vibrando en todos los planos a la vez. Tras un filtro polarizador vibra en un solo plano.</li>
  <li>Filtros ideales: dejan pasar entera la vibración alineada con su eje y nada de la perpendicular. Un filtro real deja pasar algo menos.</li>
- <li>En la cámara simulada, cada fila (agua) o columna (cristal) se mira con un ángulo distinto, según el campo de visión de un objetivo normal; por eso el filtro no quita el reflejo igual en toda la imagen.</li>
+ <li>El esquema del ángulo de Brewster representa un único rayo incidente y reflejado con su ángulo respecto a la normal. La comparación del reflejo se hace al mismo ángulo, con y sin filtro.</li>
  <li>El agua o el cristal se tratan como una sola superficie lisa. Un cristal real tiene dos caras y refleja algo más.</li>
- <li>En la cámara simulada, lo que hay bajo el agua o tras el cristal es diez veces menos luminoso que el cielo. Es una elección de la escena, no una medida.</li>
  <li>El filtro de la cámara se trata como un polarizador lineal; el polarizador circular de fotografía se comporta igual para lo que se ve aquí.</li>
  <li>Los porcentajes salen de un cálculo, no de una medida real.</li>
  <li>En Fotografías reales, el giro se simula a partir de dos tomas alineadas. No se conoce el ángulo de incidencia. La comparación sin filtro es una estimación con exposición compensada; las tomas de agua tienen exposiciones diferentes.</li></ul></details>`;
@@ -125,9 +124,9 @@ export function montar(host, opciones = {}) {
     const m = estado.montaje;
     for (const b of host.querySelectorAll('[data-m]')) { b.setAttribute('aria-pressed', String(b.dataset.m === m)); b.disabled = bloqueados.has('montaje') }
     for (const k of MONTAJES) { const K = k[0].toUpperCase() + k.slice(1); $('vista' + K).hidden = m !== k; $('ctl' + K).hidden = m !== k }
-    $('titulo').textContent = 'Polarización · ' + ({ superpuestos: 'Dos filtros sobre la mesa de luz', banco: 'Banco óptico', camara: 'Cámara simulada', fotografia: 'Fotografías reales' })[m];
-    $('pista').textContent = ({ superpuestos: 'Gira uno de los filtros y mira la zona donde se solapan.', banco: 'Gira los filtros arrastrándolos o con los controles.', camara: 'Mueve la cámara y gira el filtro. Mira cómo cambia el reflejo.', fotografia: 'Gira el filtro y observa las superficies brillantes. Mantén pulsada la imagen para comparar.' })[m];
-    $('pausa').hidden = m === 'fotografia';
+    $('titulo').textContent = 'Polarización · ' + ({ superpuestos: 'Dos filtros sobre la mesa de luz', banco: 'Banco óptico', camara: 'Ángulo de Brewster', fotografia: 'Fotografías reales' })[m];
+    $('pista').textContent = ({ superpuestos: 'Gira uno de los filtros y mira la zona donde se solapan.', banco: 'Gira los filtros arrastrándolos o con los controles.', camara: 'Mueve la cámara en el esquema y gira el filtro. Compara el reflejo con y sin filtro.', fotografia: 'Gira el filtro y observa las superficies brillantes. Mantén pulsada la imagen para comparar.' })[m];
+    $('pausa').hidden = m !== 'banco';
     $('pausa').setAttribute('aria-pressed', String(estado.pausa)); $('pausa').textContent = estado.pausa ? 'Continuar' : 'Pausar';
     for (const el of host.querySelectorAll('[data-c]')) {
       const c = el.dataset.c, v = leer(estado, c);
@@ -145,7 +144,7 @@ export function montar(host, opciones = {}) {
     host.querySelector('[data-r="ambos"]').textContent = fisica.superpuestos.porcentajes.ambos + ' %';
     host.querySelector('[data-r="reflejo"]').textContent = estado.camara.conFiltro ? P.porcentaje(fisica.camara.reflejoRestante) + ' %' : '100 %';
     if (m !== mostrado) { mostrado = m; vistas[m].redimensionar() } // al hacerse visible ya tiene tamaño
-    for (const k of MONTAJES) vistas[k].activar(m === k && (k === 'fotografia' || !estado.pausa));
+    for (const k of MONTAJES) vistas[k].activar(m === k && (k !== 'banco' || !estado.pausa));
     vistas[m].actualizar(copia(estado), fisica);
   }
   function emitir(origen, control, anterior) { const e = { origen, control, anterior, estado: copia(estado), fisica }; for (const f of oyentes) f(e) }
