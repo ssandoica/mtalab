@@ -107,3 +107,12 @@ Vocabulario visible para el alumno pendiente de los apuntes de Sergio (construct
 - Gráfica de intensidad con envolvente, opcional.
 - Líneas nodales en Ondas, activables.
 - Escena 3D sin cambios de montaje.
+
+
+### Integración visual
+- El punto se selecciona arrastrando sobre la pared de dos rendijas (también mediante teclado: flechas, Mayús+flechas, Inicio/Fin y AvPág/RePág). El eje horizontal cubre exactamente ±75 mm. El perfil y la marca comparten escala.
+- `seleccionarVista('pared')` del controlador lleva el reto «oscuro» directamente a su vista; no modifica el estado físico. El punto sigue siendo `sonda.x` y los cambios reales emiten `origen:'usuario'`.
+- El recuadro representa las dos ondas y la suma con idéntica escala vertical. Se muestran únicamente indicaciones cualitativas («Se refuerzan», «Casi se anulan», etc.); la diferencia de camino y el desfase numérico permanecen internos hasta confirmar los apuntes.
+- «Perfil de intensidad» alterna la gráfica de intensidad relativa y la envolvente; está oculto por defecto.
+- «Zonas de anulación» alterna guías geométricas de diferencia de camino semientera desde los centros de las aberturas en la cubeta escalada; no son mínimos exactos del campo de rendijas finitas.
+- Sin cambios en la escena 3D ni en la pestaña Fotones. La ruta sigue siendo `#propiedades/difraccion`.
