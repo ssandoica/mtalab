@@ -15,12 +15,12 @@ const TEXTOS = Object.freeze({
     exito: 'Correcto. Has dejado pasar aproximadamente la mitad de la luz que llega al analizador, no la mitad de toda la luz de la fuente.'
   },
   reflejo: {
-    instruccion: 'Experimenta con el ángulo de la cámara simulada y con el giro del filtro hasta reducir al mínimo el reflejo.',
-    referencia: 'Compara el reflejo con el de la misma escena sin filtro. Debe quedar prácticamente apagado.',
+    instruccion: 'Experimenta con el ángulo de la cámara del esquema y con el giro del filtro hasta reducir al mínimo el reflejo.',
+    referencia: 'Compara el reflejo con el del mismo ángulo sin filtro. Debe quedar prácticamente apagado.',
     exito: 'Bien. Has encontrado una combinación de ángulo y giro con la que casi desaparece el reflejo; estás cerca del ángulo de Brewster.'
   },
   normal: {
-    instruccion: 'Coloca la cámara simulada mirando de frente a la superficie. Sin cambiar esa posición, gira ampliamente el filtro y observa qué ocurre.',
+    instruccion: 'Coloca la cámara del esquema mirando de frente a la superficie. Sin cambiar esa posición, gira ampliamente el filtro y observa qué ocurre.',
     referencia: 'La normal es la línea perpendicular a la superficie. Fíjate en cómo cambia (o no) el reflejo.',
     exito: 'Correcto. Al mirar de frente, girar el filtro apenas modifica el reflejo. La posición de la cámara también importa.'
   }
