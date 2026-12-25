@@ -50,3 +50,30 @@
 .pol .reading .pol-ancho{grid-column:1/-1}
 .pol .pol-hipotesis{margin-top:12px;padding:12px 16px}
 @media(max-width:760px){.pol .layout{grid-template-columns:1fr}.pol .pol-camara{grid-template-columns:1fr;height:auto}.pol .pol-camara .pol-lado{height:200px}}
+
+/* Fotografías reales · visor principal, anillo de filtro e información de procedencia. */
+.pol .pol-fotografia{display:grid;grid-template-columns:minmax(0,1fr) minmax(116px,23%);gap:12px;padding:12px;align-items:start;height:auto;min-height:0;overflow:visible}
+.pol .pol-foto-visor{min-width:0;display:grid;gap:8px}
+.pol .pol-foto-marco{position:relative;background:#03090d;border:1px solid #3b5062;border-radius:10px;overflow:hidden;aspect-ratio:3/2}
+.pol .pol-foto-marco canvas{width:100%;height:auto;aspect-ratio:3/2;touch-action:pan-y;cursor:crosshair}
+.pol .pol-foto-estado{position:absolute;left:8px;top:8px;max-width:90%;font:600 11px Manrope,sans-serif;pointer-events:none;background:#07101de8;border:1px solid #69899888;border-radius:5px;color:#edffff;padding:5px 8px}
+.pol .pol-foto-carga{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:12px;color:#dbe9f4;gap:12px}
+.pol .pol-foto-comparar{justify-self:center;font-size:13px}
+.pol .pol-foto-mando{display:flex;flex-direction:column;align-items:center;text-align:center;gap:7px;min-width:0;padding:16px 3px 4px}
+.pol .pol-foto-anillo{position:relative;display:grid;place-items:center;width:100%;max-width:160px;aspect-ratio:1;border-radius:50%;touch-action:none;cursor:grab;background:repeating-conic-gradient(#657680 0deg 1deg,#1d2933 1deg 9deg);border:4px solid #82929e;box-shadow:0 6px 12px #0008,inset 0 0 0 5px #101a21}
+.pol .pol-foto-anillo:active{cursor:grabbing}
+.pol .pol-foto-anillo[aria-disabled=true]{cursor:default;opacity:.6}
+.pol .pol-foto-cristal{position:absolute;inset:13%;border-radius:50%;background:radial-gradient(circle at 30% 22%,#456b7a,#142b39 54%,#081018 90%);border:4px solid #070c10;box-shadow:inset 0 0 10px #020508}
+.pol .pol-foto-eje{position:absolute;left:8%;right:8%;top:calc(50% - 1px);height:2px;background:#48e1e7;box-shadow:0 0 5px #59e7e8;border-radius:2px;pointer-events:none}
+.pol .pol-foto-eje:after{content:'';position:absolute;right:-3px;top:-3px;width:8px;height:8px;border-radius:50%;background:#c9ffff}
+.pol .pol-foto-anillo.sin-filtro .pol-foto-cristal{background:radial-gradient(circle at 30% 22%,#91adbb,#506a7a 70%,#1d303e)}
+.pol .pol-foto-anillo.sin-filtro .pol-foto-eje{opacity:.35}
+.pol .pol-foto-grados{font:700 21px 'JetBrains Mono',monospace;color:var(--accent)}
+.pol .pol-foto-mando small,.pol .pol-foto-observar,.pol .pol-foto-notas,.pol .pol-foto-ayuda{font-size:12px;color:var(--prop-muted);line-height:1.55}
+.pol .pol-foto-observar{margin:8px 0 0}
+.pol .pol-foto-notas{grid-column:1/-1;border-top:1px solid var(--prop-line);padding:9px 2px 2px}
+.pol .pol-foto-notas p{margin:2px 0 8px}
+.pol .pol-foto-notas summary{cursor:pointer;color:var(--accent)}
+.pol .pol-foto-notas a{color:var(--accent);overflow-wrap:anywhere}
+.pol .pol-foto-fuentes{display:flex;flex-wrap:wrap;gap:10px}
+@media(max-width:600px){.pol .pol-fotografia{grid-template-columns:1fr;padding:9px;gap:8px}.pol .pol-foto-mando{display:grid;grid-template-columns:84px minmax(0,1fr);grid-template-rows:auto auto auto;text-align:left;justify-items:start;gap:3px 12px;padding:4px 8px}.pol .pol-foto-anillo{grid-row:1/4;max-width:84px}.pol .pol-foto-observar{margin:2px 0}.pol .pol-foto-notas{grid-column:1}}
