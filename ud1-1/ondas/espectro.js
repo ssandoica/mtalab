@@ -42,7 +42,7 @@ export function crearEspectro(cont, { alElegir }) {
     const gr = g.createLinearGradient(pad, 0, w - pad, 0); for (let k = 0; k <= 40; k++) gr.addColorStop(k / 40, L.colorLambda(L.VISIBLE.min + k / 40 * (L.VISIBLE.max - L.VISIBLE.min)).hex);
     g.fillStyle = gr; g.fillRect(pad, y2, w - 2 * pad, alto2);
     g.fillStyle = 'rgba(220,226,236,.75)'; g.textAlign = 'left'; g.fillText('≈ 380 nm', pad, y2 + alto2 + 9); g.textAlign = 'right'; g.fillText('≈ 780 nm', w - pad, y2 + alto2 + 9); g.textAlign = 'center'; g.fillText('luz visible (límites aproximados)', w / 2, y2 + alto2 + 9);
-    g.textAlign = 'left'; g.fillText('← λ corta · alta frecuencia', pad, 7); g.textAlign = 'right'; g.fillText('λ larga · baja frecuencia →', w - pad, 7);
+    const estrecho = w < 520; g.textAlign = 'left'; g.fillText(estrecho ? '← λ corta' : '← λ corta · alta frecuencia', pad, 7); g.textAlign = 'right'; g.fillText(estrecho ? 'λ larga →' : 'λ larga · baja frecuencia →', w - pad, 7);
     // Marca de la λ actual.
     const xm = xLog(lambda); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(xm - 5, y1 - 3); g.lineTo(xm + 5, y1 - 3); g.lineTo(xm, y1 + 4); g.fill(); g.fillRect(xm - 1, y1, 2, alto1);
     if (L.esVisible(lambda)) { const xv = xVis(lambda); g.fillRect(xv - 1.5, y2 - 3, 3, alto2 + 6) }
