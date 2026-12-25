@@ -7,6 +7,8 @@
 // reales con la λ y la f elegidas, así que medir en la escena da las magnitudes reales.
 // Cambio de medio simplificado: a partir de la interfaz la onda va más despacio (v = c/n), conserva la frecuencia y
 // la fase es continua, así que λ se acorta (λ = λ0/n). No se modelan la reflexión parcial ni el cambio de amplitud.
+// Por decisión de Sergio, el laboratorio 01 no enseña el cambio de medio (irá en un laboratorio aparte); la física se
+// conserva aquí para reutilizarla.
 import * as L from '../comun/luz.js';
 
 export const LARGO = 12;                 // unidades de escena a lo largo de x
@@ -91,18 +93,12 @@ export const camino = (e, x) => e.medio.activo && x > e.medio.x ? e.medio.x + L.
 // Coordenada de onda en ciclos: u = camino/λ_esc − f_visual·t. La fase es 2π·u.
 export const ciclos = (e, x, t) => camino(e, x) / LAMBDA_ESC - F_VISUAL * t;
 
-// Luz no polarizada: dos componentes perpendiculares cuya orientación (ψ) y desfase (δ) cambian de forma aleatoria
-// y suave a lo largo de la onda (cada pocos ciclos), sin relación de fase fija. El patrón viaja con la onda.
-// |E| máximo = A como en la lineal, así que la intensidad media es la misma.
-function ruido(u, semilla) {
-  const i = Math.floor(u), t = u - i, s = t * t * (3 - 2 * t);
-  const h = k => { const x = Math.sin((k + semilla * 97.13) * 12.9898) * 43758.5453; return x - Math.floor(x) };
-  return h(i) * (1 - s) + h(i + 1) * s; // 0…1
-}
-export function orientacionNatural(u) {
-  const w = u / 1.6; // correlación de ~1,6 ciclos
-  return { psi: Math.PI * (2 * ruido(w, 1) + ruido(w * 2.3, 2)), delta: 2 * Math.PI * (ruido(w * 1.3, 3) + ruido(w * 3.1, 4)) };
-}
+// Luz no polarizada (representación didáctica pedida por Sergio): onda que vibra en un plano que va girando de forma
+// ordenada y lenta, GIRO_NATURAL grados por ciclo, así que a lo largo de la escena recorre todos los planos y cada
+// ciclo sigue pareciendo una onda limpia. No es polarización circular (que gira una vuelta entera en cada ciclo).
+// En la luz real el plano cambia al azar y muchísimo más deprisa; se explica en el desplegable del modelo.
+export const GIRO_NATURAL = 45;
+export const planoNatural = u => (90 + GIRO_NATURAL * u) * Math.PI / 180; // radianes; u en ciclos
 
 // Campo en x (escena) y t (s de escena). E = [Ey, Ez] en unidades de amplitud. B se da como v·B para que se dibuje
 // con la misma longitud que E (en realidad B0 = E0/v): B = x̂ × E = [−Ez, Ey].
@@ -110,8 +106,8 @@ export function campo(e, x, t) {
   const u = ciclos(e, x, t), ph = 2 * Math.PI * u, A = e.amplitud;
   let ey, ez;
   if (e.polarizacion.tipo === 'natural') {
-    const { psi, delta } = orientacionNatural(u);
-    ey = A * Math.sin(psi) * Math.cos(ph); ez = A * Math.cos(psi) * Math.cos(ph + delta);
+    const th = planoNatural(u), c = A * Math.cos(ph);
+    ey = c * Math.sin(th); ez = -c * Math.cos(th);
   } else {
     const th = e.polarizacion.angulo * Math.PI / 180, c = A * Math.cos(ph);
     ey = c * Math.sin(th); ez = -c * Math.cos(th); // mirando hacia la fuente (−x), la derecha del observador es −z
