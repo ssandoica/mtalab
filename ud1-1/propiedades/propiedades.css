@@ -98,3 +98,6 @@
 .pol .pol-ref-total{width:100%;background:#9eb4c2}
 .pol .pol-ref-comparacion small{margin-top:11px}
 @media(max-width:760px){.pol .pol-camara{grid-template-columns:1fr;padding:9px;gap:10px}.pol .pol-ref-mando{grid-template-columns:1fr;gap:4px}.pol .pol-ref-filtro{justify-content:center;padding:4px}.pol .pol-ref-anillo{width:88px}}
+
+/* Pestaña Difracción (estructura de Claude; GPT puede ampliar bajo .dif) */
+.dif .dif-numero{display:flex;gap:7px;flex-wrap:wrap;margin:0 0 4px}

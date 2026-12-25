@@ -1,0 +1,24 @@
+// Ejecutar: node ud1-1/propiedades/pruebas/difraccion-lab.test.mjs — estado de la pestaña y validación de retos.
+import { ESTADO_INICIAL, RANGOS, PANTALLA, L, valorValido, calcular, cubeta, REDUCCION_CUBETA } from '../difraccion/lab.js';
+import * as R from '../difraccion/retos.js';
+import * as D from '../difraccion.js';
+let n = 0; const ok = (c, m) => { n++; if (!c) throw Error('Falla: ' + m) };
+const rechaza = fn => { n++; try { fn() } catch (e) { if (e instanceof RangeError) return; throw e } throw Error('Debía rechazar') };
+const copia = e => JSON.parse(JSON.stringify(e));
+// La pantalla nunca recorta la mancha central en todo el rango.
+for (let a = RANGOS['rendija.a'][0]; a <= RANGOS['rendija.a'][1]; a += 1) for (let l = 400; l <= 700; l += 5) ok(D.rendija({ a, lambda: l, L }).primerMinimo < PANTALLA, `mancha dentro ${a} ${l}`);
+ok(valorValido('rendija.a', 3) === 10 && valorValido('rendija.lambda', 553) === 555 && valorValido('rendija.numero', '2') === 2, 'valores');
+rechaza(() => valorValido('rendija.numero', 3)); rechaza(() => valorValido('montaje', 'diafragma')); rechaza(() => valorValido('rendija.a', 'x'));
+{ const e = copia(ESTADO_INICIAL); e.rendija.numero = 2; const f = calcular(e); ok(f.patron.interfranja > 0 && f.cubeta.aberturas.length === 2, 'doble'); ok(calcular(ESTADO_INICIAL).patron.interfranja === null, 'una: sin franjas') }
+{ const c = cubeta({ numero: 2, a: 30, d: 150, lambda: 600 }); ok(Math.abs(c.aberturas[1].centro - c.aberturas[0].centro - 150 * c.lambdaPx / 0.6 / REDUCCION_CUBETA) < 1e-9, 'escala de la cubeta') }
+// Retos.
+function sesion(id) { const r = R.reto(id), seg = R.crearSeguimiento(); let e = copia(ESTADO_INICIAL); e.montaje = r.inicio.montaje; Object.assign(e.rendija, r.inicio.rendija); seg.fijarInicio(copia(e), calcular(e));
+  return { mover(c, v) { const ant = copia(e), [g, k] = c.split('.'); e[g][k] = valorValido(c, v); if (e.rendija.d < e.rendija.a + 20) e.rendija.d = Math.ceil((e.rendija.a + 20) / 5) * 5; seg.registrar({ origen: 'usuario', control: c, anterior: ant, estado: copia(e) }); return this },
+    evaluar(o) { return R.evaluar(id, e, calcular(e), seg, o) } } }
+ok(!sesion('estrechar').evaluar().ok && !sesion('estrechar').mover('rendija.a', 80).evaluar().ok && sesion('estrechar').mover('rendija.a', 60).evaluar().ok, 'estrechar: hace falta el doble');
+ok(!sesion('color').mover('rendija.lambda', 500).evaluar().ok && sesion('color').mover('rendija.lambda', 650).evaluar().ok, 'color');
+ok(!sesion('dos').evaluar().ok && sesion('dos').mover('rendija.numero', 2).evaluar().ok, 'dos rendijas');
+ok(!sesion('separar').mover('rendija.d', 250).evaluar().ok && sesion('separar').mover('rendija.d', 150).evaluar().ok, 'acercar: franjas 1,5 veces más separadas');
+ok(!sesion('fotones').evaluar({ fotonesVistos: 500 }).ok && sesion('fotones').evaluar({ fotonesVistos: 2500 }).ok, 'fotones');
+for (const r of R.RETOS) ok(!/[0-9]+ *mm|µm|fórmula|calcula/i.test(r.titulo), 'retos de observación, sin cálculo: ' + r.id);
+console.log(`difracción · estado y retos: ${n} comprobaciones correctas`);

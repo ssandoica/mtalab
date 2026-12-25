@@ -66,13 +66,18 @@ a{color:var(--accent)}button,input,select{font:inherit;color:inherit}button{curs
 <script type="module">
 const $=id=>document.getElementById(id);let token=0,cleanup=()=>{},active=null;
 async function route(){
- const [root,sub]=location.hash.slice(1).split('/'),id=['ondas','espectro','propiedades'].includes(root)?root:'',tab=id==='propiedades'&&['reflexion','refraccion','dispersion','polarizacion'].includes(sub)?sub:'',routeKey=id+(tab?'/'+tab:'');if(routeKey===active)return;active=routeKey;const key=++token;
+ const [root,sub]=location.hash.slice(1).split('/'),id=['ondas','espectro','propiedades'].includes(root)?root:'',tab=id==='propiedades'&&['reflexion','refraccion','dispersion','polarizacion','difraccion'].includes(sub)?sub:'',routeKey=id+(tab?'/'+tab:'');if(routeKey===active)return;active=routeKey;const key=++token;
  cleanup();cleanup=()=>{};$('content').replaceChildren();$('menu').hidden=!!id;$('labhead').hidden=!id;$('labnav').hidden=!id;$('crumb').textContent=id?'› '+(id==='ondas'?'Onda electromagnética':id==='espectro'?'Espectro':'Propiedades de la luz'):'';
  for(const a of $('labnav').querySelectorAll('a')){if(a.hash==='#'+id)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}
  if(id){const h=$('labhead');h.querySelector('.kicker').textContent=id==='ondas'?'PARTE 01 · EXPLORA':id==='espectro'?'PARTE 02 · ESPECTRO':'PARTE 03 · PROPIEDADES';h.querySelector('h2').textContent=id==='ondas'?'La onda electromagnética':id==='espectro'?'Banco espectroscópico':'Propiedades de la luz';h.querySelector('p').textContent=id==='ondas'?'Cambia la longitud de onda y la amplitud, y observa cómo se comportan los campos eléctrico y magnético.':id==='espectro'?'Experimenta con los espectros continuos, de emisión y de absorción, y compara fuentes luminosas.':'Manipula el banco óptico y observa cómo se refleja, refracta y dispersa la luz.';}
  window.scrollTo(0,0);if(!id)return;
  const host=document.createElement('div');host.className='loading';host.textContent='Cargando…';$('content').append(host);
  try{
+  if(id==='propiedades'&&tab==='difraccion'){
+   const m=await import('./propiedades/difraccion/lab.js');if(key!==token)return;
+   host.className='';host.replaceChildren();const guias=document.createElement('div'),visor=document.createElement('div');guias.dataset.difGuias='';visor.id='explora';visor.style.scrollMarginTop='85px';host.append(guias,visor);
+   const ctl=m.montar(visor);window.__difraccion=ctl;cleanup=()=>{if(window.__difraccion===ctl)delete window.__difraccion;ctl.desmontar()};await ctl.listo();return;
+  }
   if(id==='propiedades'&&tab==='polarizacion'){
    const [m,r]=await Promise.all([import('./propiedades/polarizacion/lab.js'),import('./propiedades/polarizacion/retos-ui.js')]);if(key!==token)return;
    host.className='';host.replaceChildren();const guias=document.createElement('div'),visor=document.createElement('div');visor.id='explora';visor.style.scrollMarginTop='85px';host.append(guias,visor);
