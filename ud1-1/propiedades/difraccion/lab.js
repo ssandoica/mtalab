@@ -33,7 +33,7 @@ function coherente(e) { if (e.rendija.abertura === 'dos' && e.rendija.d < e.rend
 
 // Escala de la cubeta de ondas (dibujo, no a escala): λ dibujada entre 10 y 18 px según el color, y las
 // rendijas 12 veces más estrechas en relación con λ, para que la apertura se vea en una cubeta pequeña.
-export const REDUCCION_CUBETA = 12;
+export const REDUCCION_CUBETA = 40;
 export function cubeta(r) {
   const lambdaPx = 10 + (r.lambda - 400) / 300 * 8, k = lambdaPx / (r.lambda * 1e-3) / REDUCCION_CUBETA;
   // El agujero circular se dibuja en la cubeta por su corte central (una abertura de anchura D).
