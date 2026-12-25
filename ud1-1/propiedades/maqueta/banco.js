@@ -265,7 +265,7 @@ function setState(s={}){
  update();emit('api','estado');
 }
 function configurar({bloquear=[],medicion=false}={}){
- locked=new Set(bloquear);forcedMeasure=medicion;
+ locked=new Set(bloquear);forcedMeasure=medicion;const tip=host.querySelector('.tip');if(tip)tip.hidden=locked.size>0||forcedMeasure;
  for(const id of ['inc','giro','surf','mont','m1','m2','luz'])$(id).disabled=locked.has(id);
  host.querySelectorAll('[data-tab]').forEach(b=>b.disabled=locked.has('tab'));
  $('medir').disabled=forcedMeasure;$('persp').disabled=forcedMeasure;$('reset').disabled=locked.size>0||forcedMeasure;

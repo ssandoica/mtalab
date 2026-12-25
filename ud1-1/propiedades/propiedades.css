@@ -35,3 +35,5 @@
 .prop-ej .step .formula{font-family:'JetBrains Mono',monospace;color:var(--accent)}
 @media(max-width:800px){.prop-lab .layout{grid-template-columns:1fr}.prop-lab .view{height:380px}.prop-lab .side{padding:14px}}
 @media(max-width:420px){.prop-lab .prop-tabs button{padding:8px 10px}.prop-lab .view{height:330px}.prop-lab .toolbar{padding:8px}.prop-lab .toolbar button{font-size:13px}}
+
+.prop-respuesta-movil{margin:10px 0 0}.prop-respuesta-movil>p{margin:0 0 8px;font-weight:700}.prop-respuesta-movil .row{flex-wrap:wrap}.prop-respuesta-movil [data-respuestas]{margin-bottom:10px}
