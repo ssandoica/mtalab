@@ -1,0 +1,68 @@
+import * as E from './ejercicios.js';
+import * as O from './optica.js';
+const BASE={tab:'reflexion',inc:40,giro:0,surf:'espejo',mont:'interfaz',m1:1,m2:1.33,luz:'blanca',medir:false,camera:'perspectiva',unknown:false};
+const near=(x,y)=>Number.isFinite(x)&&Number.isFinite(y)&&Math.abs(x-y)<=2;
+const changed=(s,ini)=>Math.abs(s.inc-ini.inc)>=5;
+export const RETOS=[
+ {id:'espejo',titulo:'Medir la reflexión',inicio:{tab:'reflexion',inc:30},lock:['tab','surf','giro'],medir:true,controls:['inc'],texto:'Cambia la inclinación del láser al menos 5°. Lee en el disco el ángulo de incidencia y el de reflexión respecto a la normal, y anótalos.',campos:[['theta1','Incidencia θ₁'],['thetaR','Reflexión θr']],ok:(s,m,ini,r)=>changed(s,ini)&&near(r.theta1,m.theta1)&&near(r.thetaR,m.thetaR),exito:'El ángulo de reflexión y el de incidencia son iguales, medidos desde la normal.'},
+ {id:'difusa',titulo:'Una superficie mate',inicio:{tab:'reflexion',surf:'espejo'},lock:['tab'],controls:['surf'],texto:'Sustituye el espejo por una superficie mate. Observa los rayos reflejados. ¿Qué ocurre?',opciones:['Se concentran en una única dirección.','Se distribuyen en distintas direcciones.','No aparece ningún rayo reflejado.'],correcta:1,ok:s=>s.surf==='mate',exito:'Una superficie mate dispersa la luz reflejada en diferentes direcciones.'},
+ {id:'acercar',titulo:'De aire a agua',inicio:{tab:'refraccion',inc:40,m1:1,m2:1},lock:['tab','m1','mont','inc','giro'],medir:true,controls:['m2'],texto:'Cambia únicamente el medio de salida de aire a agua. Compara los recorridos. ¿Qué hace el rayo refractado respecto a la normal?',opciones:['Se acerca a la normal.','Se aleja de la normal.','No cambia de dirección.'],correcta:0,ok:(s,m)=>s.m2===1.33&&m.theta2<m.theta1,exito:'Al pasar del aire al agua, el rayo se acerca a la normal.'},
+ {id:'alejar',titulo:'De agua a aire',inicio:{tab:'refraccion',inc:30,m1:1.33,m2:1.33},lock:['tab','m1','mont','inc','giro'],medir:true,controls:['m2'],texto:'Cambia el medio de salida a aire. Observa el rayo refractado. ¿Qué le ocurre respecto a la normal?',opciones:['Se acerca a la normal.','Se aleja de la normal.','No cambia de dirección.'],correcta:1,ok:(s,m)=>s.m2===1&&!m.total&&m.theta2>m.theta1,exito:'Al pasar del agua al aire, el rayo se aleja de la normal.'},
+ {id:'medir',titulo:'Medir la refracción',inicio:{tab:'refraccion',inc:25,m1:1,m2:1.5},lock:['tab','m1','m2','mont','giro'],medir:true,controls:['inc'],texto:'Cambia el ángulo de incidencia al menos 5°. Lee en el disco θ₁ y θ₂. Escribe ambas medidas desde la normal (puedes ampliar el disco).',campos:[['theta1','Incidencia θ₁'],['theta2','Refracción θ₂']],ok:(s,m,ini,r)=>changed(s,ini)&&near(r.theta1,m.theta1)&&near(r.theta2,m.theta2),exito:'Has obtenido los dos ángulos experimentales. Puedes aplicar la ley de Snell con tus medidas.'},
+ {id:'prisma',titulo:'Separar longitudes de onda',inicio:{tab:'dispersion',luz:'650',giro:30-Math.asin(O.nVidrio(589.3)/2)*180/Math.PI},lock:['tab','inc','giro'],controls:['luz'],texto:'Cambia de luz de 650 nm a luz blanca. Observa el abanico y la pantalla. ¿Qué radiación se desvía más?',opciones:['La de mayor longitud de onda.','Todas se desvían igual.','La de menor longitud de onda.'],correcta:2,ok:s=>s.luz==='blanca',exito:'En el vidrio del modelo, las longitudes de onda menores se desvían más. El abanico dibujado está ampliado ×16.'}
+];
+export function evaluarReto(r,s,m,ini,respuesta,interaccion){return !!interaccion&&r.ok(s,m,ini,respuesta)&&(!r.opciones||respuesta===r.correcta);}
+export function validarMedidas(m,a,b){return !m.total&&a>5&&b>5&&near(a,m.theta1)&&near(b,m.theta2);}
+const el=(tag,cls,text)=>{let x=document.createElement(tag);if(cls)x.className=cls;if(text!=null)x.textContent=text;return x};
+const input=(id,label,unit='°')=>{let l=el('label');l.textContent=label+' ('+unit+')';let x=el('input');x.type='text';x.inputMode='decimal';x.dataset.campo=id;x.autocomplete='off';l.append(x);return l;};
+function feedback(node,text,ok){node.textContent=text;node.style.color=ok?'var(--accent)':'var(--warn)';}
+function values(host){return Object.fromEntries([...host.querySelectorAll('[data-campo]')].map(x=>[x.dataset.campo,x.value]));}
+export function montarActividades(guias,ej,ctl,visor){
+ guias.className='prop-guia';ej.className='prop-ej onda-practica';
+ guias.innerHTML='<details class="panel onda-guia"><summary>Práctica guiada <span data-score>0 / 6</span></summary><div class="reto-list" data-reto-list></div><p data-reto-text>Elige una experiencia o explora el banco libremente.</p><div data-reto-acciones><div data-respuestas></div><div class="row"><button class="btn primary" data-comprobar disabled>Comprobar reto</button><button class="btn" data-libre>Exploración libre</button><button class="btn" data-reinicio>Reiniciar retos</button></div><p class="feedback" data-feedback aria-live="polite"></p></div></details>';
+ ej.innerHTML='<div class="labhead"><span class="kicker">APLICA LO QUE HAS OBSERVADO</span><h2>Ejercicios de aplicación</h2><p>Los ángulos se miden respecto a la normal. Trabaja en grados y utiliza las unidades indicadas.</p></div><div class="panel"><div class="row"><label for="prop-tipo">Tipo de ejercicio</label><select id="prop-tipo"></select><button class="btn" data-new>Otro ejercicio</button><span data-total class="muted">Resueltos: 0</span></div><p data-enunciado class="statement"></p><div data-medicion hidden><p>Experimenta en el banco: cambia la incidencia al menos 5° y mide θ₁ y θ₂ en el disco sin consultar lecturas numéricas.</p><button class="btn" data-volver-banco>Ir al banco</button><div class="fields" data-medidas></div><button class="btn primary" data-usar>Usar mis medidas</button></div><div data-calculo><div class="fields" data-incognitas></div><div class="row"><button class="btn primary" data-check>Comprobar</button><button class="btn alt" data-sol>¿Cómo se resuelve?</button><button class="btn" data-clear>Borrar</button></div></div><p class="feedback" data-efb aria-live="polite"></p><div class="resolucion" data-resol hidden><div data-steps></div><div class="row"><button class="btn primary" data-next>Siguiente paso →</button><button class="btn" data-all>Ver todo</button><span data-count class="muted"></span></div></div></div>';
+ const detail=guias.querySelector('details'),actions=guias.querySelector('[data-reto-acciones]'),mobile=matchMedia('(max-width: 800px)'),mobileWrap=el('section','panel prop-guia prop-respuesta-movil'),mobileTitle=el('p','muted');
+ mobileWrap.hidden=true;mobileWrap.append(mobileTitle);visor.after(mobileWrap);
+ const g=s=>guias.querySelector(s)||mobileWrap.querySelector(s),q=s=>ej.querySelector(s),sel=q('select'),log=g('[data-feedback]'),out=q('[data-efb]'),res=g('[data-respuestas]'),done=new Set();
+ let active=null,start=null,touched=false,exercise=null,count=0,counted=false,step=0,measureStart=null,measureTouched=false,bankOwner=null;
+ // Move the same nodes, never clone them: radio state and handlers survive a resize.
+ function syncLayout(){
+  if(mobile.matches){if(actions.parentNode!==mobileWrap)mobileWrap.append(actions);mobileTitle.textContent=active?active.titulo:'Práctica guiada';mobileWrap.hidden=!detail.open&&!active;}
+  else{if(actions.parentNode!==detail)detail.append(actions);mobileWrap.hidden=true;}
+ }
+ detail.addEventListener('toggle',syncLayout);mobile.addEventListener('change',syncLayout);
+ function refresh(){g('[data-score]').textContent=done.size+' / '+RETOS.length;for(const b of g('[data-reto-list]').children){b.setAttribute('aria-pressed',String(b.dataset.reto===active?.id));b.dataset.ok=String(done.has(b.dataset.reto));b.textContent=(done.has(b.dataset.reto)?'✓ ':'')+RETOS.find(r=>r.id===b.dataset.reto).titulo;}syncLayout();}
+ function releaseBank(){ctl.configurar({});if(ctl.getState().unknown)ctl.setState({unknown:false,m2:1.33});ctl.setState({medir:false});bankOwner=null;}
+ function stopReto(){active=null;start=null;touched=false;g('[data-comprobar]').disabled=true;g('[data-reto-text]').textContent='Elige una experiencia o explora el banco libremente.';res.replaceChildren();log.textContent='';refresh();}
+ function stopMeasure(){measureStart=null;measureTouched=false;q('[data-medicion]').hidden=true;}
+ function selectReto(r){if(bankOwner==='medida'){stopMeasure();sel.value='anguloRefractado';nuevo(false);}releaseBank();stopReto();ctl.setState({...BASE,...r.inicio,medir:!!r.medir});ctl.configurar({bloquear:r.lock,medicion:!!r.medir});bankOwner='reto';active=r;start=ctl.getState();touched=false;g('[data-reto-text]').textContent=r.texto;g('[data-comprobar]').disabled=false;
+  if(r.campos){let f=el('div','fields');r.campos.forEach(([id,label])=>f.append(input(id,label)));res.append(f);}
+  else{let f=el('div','options');r.opciones.forEach((op,i)=>{let l=el('label','option'),x=el('input');x.type='radio';x.name='prop-reto';x.value=i;l.append(x,document.createTextNode(' '+op));f.append(l)});res.append(f);}refresh();
+ }
+ for(const r of RETOS){let b=el('button','btn',r.titulo);b.type='button';b.dataset.reto=r.id;b.onclick=()=>selectReto(r);g('[data-reto-list]').append(b);}
+ g('[data-comprobar]').onclick=()=>{if(!active)return;const s=ctl.getState(),m=ctl.getMetrics(),v=active.campos?Object.fromEntries(Object.entries(values(res)).map(([k,x])=>[k,E.parseNumero(x)])):Number(res.querySelector(':checked')?.value??-1);if(evaluarReto(active,s,m,start,v,touched)){done.add(active.id);feedback(log,active.exito,true);refresh();}else feedback(log,!touched?'Primero modifica el montaje como pide el reto.':'Comprueba el montaje y tu respuesta. Lee los ángulos desde la normal.',false);};
+ g('[data-libre]').onclick=()=>{if(bankOwner==='medida'){stopMeasure();sel.value='anguloRefractado';nuevo(false);}releaseBank();stopReto();};g('[data-reinicio]').onclick=()=>{done.clear();g('[data-libre]').click();refresh();};refresh();
+ E.TIPOS.forEach(([id,title])=>sel.add(new Option(title,id)));sel.value='anguloRefractado';
+ function limpiar(){out.textContent='';q('[data-resol]').hidden=true;step=0;for(let x of q('[data-incognitas]').querySelectorAll('input')){x.value='';x.removeAttribute('aria-invalid');}}
+ function pintar(e){exercise=e;counted=false;q('[data-medicion]').hidden=true;q('[data-calculo]').hidden=false;q('[data-enunciado]').textContent=e.enunciado;q('[data-incognitas]').replaceChildren();for(const inc of e.incognitas)q('[data-incognitas]').append(input(inc.id,inc.etiqueta,inc.unidad||'sin unidad'));limpiar();}
+ function nuevo(prepare=true){
+  if(bankOwner==='medida'&&prepare){releaseBank();stopMeasure();}
+  if(sel.value==='deMedida'){
+   if(!prepare)return;
+   if(bankOwner==='reto'){stopReto();releaseBank();}
+   const n=O.DESCONOCIDOS[Math.floor(Math.random()*O.DESCONOCIDOS.length)];ctl.setState({...BASE,tab:'refraccion',inc:30,m2:n,unknown:true,medir:true,camera:'medir'});ctl.configurar({bloquear:['tab','m1','m2','mont','giro'],medicion:true});bankOwner='medida';measureStart=ctl.getState();measureTouched=false;exercise=null;q('[data-enunciado]').textContent='Mide un medio desconocido';q('[data-calculo]').hidden=true;q('[data-medicion]').hidden=false;q('[data-medidas]').replaceChildren(input('theta1','Incidencia θ₁'),input('theta2','Refracción θ₂'));q('[data-resol]').hidden=true;out.textContent='';return;
+  }
+  pintar(E.generar(sel.value));
+ }
+ q('[data-volver-banco]').onclick=()=>visor.scrollIntoView({block:'start'});
+ q('[data-usar]').onclick=()=>{let m=ctl.getMetrics(),s=ctl.getState(),v=values(q('[data-medidas]')),a=E.parseNumero(v.theta1),b=E.parseNumero(v.theta2);
+  if(!measureTouched||!measureStart||!changed(s,measureStart)){feedback(out,'Primero cambia la incidencia al menos 5° en el banco.',false);return;}
+  if(!validarMedidas(m,a,b)){feedback(out,'Revisa las medidas del disco. La tolerancia de lectura experimental es de ±2°.',false);return;}
+  pintar(E.generar('deMedida',Math.random,{m1:'aire',theta1:a,theta2:b}));feedback(out,'Medidas registradas. Calcula el índice y la velocidad con tus valores.',true);
+ };
+ function check(){if(!exercise)return;let r=E.comprobar(exercise,values(q('[data-incognitas]')));for(let x of q('[data-incognitas]').querySelectorAll('input'))x.setAttribute('aria-invalid',String(r.porIncognita[x.dataset.campo]!==true));feedback(out,r.ok?'Correcto.':'Revisa las incógnitas, el despeje y las unidades.',r.ok);if(r.ok&&!counted){counted=true;count++;q('[data-total]').textContent='Resueltos: '+count;}}
+ function steps(){if(!exercise)return;const list=q('[data-steps]');list.replaceChildren();for(const p of exercise.pasos.slice(0,step)){let d=el('div','step');for(const [k,v] of Object.entries(p))d.append(el('p',k==='formula'?'formula':'',v));list.append(d);}q('[data-count]').textContent=step+' de '+exercise.pasos.length;q('[data-next]').hidden=q('[data-all]').hidden=step>=exercise.pasos.length;}
+ q('[data-check]').onclick=check;q('[data-clear]').onclick=limpiar;q('[data-sol]').onclick=()=>{if(!exercise)return;step=1;q('[data-resol]').hidden=false;steps()};q('[data-next]').onclick=()=>{step++;steps()};q('[data-all]').onclick=()=>{step=exercise.pasos.length;steps()};sel.onchange=()=>nuevo();q('[data-new]').onclick=()=>nuevo();
+ function change(e){if(e.origen!=='usuario')return;if(active&&bankOwner==='reto'&&active.controls.includes(e.control)&&e.estado[e.control]!==start[e.control]){touched=true;log.textContent='';}if(bankOwner==='medida'&&measureStart&&e.control==='inc'&&e.estado.inc!==measureStart.inc){measureTouched=true;out.textContent='';}}
+ ctl.on('change',change);nuevo(false);return()=>{ctl.off('change',change);detail.removeEventListener('toggle',syncLayout);mobile.removeEventListener('change',syncLayout);mobileWrap.remove();guias.replaceChildren();ej.replaceChildren();};
+}
