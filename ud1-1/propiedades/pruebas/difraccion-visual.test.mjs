@@ -1,4 +1,4 @@
-import { W,H,pixelsPared,muestrearPared,escalaCubeta,rgb,abertura3D,ESCALA_ABERTURA_3D } from '../difraccion/visual.js';
+import { W,H,pixelsPared,muestrearPared,escalaCubeta,rgb,abertura3D,ESCALA_ABERTURA_3D,radioHazUm,ALTO_RENDIJA_UM } from '../difraccion/visual.js';
 import { ESTADO_INICIAL,calcular,estadoVista } from '../difraccion/lab.js';
 import { imagenPared } from '../difraccion.js';
 import { crearSesionRetos } from '../difraccion/retos-ui.js';
@@ -56,4 +56,8 @@ const ses=crearSesionRetos(ctl);
 const acciones={estrechar:{a:60},color:{lambda:650},dos:{abertura:'dos'},separar:{d:180},agujero:{abertura:'circular',D:70}};
 for(const r of RETOS){ses.iniciar(r.id);ok(!ses.comprobar().ok,'no aceptar sin acción');ok(bloqueo.includes('montaje'),'bloqueo');if(r.id==='fotones')fotones=2000;else{estado.rendija={...estado.rendija,...acciones[r.id]};emit('usuario')}ok(ses.comprobar().ok,r.id)}
 ok(ses.getState().completados.length===6,'6 retos');ses.libre();ok(!bloqueo.length,'libre');ses.desmontar();ok(!listeners.size,'limpieza');
+// Puesta en escena del banco: el haz siempre es más ancho que la abertura y la rendija dibujada mide lo mismo que en el 3D.
+ok(Math.abs(ALTO_RENDIJA_UM-.14/ESCALA_ABERTURA_3D)<1e-9&&Math.abs(ALTO_RENDIJA_UM-350)<1e-6,'altura de la rendija coherente con el 3D');
+for(let a=10;a<=150;a+=10){ok(radioHazUm({abertura:'una',a})>a/2,'haz mayor que una rendija');for(let d=a+20;d<=400;d+=20)ok(radioHazUm({abertura:'dos',a,d})>d/2+a/2,'haz cubre las dos rendijas')}
+for(let D=20;D<=200;D+=10)ok(radioHazUm({abertura:'circular',D})>D/2,'haz mayor que el agujero');
 console.log('difracción · visual y prácticas: '+n+' comprobaciones correctas');
