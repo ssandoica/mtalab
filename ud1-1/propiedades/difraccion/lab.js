@@ -59,13 +59,13 @@ const PLANTILLA = `
   <div class="view pol-view" data-k="vistaOndas"></div>
   <div class="view pol-view" data-k="vistaFotones" hidden></div>
   <p class="hint" data-k="pista">Cambia la anchura de la rendija y la longitud de onda.</p></section>
- <aside class="panel side"><h2>Rendija</h2>
+ <aside class="panel side"><h2>Abertura</h2>
   <div class="dif-numero" role="group" aria-label="Abertura"><button type="button" data-ab="una" aria-pressed="true">Una rendija</button><button type="button" data-ab="dos" aria-pressed="false">Dos rendijas</button><button type="button" data-ab="circular" aria-pressed="false">Agujero circular</button></div>
   <div data-k="ctlA"><label for="dif-a">Anchura de la rendija <output data-o="rendija.a"></output></label><input id="dif-a" type="range" data-c="rendija.a"></div>
   <div data-k="ctlDiam" hidden><label for="dif-D">Diámetro del agujero <output data-o="rendija.D"></output></label><input id="dif-D" type="range" data-c="rendija.D"></div>
   <div data-k="ctlD" hidden><label for="dif-d">Separación entre rendijas <output data-o="rendija.d"></output></label><input id="dif-d" type="range" data-c="rendija.d"></div>
   <label for="dif-l">Longitud de onda <output data-o="rendija.lambda"></output></label><input id="dif-l" type="range" data-c="rendija.lambda">
-  <label><input type="checkbox" data-c="rendija.huygens"> Ver los emisores de Huygens</label>
+  <label data-k="ctlHuygens"><input type="checkbox" data-c="rendija.huygens"> Ver los emisores de Huygens</label>
   <hr><h2>En la pantalla</h2>
   <div class="reading"><div class="pol-ancho"><span data-k="lecCentral">Anchura de la mancha central</span><b data-r="central">—</b><small>pantalla a 1 m</small></div><div class="pol-ancho" data-k="lecFranjas" hidden>Distancia entre franjas brillantes<b data-r="franjas">—</b><small>cerca del centro</small></div></div>
  </aside>
@@ -76,7 +76,7 @@ const PLANTILLA = `
  <li>Con dos rendijas, las ondas que salen de cada una se suman donde llegan en fase (franjas claras) y se anulan donde llegan en contrafase (franjas oscuras).</li>
  <li>La pantalla está a 1 m y lejos de la rendija comparada con su anchura. Las medidas de la pantalla salen del cálculo, no de una medida real.</li>
  <li>Con el agujero circular, la cubeta de ondas muestra un corte por su centro.</li>
- <li>La cubeta de ondas no está a escala: las rendijas reales miden micras y en el dibujo se ven ${REDUCCION_CUBETA} veces más estrechas respecto a la longitud de onda para que la apertura se vea en poco espacio.</li>
+ <li>En la pared, la exposición visual puede aumentarse para distinguir las franjas y anillos débiles; no cambia el patrón calculado.</li><li>La cubeta de ondas no está a escala: las rendijas reales miden micras y en el dibujo se ven ${REDUCCION_CUBETA} veces más estrechas respecto a la longitud de onda para que la apertura se vea en poco espacio.</li>
  <li>En «Luz que llega poco a poco», cada punto es la llegada de un fotón. La posición de cada uno es aleatoria, pero muchos juntos dibujan el mismo patrón que la onda.</li></ul></details>`;
 
 const mm = x => (x >= 10 ? Math.round(x) : Math.round(x * 10) / 10).toString().replace('.', ',') + ' mm';
@@ -95,7 +95,7 @@ export function montar(host, opciones = {}) {
     $('titulo').textContent = 'Difracción · ' + (m === 'ondas' ? 'Ondas y pantalla' : 'Luz que llega poco a poco');
     $('pista').textContent = m === 'ondas' ? ({ una: 'Cambia la anchura de la rendija y la longitud de onda.', dos: 'Cambia la separación entre rendijas y observa las franjas.', circular: 'Cambia el tamaño del agujero y mira los anillos.' })[r.abertura] : 'Mira dónde caen los puntos de luz. Al principio parecen al azar.';
     $('pausa').setAttribute('aria-pressed', String(estado.pausa)); $('pausa').textContent = estado.pausa ? 'Continuar' : 'Pausar';
-    $('ctlD').hidden = r.abertura !== 'dos'; $('lecFranjas').hidden = r.abertura !== 'dos'; $('ctlA').hidden = r.abertura === 'circular'; $('ctlDiam').hidden = r.abertura !== 'circular';
+    $('ctlHuygens').hidden = m !== 'ondas'; $('ctlD').hidden = r.abertura !== 'dos'; $('lecFranjas').hidden = r.abertura !== 'dos'; $('ctlA').hidden = r.abertura === 'circular'; $('ctlDiam').hidden = r.abertura !== 'circular';
     $('lecCentral').textContent = r.abertura === 'circular' ? 'Diámetro del disco central' : 'Anchura de la mancha central';
     for (const el of host.querySelectorAll('[data-c]')) { const v = leer(estado, el.dataset.c); if (el.type === 'checkbox') el.checked = v; else el.value = v; el.disabled = bloqueados.has(el.dataset.c) }
     for (const o of host.querySelectorAll('[data-o]')) { const c = o.dataset.o, v = leer(estado, c); o.textContent = v + (c === 'rendija.lambda' ? ' nm' : ' µm') }
@@ -118,7 +118,7 @@ export function montar(host, opciones = {}) {
   const ro = new ResizeObserver(() => { for (const k of MONTAJES) vistas[k].redimensionar() }); ro.observe(host);
   pintar();
   return {
-    listo: () => Promise.resolve(), getState: () => copia(estado), getFisica: () => fisica,
+    listo: () => Promise.resolve(), contarFotones: () => vistas.fotones.contar?.() ?? 0, reiniciarFotones: () => vistas.fotones.reiniciar?.(), getState: () => copia(estado), getFisica: () => fisica,
     setState(parcial = {}) { const anterior = copia(estado), nuevo = copia(estado);
       for (const [g, v] of Object.entries(parcial)) { if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) escribir(nuevo, g + '.' + k, valorValido(g + '.' + k, x)); else escribir(nuevo, g, valorValido(g, v)) }
       estado = coherente(nuevo); fisica = calcular(estado); pintar(); emitir('api', 'setState', anterior) },
@@ -127,3 +127,4 @@ export function montar(host, opciones = {}) {
     desmontar() { ro.disconnect(); oyentes.clear(); for (const k of MONTAJES) vistas[k].desmontar(); host.replaceChildren(); host.classList.remove('pol', 'dif') },
   };
 }
+
