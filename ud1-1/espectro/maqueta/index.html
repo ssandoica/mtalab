@@ -36,16 +36,16 @@
   <details class="how"><summary>Hipótesis del modelo</summary><ul>
    <li>Prisma de vidrio BK7, 60°, en desviación mínima. El abanico se dibuja 16 veces más abierto que el real (en la realidad abre unos 2°) y las líneas de la escena, más anchas para que se vean. La escala de λ del espectro es la real.</li>
    <li>El detector cuenta fotones. Resolución del espectrómetro: unos 3 nm.</li>
-   <li>Absorción: luz blanca continua de unos 6000 K. El hidrógeno solo absorbe sus colores cuando está muy caliente; el sodio, en frío.</li><li>El brillo de las bandas se dibuja con una escala parecida a la del ojo para que se vean también las líneas débiles.</li>
+   <li>Absorción: luz blanca continua de unos 6000 K. El hidrógeno solo absorbe sus colores cuando está muy caliente; el sodio, en frío.</li><li>Contraste realzado (en emisión y absorción, activado por defecto): la banda del espectro y los rayos de la escena se dibujan con más contraste para que se vean las líneas débiles y las franjas oscuras. Es solo visual; los cálculos, el contador y la gráfica de fotones no cambian.</li>
    <li>Las fuentes reales son espectros representativos, no de una lámpara concreta. Las marcadas como modelo simplificado aproximan su forma.</li></ul></details>
  </aside>
 </div>
 <section class="panel-i es-resultado">
- <header><b>Espectro obtenido</b><span id="resTxt"></span><span class="cuenta"><b id="cuenta">0</b> fotones</span><button class="btn-comp" id="comparar" aria-pressed="false">Comparar emisión y absorción</button></header>
+ <header><b>Espectro obtenido</b><span id="resTxt"></span><label class="realce"><input id="realce" type="checkbox" checked> Contraste realzado</label><button class="btn-comp" id="comparar" aria-pressed="false">Comparar emisión y absorción</button></header>
  <canvas id="tira" class="es-tira"></canvas>
 </section>
 <section class="panel-i es-grafica">
- <header><b>Fotones detectados</b><span>vista complementaria</span></header>
+ <header><b>Fotones detectados</b><span>vista complementaria, sin realce</span><span class="cuenta"><b id="cuenta">0</b> fotones</span></header>
  <canvas id="graf" class="es-graf"></canvas><div class="es-lect" id="lect">Pasa el cursor por la gráfica para leer λ</div>
 </section>
 </main>

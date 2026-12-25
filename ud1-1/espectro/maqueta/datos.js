@@ -23,10 +23,10 @@ export const LUZ_BLANCA = l => planckFotones(l, 6000);
 export const SIGMA = 1.2;
 
 // Experimentos con gases (pestañas Continuo, Emisión y Absorción). sv: anchura de línea dibujada (exagerada en la escena 3D).
-export function experimento(exp, gas, sv = SIGMA) {
+export function experimento(exp, gas, sv = SIGMA, realce = 1) { // realce > 1: franjas más oscuras (solo para dibujar)
   if (exp === 'continuo') return l => planckFotones(l, 2856);
   if (exp === 'emision') { const f = lineasDe(gas, sv); return l => f(l) + 2e-4 }
-  if (exp === 'absorcion') { const ls = GASES[gas].lineas; return l => LUZ_BLANCA(l) * ls.reduce((p, [m, , d]) => p * (1 - d * G(l, m, sv)), 1) }
+  if (exp === 'absorcion') { const ls = GASES[gas].lineas; return l => LUZ_BLANCA(l) * ls.reduce((p, [m, , d]) => p * (1 - Math.min(.97, d * realce) * G(l, m, sv)), 1) }
   return () => 0;
 }
 

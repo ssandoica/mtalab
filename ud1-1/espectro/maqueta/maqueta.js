@@ -8,7 +8,7 @@ const hex = l => L.colorLambda(l * 1e-9).hex, rgb = l => L.colorLambda(l * 1e-9)
 const ACC = '#36e2e8', ACC_B = '#ffb066';
 const q = new URLSearchParams(location.search);
 const estado = { pestana: q.get('e') || 'continuo', gasEm: q.get('g') || 'hidrogeno', gasAbs: q.get('g') && D.GASES[q.get('g')].absorbe ? q.get('g') : 'hidrogeno', fuente: q.get('f') || 'tungsteno', fuenteB: q.get('b') || '', fraun: q.has('fraun'), comparar: q.has('comp'),
-  energia: .8, velocidad: 1, pausa: false, paso: 0, dtSim: 0, hist: new Float64Array(800), total: 0, cursor: null, esc: {} };
+  realce: !q.has('fisico'), energia: .8, velocidad: 1, pausa: false, paso: 0, dtSim: 0, hist: new Float64Array(800), total: 0, cursor: null, esc: {} };
 Object.defineProperty(estado, 'gas', { get: () => estado.pestana === 'absorcion' ? estado.gasAbs : estado.gasEm });
 
 // Qué hay en el banco y qué espectro llega al detector, según la pestaña.
@@ -16,7 +16,7 @@ function configurar() {
   const p = estado.pestana, g = estado.gas;
   if (p === 'continuo') return { f: D.experimento('continuo'), medido: D.experimento('continuo') };
   if (p === 'emision') return { tubo: g, f: D.experimento('emision', g), medido: D.experimento('emision', g), lineas: D.GASES[g].lineas };
-  if (p === 'absorcion') return { celda: g, f: D.LUZ_BLANCA, fuenteLuz: D.LUZ_BLANCA, fAbanico: D.experimento('absorcion', g, 3.5), medido: D.experimento('absorcion', g) };
+  if (p === 'absorcion') return { celda: g, f: D.LUZ_BLANCA, fuenteLuz: D.LUZ_BLANCA, fAbanico: estado.realce ? D.experimento('absorcion', g, 4, 1.25) : D.experimento('absorcion', g, 3.5), medido: D.experimento('absorcion', g) };
   const fa = estado.fuente === 'sol' && estado.fraun ? D.solConLineas : D.FUENTES[estado.fuente].f;
   return { f: fa, medido: fa, fAbanico: estado.fuente === 'sol' && estado.fraun ? (l => D.FUENTES.sol.f(l) * D.FRAUNHOFER.reduce((a, m) => a * (1 - .6 * Math.exp(-0.5 * ((l - m) / 3.5) ** 2)), 1)) : fa };
 }
@@ -42,7 +42,7 @@ function cambiar() {
   $('fuente').value = estado.fuente; $('fuenteB').value = estado.fuenteB; $('fraun').checked = estado.fraun;
   const fA = D.FUENTES[estado.fuente], fB = D.FUENTES[estado.fuenteB];
   $('ficha').innerHTML = `<span class="tipo">${fA.tipo}</span><br>${fA.nota}${fA.simple ? '<br><span class="simple">MODELO SIMPLIFICADO</span>' : ''}` + (fB ? `<hr style="border:0;border-top:1px solid #2c3548;margin:8px 0"><span class="tipo" style="color:${ACC_B}">${fB.nombre} · ${fB.tipo}</span><br>${fB.nota}${fB.simple ? '<br><span class="simple">MODELO SIMPLIFICADO</span>' : ''}` : '');
-  $('comparar').hidden = fu; $('comparar').disabled = !D.GASES[estado.gasEm].absorbe && em; $('comparar').setAttribute('aria-pressed', estado.comparar && !fu);
+  $('comparar').hidden = fu; $('realce').parentElement.hidden = !['emision', 'absorcion'].includes(p); $('comparar').disabled = !D.GASES[estado.gasEm].absorbe && em; $('comparar').setAttribute('aria-pressed', estado.comparar && !fu);
   $('resTxt').textContent = fu ? D.FUENTES[estado.fuente].nombre + (fB ? ' frente a ' + fB.nombre : '') : { continuo: 'bombilla incandescente', emision: D.GASES[estado.gas].nombre.toLowerCase() + ' caliente', absorcion: 'luz blanca a través de ' + D.GASES[estado.gas].nombre.toLowerCase() }[p];
   $('lupaTxt').textContent = { continuo: 'Filamento caliente', emision: 'Interior del tubo de ' + D.GASES[estado.gas].nombre.toLowerCase(), absorcion: 'Interior de la celda de ' + D.GASES[estado.gas].nombre.toLowerCase() }[p] || '';
   lupa.reiniciar();
@@ -52,6 +52,8 @@ $('gas').onchange = e => { if (estado.pestana === 'absorcion') estado.gasAbs = e
 $('fuente').onchange = e => { estado.fuente = e.target.value; cambiar() };
 $('fuenteB').onchange = e => { estado.fuenteB = e.target.value; cambiar() };
 $('fraun').onchange = e => { estado.fraun = e.target.checked; cambiar() };
+$('realce').checked = estado.realce;
+$('realce').onchange = e => { estado.realce = e.target.checked; estado.esc = configurar(); escena.preparar() };
 $('comparar').onclick = () => { estado.comparar = !estado.comparar; $('comparar').setAttribute('aria-pressed', estado.comparar) };
 $('energia').oninput = e => { estado.energia = +e.target.value; $('energiaO').value = Math.round(estado.energia * 100) + ' %' };
 $('vel').onchange = e => estado.velocidad = +e.target.value;
@@ -88,17 +90,27 @@ function bandas() {
   if (estado.comparar && D.GASES[g].absorbe) return [{ nombre: 'Emisión', sub: D.GASES[g].nombre + ' caliente', v: ideal('em' + g, D.experimento('emision', g)), col: '#dfe7f5' }, { nombre: 'Absorción', sub: 'luz blanca tras el gas', v: ideal('ab' + g, D.experimento('absorcion', g)), col: '#dfe7f5' }];
   return [{ nombre: '', v: medidoNorm() }];
 }
+// Contraste realzado (solo visual): cada punto se compara con el máximo local (±15 nm). Las líneas débiles suben de brillo
+// y las franjas oscuras se oscurecen más. La gráfica de fotones y los cálculos no pasan por aquí.
+const conRealce = () => estado.realce && ['emision', 'absorcion'].includes(estado.pestana);
+function realzar(v) {
+  const n = v.length, suave = v.map((_, i) => { let s = 0, c = 0; for (let k = -2; k <= 2; k++) { const j = i + k; if (j >= 0 && j < n) { s += v[j]; c++ } } return s / c });
+  const loc = suave.map((_, i) => { let m = 0; for (let k = -30; k <= 30; k++) { const j = i + k; if (j >= 0 && j < n && suave[j] > m) m = suave[j] } return m }), mx = Math.max(...loc) || 1;
+  return suave.map((x, i) => { const r = loc[i] / mx; if (r < .01) return 0; const t = x / loc[i]; return Math.pow(r, .2) * Math.pow(t, 3) }); // por debajo del 1 % del máximo: negro (fondo sin luz)
+}
 function pintarTira() {
   const [g, w, h] = lienzo($('tira')), bs = bandas(), conNombre = bs.length > 1 || bs[0].nombre, m = { l: conNombre ? (w < 600 ? 110 : 200) : 14, r: 14, t: 8, b: 30 }, W = w - m.l - m.r, sep = 14, alto = (h - m.t - m.b - sep * (bs.length - 1)) / bs.length, X = l => m.l + (l - 380) / 400 * W;
   g.clearRect(0, 0, w, h);
   bs.forEach((b, k) => { const y = m.t + k * (alto + sep);
     if (conNombre) { g.textAlign = 'right'; g.textBaseline = 'middle'; g.font = `700 ${w < 600 ? 11 : 13.5}px Manrope, system-ui, sans-serif`; g.fillStyle = b.col || '#dfe7f5'; g.fillText(b.nombre, m.l - 12, y + alto / 2 - (b.sub ? 8 : 0)); if (b.sub) { g.font = '500 11px Manrope, system-ui, sans-serif'; g.fillStyle = '#a1acc3'; g.fillText(b.sub, m.l - 12, y + alto / 2 + 9) } }
     g.fillStyle = '#020203'; g.fillRect(m.l, y, W, alto);
-    for (let i = 0; i < 800; i++) { const v = b.v[i]; if (v < .006) continue; const [r, gg, bb] = rgb(380 + i / 2); g.fillStyle = `rgba(${r * 255 | 0},${gg * 255 | 0},${bb * 255 | 0},${Math.min(1, Math.pow(v, .55))})`; g.fillRect(m.l + i / 800 * W, y, W / 800 + .6, alto) }
+    const vv = conRealce() ? realzar(b.v) : b.v.map(x => Math.pow(x, .55));
+    for (let i = 0; i < 800; i++) { const v = vv[i]; if (v < .006) continue; const [r, gg, bb] = rgb(380 + i / 2); g.fillStyle = `rgba(${r * 255 | 0},${gg * 255 | 0},${bb * 255 | 0},${Math.min(1, v)})`; g.fillRect(m.l + i / 800 * W, y, W / 800 + .6, alto) }
     g.strokeStyle = '#3c4960'; g.lineWidth = 1; g.strokeRect(m.l + .5, y + .5, W - 1, alto - 1) });
   // en la comparación, guías que unen cada línea brillante con su línea oscura
   if (bs.length === 2 && estado.pestana !== 'fuentes') { g.strokeStyle = 'rgba(241,243,252,.75)'; g.setLineDash([3, 3]); g.lineWidth = 1; for (const [l] of D.GASES[estado.gas].lineas) { g.beginPath(); g.moveTo(X(l), m.t + alto - 4); g.lineTo(X(l), m.t + alto + sep + 4); g.stroke() } g.setLineDash([]) }
   if (estado.pestana === 'fuentes' && estado.fraun && [estado.fuente, estado.fuenteB].includes('sol')) { g.fillStyle = ACC; for (const l of D.FRAUNHOFER) if (l <= 780) g.fillRect(X(l) - .5, m.t - 6, 1, 5) }
+  if (conRealce()) { g.font = '700 10.5px JetBrains Mono, monospace'; const t = 'CONTRASTE REALZADO · SOLO VISUAL', tw = g.measureText(t).width + 12; g.fillStyle = '#0b141ce6'; g.fillRect(w - m.r - tw - 4, m.t + 4, tw, 17); g.fillStyle = ACC; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(t, w - m.r - tw + 2, m.t + 13) }
   g.textBaseline = 'alphabetic'; g.textAlign = 'center'; g.font = MONO; g.fillStyle = '#a1acc3';
   for (let l = 400; l <= 750; l += 50) { g.fillText(l, X(l), h - 12); g.fillRect(X(l), h - m.b + 2, 1, 5) } g.textAlign = 'right'; g.fillText('nm', w - m.r, h - 12);
 }

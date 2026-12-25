@@ -279,7 +279,7 @@ export function crearEscena(host, estado, alDetectar) {
     const add = (lm, k) => { const sc = enDetector(lm), c = lin(lm).map(v => v * k), h0 = .035, h1 = .17;
       const P0 = [P_OUT.x, ALTO - h0, P_OUT.z], P1 = [P_OUT.x, ALTO + h0, P_OUT.z], S0 = [sc.x, ALTO - h1, sc.z], S1 = [sc.x, ALTO + h1, sc.z];
       pos.push(...P0, ...S0, ...S1, ...P0, ...S1, ...P1); const cp = c.map(v => v * .45); col.push(...cp, ...c, ...c, ...cp, ...c, ...cp) };
-    if (s.lineas) { const mx = Math.max(...s.lineas.map(x => x[1])); for (const [l, w] of s.lineas) for (let j = -2; j <= 2; j++) add(l + j * .4, .5 * Math.min(1, .3 + w / mx)) }
+    if (s.lineas) { const mx = Math.max(...s.lineas.map(x => x[1])); for (const [l, w] of s.lineas) for (let j = -2; j <= 2; j++) add(l + j * .4, .5 * Math.min(1, (estado.realce && estado.pestana === 'emision' ? .75 : .3) + w / mx)) }
     else { const fv = s.fAbanico || s.f, paso = 2.5, val = []; for (let l = 380; l < 780; l += paso) { let m = 0; for (let k = 0; k < 5; k++) m += fv(l + paso * (k + .5) / 5); val.push([l + paso / 2, m / 5]) }
       const pico = Math.max(...val.map(v => v[1])); for (const [l, v] of val) add(l, .1 * Math.pow(v / pico, .6)) }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
