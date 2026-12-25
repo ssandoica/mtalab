@@ -1,4 +1,4 @@
-import { W,H,pixelsPared,muestrearPared,escalaCubeta,rgb } from '../difraccion/visual.js';
+import { W,H,pixelsPared,muestrearPared,escalaCubeta,rgb,abertura3D,ESCALA_ABERTURA_3D } from '../difraccion/visual.js';
 import { ESTADO_INICIAL,calcular } from '../difraccion/lab.js';
 import { imagenPared } from '../difraccion.js';
 import { crearSesionRetos } from '../difraccion/retos-ui.js';
@@ -22,6 +22,21 @@ for(const lambda of [400,550,700])for(const a of [10,100,150])for(const d of [17
  const c=calcular(e({abertura:'dos',a,d,lambda})).cubeta,s=escalaCubeta(c);
  for(const ab of s.aberturas)ok(Math.abs(ab.centro)+ab.ancho/2<122,'abertura visible');
  ok(Math.abs(s.aberturas[0].ancho/s.lambda-c.aberturas[0].ancho/c.lambdaPx)<1e-8,'relación abertura / lambda conservada');
+}
+// Una abertura que cabe no se altera. En los extremos se reduce toda la cubeta
+// por el mismo factor, preservando centro, anchura y longitud de onda.
+for(const lambda of [400,550,700])for(const a of [10,60,150])for(const d of [170,400]){
+ const r=e({abertura:'dos',a,d,lambda}).rendija,c=calcular(e(r)).cubeta,s=escalaCubeta(c),ext=Math.max(...c.aberturas.map(a=>Math.abs(a.centro)+a.ancho/2));
+ ok(s.lambda<=c.lambdaPx,'sin ampliación');if(ext<=114)ok(s.lambda===c.lambdaPx,'si cabe no se cambia');
+ ok(s.aberturas.every(a=>Math.abs(a.centro)+a.ancho/2<=114.000001),'entra en cubeta');
+ const b=abertura3D(r);
+ ok(Math.abs(b.ancho/a-ESCALA_ABERTURA_3D)<1e-12&&Math.abs(b.separacion/d-ESCALA_ABERTURA_3D)<1e-12,'misma escala 3D de a y d');
+ ok(b.radioHaz>=Math.hypot(b.separacion/2+b.ancho/2,b.alto/2)&&b.radioHaz<.16,'haz fino cubre las dos aberturas');
+}
+for(const D of [20,60,200]){
+ const b=abertura3D(e({abertura:'circular',D}).rendija);
+ ok(Math.abs(b.diametro/D-ESCALA_ABERTURA_3D)<1e-12,'diámetro con misma escala 3D');
+ ok(b.radioHaz>b.diametro/2&&b.radioHaz<.16,'haz fino cubre agujero');
 }
 // Pruebas del controlador de práctica con la API real de estado/física y contador.
 let estado=e(),listeners=new Set(),bloqueo=[],fotones=0;
