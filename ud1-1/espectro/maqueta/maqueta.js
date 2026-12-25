@@ -1,38 +1,58 @@
-// MTA LAB · 1.1 · Espectro · MAQUETA: interfaz, instrumentos de medida y lupa (propuesta visual).
+// MTA LAB · 1.1 · Espectro · MAQUETA v3: interfaz, espectro obtenido, comparación y lupa (propuesta visual).
 import * as L from '../../comun/luz.js';
 import * as D from './datos.js';
 import { crearEscena } from './escena.js';
 
 const $ = id => document.getElementById(id);
 const hex = l => L.colorLambda(l * 1e-9).hex, rgb = l => L.colorLambda(l * 1e-9).rgb;
-const ACC = '#36e2e8';
+const ACC = '#36e2e8', ACC_B = '#ffb066';
 const q = new URLSearchParams(location.search);
-// pestaña: continuo · emision · absorcion · fuentes · sol. experimento: la distribución que llega al detector.
-const estado = { pestana: q.get('e') || 'continuo', fuente: q.get('f') || 'continuo', experimento: 'continuo', gas: q.get('g') || 'sodio', energia: .8, velocidad: 1, pausa: false, paso: 0, dtSim: 0, hist: new Float64Array(800), total: 0, cursor: null };
-const expDe = () => estado.pestana === 'fuentes' ? estado.fuente : estado.pestana;
+const estado = { pestana: q.get('e') || 'continuo', gasEm: q.get('g') || 'hidrogeno', gasAbs: q.get('g') && D.GASES[q.get('g')].absorbe ? q.get('g') : 'hidrogeno', fuente: q.get('f') || 'tungsteno', fuenteB: q.get('b') || '', fraun: q.has('fraun'), comparar: q.has('comp'),
+  energia: .8, velocidad: 1, pausa: false, paso: 0, dtSim: 0, hist: new Float64Array(800), total: 0, cursor: null, esc: {} };
+Object.defineProperty(estado, 'gas', { get: () => estado.pestana === 'absorcion' ? estado.gasAbs : estado.gasEm });
 
-// La escena 3D dibuja continuo, emisión y absorción; fluorescente y Sol usan el banco de la bombilla (pendiente).
-const proxy = new Proxy(estado, { get: (o, k) => k === 'experimento' ? (['fluorescente', 'sol'].includes(o.experimento) ? 'continuo' : o.experimento) : o[k], set: (o, k, v) => (o[k] = v, true) });
-const escena = crearEscena($('vista'), proxy, () => {});
+// Qué hay en el banco y qué espectro llega al detector, según la pestaña.
+function configurar() {
+  const p = estado.pestana, g = estado.gas;
+  if (p === 'continuo') return { f: D.experimento('continuo'), medido: D.experimento('continuo') };
+  if (p === 'emision') return { tubo: g, f: D.experimento('emision', g), medido: D.experimento('emision', g), lineas: D.GASES[g].lineas };
+  if (p === 'absorcion') return { celda: g, f: D.LUZ_BLANCA, fuenteLuz: D.LUZ_BLANCA, fAbanico: D.experimento('absorcion', g, 3.5), medido: D.experimento('absorcion', g) };
+  const fa = estado.fuente === 'sol' && estado.fraun ? D.solConLineas : D.FUENTES[estado.fuente].f;
+  return { f: fa, medido: fa, fAbanico: estado.fuente === 'sol' && estado.fraun ? (l => D.FUENTES.sol.f(l) * D.FRAUNHOFER.reduce((a, m) => a * (1 - .6 * Math.exp(-0.5 * ((l - m) / 3.5) ** 2)), 1)) : fa };
+}
+estado.esc = configurar();
+const escena = crearEscena($('vista'), estado, () => {});
 
+// selectores
+for (const [k, g] of Object.entries(D.GASES)) $('gas').insertAdjacentHTML('beforeend', `<option value="${k}">${g.nombre}</option>`);
+for (const [k, f] of Object.entries(D.FUENTES)) { $('fuente').insertAdjacentHTML('beforeend', `<option value="${k}">${f.nombre}</option>`); $('fuenteB').insertAdjacentHTML('beforeend', `<option value="${k}">${f.nombre}</option>`) }
 let muestrear;
 function cambiar() {
-  estado.experimento = expDe();
-  muestrear = D.muestreador(D.distribucion(estado.experimento, estado.gas));
+  const p = estado.pestana, em = p === 'emision', ab = p === 'absorcion', fu = p === 'fuentes';
+  estado.esc = configurar(); muestrear = D.muestreador(estado.esc.medido);
   estado.hist.fill(0); estado.total = 0; escena.preparar();
-  document.querySelectorAll('#exp button').forEach(b => b.setAttribute('aria-pressed', b.dataset.e === estado.pestana));
-  const em = estado.pestana === 'emision';
-  $('cGas').hidden = $('cEnergia').hidden = !em; $('cFuente').hidden = estado.pestana !== 'fuentes';
-  $('fuenteFija').hidden = estado.pestana === 'fuentes';
-  $('fuenteFija').textContent = { continuo: 'Fuente: bombilla incandescente', emision: 'Fuente: tubo de descarga', absorcion: 'Fuente: bombilla incandescente · celda de sodio frío en el haz', sol: 'Fuente: luz del Sol' }[estado.pestana] || '';
-  $('lupaTxt').textContent = { continuo: 'Filamento caliente', emision: 'Interior del tubo de ' + D.LINEAS[estado.gas].nombre.toLowerCase(), absorcion: 'Interior de la celda de sodio', fluorescente: 'Filamento caliente', sol: 'Superficie del Sol' }[estado.experimento];
-  $('compTxt').textContent = { fuentes: 'bombilla y tubo fluorescente', sol: 'Sol, hidrógeno y sodio' }[estado.pestana] || 'sodio';
+  document.querySelectorAll('#exp button').forEach(b => b.setAttribute('aria-pressed', b.dataset.e === p));
+  $('cGas').hidden = !(em || ab); $('cEnergia').hidden = !em; $('cFuente').hidden = $('cFuenteB').hidden = $('ficha').hidden = !fu;
+  $('cFraun').hidden = !(fu && (estado.fuente === 'sol' || estado.fuenteB === 'sol')); $('cLupa').hidden = fu; $('lupa').hidden = fu || !$('lupaOn').checked;
+  $('fuenteFija').hidden = fu; $('fuenteFija').textContent = { continuo: 'Fuente: bombilla incandescente (filamento caliente).', emision: 'Fuente: tubo de descarga con gas.', absorcion: 'Fuente: lámpara de luz blanca continua (tipo xenón). En el haz, una celda con gas.' }[p] || '';
+  $('gasTxt').textContent = ab ? 'Gas en la celda' : 'Gas del tubo';
+  [...$('gas').options].forEach(o => o.disabled = ab && !D.GASES[o.value].absorbe); $('gas').value = estado.gas;
+  [...$('gas').options].forEach(o => o.textContent = D.GASES[o.value].nombre + (ab && D.GASES[o.value].absorbe ? ` (${D.GASES[o.value].absorbe})` : ''));
+  $('notaGas').hidden = !ab; $('notaGas').textContent = ab ? D.GASES[estado.gas].nota : '';
+  $('fuente').value = estado.fuente; $('fuenteB').value = estado.fuenteB; $('fraun').checked = estado.fraun;
+  const fA = D.FUENTES[estado.fuente], fB = D.FUENTES[estado.fuenteB];
+  $('ficha').innerHTML = `<span class="tipo">${fA.tipo}</span><br>${fA.nota}${fA.simple ? '<br><span class="simple">MODELO SIMPLIFICADO</span>' : ''}` + (fB ? `<hr style="border:0;border-top:1px solid #2c3548;margin:8px 0"><span class="tipo" style="color:${ACC_B}">${fB.nombre} · ${fB.tipo}</span><br>${fB.nota}${fB.simple ? '<br><span class="simple">MODELO SIMPLIFICADO</span>' : ''}` : '');
+  $('comparar').hidden = fu; $('comparar').disabled = !D.GASES[estado.gasEm].absorbe && em; $('comparar').setAttribute('aria-pressed', estado.comparar && !fu);
+  $('resTxt').textContent = fu ? D.FUENTES[estado.fuente].nombre + (fB ? ' frente a ' + fB.nombre : '') : { continuo: 'bombilla incandescente', emision: D.GASES[estado.gas].nombre.toLowerCase() + ' caliente', absorcion: 'luz blanca a través de ' + D.GASES[estado.gas].nombre.toLowerCase() }[p];
+  $('lupaTxt').textContent = { continuo: 'Filamento caliente', emision: 'Interior del tubo de ' + D.GASES[estado.gas].nombre.toLowerCase(), absorcion: 'Interior de la celda de ' + D.GASES[estado.gas].nombre.toLowerCase() }[p] || '';
   lupa.reiniciar();
 }
 $('exp').onclick = e => { const b = e.target.closest('button'); if (b) { estado.pestana = b.dataset.e; cambiar() } };
-$('gas').onchange = e => { estado.gas = e.target.value; cambiar() };
+$('gas').onchange = e => { if (estado.pestana === 'absorcion') estado.gasAbs = e.target.value; else estado.gasEm = e.target.value; if (!D.GASES[estado.gasEm].absorbe && estado.pestana === 'emision') estado.comparar = false; cambiar() };
 $('fuente').onchange = e => { estado.fuente = e.target.value; cambiar() };
-$('gas').value = estado.gas; $('fuente').value = estado.fuente;
+$('fuenteB').onchange = e => { estado.fuenteB = e.target.value; cambiar() };
+$('fraun').onchange = e => { estado.fraun = e.target.checked; cambiar() };
+$('comparar').onclick = () => { estado.comparar = !estado.comparar; $('comparar').setAttribute('aria-pressed', estado.comparar) };
 $('energia').oninput = e => { estado.energia = +e.target.value; $('energiaO').value = Math.round(estado.energia * 100) + ' %' };
 $('vel').onchange = e => estado.velocidad = +e.target.value;
 $('pausa').onclick = () => { estado.pausa = !estado.pausa; $('pausa').textContent = estado.pausa ? '▶' : '❚❚' };
@@ -44,7 +64,7 @@ $('vistas').onclick = e => { const b = e.target.closest('button'); if (!b) retur
 function lienzo(cv) { const r = cv.getBoundingClientRect(), k = Math.min(2, devicePixelRatio || 1); if (cv.width !== Math.round(r.width * k)) { cv.width = Math.round(r.width * k); cv.height = Math.round(r.height * k) } const g = cv.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0); return [g, r.width, r.height] }
 const MONO = '11px JetBrains Mono, ui-monospace, monospace';
 
-// ---------- regla del espectro electromagnético (zona A) ----------
+// ---------- regla del espectro electromagnético ----------
 function pintarReglaEM() {
   const [g, w, h] = lienzo($('reglaEM')), lmin = -13, lmax = 4, X = l => (Math.log10(l) - lmin) / (lmax - lmin) * w; g.clearRect(0, 0, w, h);
   const y0 = 24, alto = 10;
@@ -58,77 +78,76 @@ function pintarReglaEM() {
   g.fillStyle = ACC; g.font = '700 11.5px JetBrains Mono, monospace'; g.fillText('Visible ≈ 380–780 nm', (xa + xb) / 2, y0 + alto + 20);
 }
 
-// ---------- comparación espectral: tiras alineadas en la misma escala de λ ----------
+// ---------- espectro obtenido (protagonista) y comparación ----------
 const IDEAL = {};
-function ideal(nombre, f) { if (IDEAL[nombre]) return IDEAL[nombre]; const v = []; let m = 0; for (let i = 0; i <= 800; i++) { const x = f(380 + i / 2); v.push(x); m = Math.max(m, x) } return IDEAL[nombre] = v.map(x => x / m) }
-function filas() {
-  const medida = { nombre: 'Medida', v: (() => { const m = Math.max(1, ...estado.hist); return Array.from(estado.hist, x => x / m) })() };
-  if (estado.pestana === 'fuentes') return [medida, { nombre: 'Bombilla', v: ideal('bombilla', D.distribucion('continuo')) }, { nombre: 'Fluorescente', v: ideal('fluo', D.distribucion('fluorescente')) }];
-  if (estado.pestana === 'sol') return [medida, { nombre: 'Emisión H', v: ideal('emH', D.distribucion('emision', 'hidrogeno')) }, { nombre: 'Emisión Na', v: ideal('emNa', D.distribucion('emision', 'sodio')) }];
-  return [medida, { nombre: 'Emisión Na', v: ideal('emNa', D.distribucion('emision', 'sodio')) }, { nombre: 'Absorción Na', v: ideal('absNa', D.distribucion('absorcion')) }];
+function ideal(clave, f) { if (IDEAL[clave]) return IDEAL[clave]; const v = []; let m = 0; for (let i = 0; i < 800; i++) { const x = f(380 + (i + .5) / 2); v.push(x); m = Math.max(m, x) } return IDEAL[clave] = v.map(x => x / m) }
+const medidoNorm = () => { const m = Math.max(1, ...estado.hist); return Array.from(estado.hist, x => x / m) };
+function bandas() {
+  const p = estado.pestana, g = estado.gas;
+  if (p === 'fuentes') { const out = [{ nombre: D.FUENTES[estado.fuente].nombre, v: medidoNorm(), col: ACC }]; if (estado.fuenteB) { const fb = estado.fuenteB === 'sol' && estado.fraun ? D.solConLineas : D.FUENTES[estado.fuenteB].f; out.push({ nombre: D.FUENTES[estado.fuenteB].nombre, v: ideal('B' + estado.fuenteB + estado.fraun, fb), col: ACC_B }) } return out }
+  if (estado.comparar && D.GASES[g].absorbe) return [{ nombre: 'Emisión', sub: D.GASES[g].nombre + ' caliente', v: ideal('em' + g, D.experimento('emision', g)), col: '#dfe7f5' }, { nombre: 'Absorción', sub: 'luz blanca tras el gas', v: ideal('ab' + g, D.experimento('absorcion', g)), col: '#dfe7f5' }];
+  return [{ nombre: '', v: medidoNorm() }];
 }
-const MARCAS = () => estado.pestana === 'sol' ? [656.281, 589.3, 486.134] : estado.pestana === 'fuentes' ? [] : [589.3];
-function pintarComparacion() {
-  const [g, w, h] = lienzo($('comp')), m = { l: 92, r: 10, t: 6, b: 34 }, W = w - m.l - m.r, filasV = filas(), alto = (h - m.t - m.b - 8 * (filasV.length - 1)) / filasV.length, X = l => m.l + (l - 380) / 400 * W;
-  g.clearRect(0, 0, w, h); g.font = '600 12.5px Manrope, system-ui, sans-serif'; g.textAlign = 'right'; g.textBaseline = 'middle';
-  filasV.forEach((f, k) => { const y = m.t + k * (alto + 8);
-    g.fillStyle = k === 0 ? ACC : '#dfe7f5'; g.fillText(f.nombre, m.l - 10, y + alto / 2);
-    g.fillStyle = '#030405'; g.fillRect(m.l, y, W, alto);
-    for (let i = 0; i < 800; i++) { const v = f.v[i]; if (v < .01) continue; const [r, gg, b] = rgb(380 + i / 2); g.fillStyle = `rgba(${r * 255 | 0},${gg * 255 | 0},${b * 255 | 0},${Math.min(1, v)})`; g.fillRect(m.l + i / 800 * W, y, W / 800 + .6, alto) }
-    g.strokeStyle = '#3c4960'; g.strokeRect(m.l + .5, y + .5, W - 1, alto - 1) });
-  g.textBaseline = 'alphabetic'; g.textAlign = 'center'; g.font = MONO; g.fillStyle = '#a1acc3';
-  for (let l = 380; l <= 780; l += 40) { if (MARCAS().some(k => Math.abs(k - l) < 14)) continue; g.fillText(l, X(l), h - 18); g.fillRect(X(l), h - m.b + 2, 1, 4) }
-  g.fillText('Longitud de onda (nm)', m.l + W / 2, h - 3);
-  for (const l of MARCAS()) { g.strokeStyle = '#f1f3fccc'; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(X(l), m.t - 2); g.lineTo(X(l), h - m.b); g.stroke(); g.setLineDash([]); pastilla(g, X(l), h - 22, String(Math.round(l))) }
-}
-function pastilla(g, x, y, t) { g.font = '700 11px JetBrains Mono, monospace'; const tw = g.measureText(t).width + 10; g.fillStyle = '#0b141c'; g.strokeStyle = ACC; g.lineWidth = 1.3; g.beginPath(); g.roundRect(x - tw / 2, y - 9, tw, 17, 4); g.fill(); g.stroke(); g.fillStyle = ACC; g.textAlign = 'center'; g.fillText(t, x, y + 4) }
-
-// ---------- fotones detectados: traza de osciloscopio ----------
-function pintarGrafica() {
-  const [g, w, h] = lienzo($('graf')), m = { l: 56, r: 12, t: 10, b: 34 }, W = w - m.l - m.r, H = h - m.t - m.b;
+function pintarTira() {
+  const [g, w, h] = lienzo($('tira')), bs = bandas(), conNombre = bs.length > 1 || bs[0].nombre, m = { l: conNombre ? (w < 600 ? 110 : 200) : 14, r: 14, t: 8, b: 30 }, W = w - m.l - m.r, sep = 14, alto = (h - m.t - m.b - sep * (bs.length - 1)) / bs.length, X = l => m.l + (l - 380) / 400 * W;
   g.clearRect(0, 0, w, h);
-  const mx = Math.max(10, ...estado.hist) * 1.1, X = l => m.l + (l - 380) / 400 * W, Y = v => m.t + H - v / mx * H;
-  g.strokeStyle = 'rgba(95,140,165,.16)'; g.lineWidth = 1; g.font = MONO; g.fillStyle = '#a1acc3'; g.textAlign = 'center';
-  for (let l = 380; l <= 780; l += 40) { g.beginPath(); g.moveTo(X(l), m.t); g.lineTo(X(l), m.t + H); g.stroke(); if (!MARCAS().concat(estado.cursor ?? []).some(k => Math.abs(k - l) < 14)) g.fillText(l, X(l), h - 18) }
-  g.fillText('Longitud de onda (nm)', m.l + W / 2, h - 3);
-  g.textAlign = 'right'; const p = Math.pow(10, Math.floor(Math.log10(mx / 3))), paso = mx / p > 15 ? p * 5 : mx / p > 6 ? p * 2 : p;
-  for (let v = 0; v <= mx; v += paso) { g.beginPath(); g.moveTo(m.l, Y(v)); g.lineTo(m.l + W, Y(v)); g.stroke(); g.fillText(v >= 1000 ? (v / 1000).toLocaleString('es') + ' k' : v, m.l - 6, Y(v) + 4) }
-  // relleno tenue con el color de cada λ y traza turquesa con halo
-  for (let i = 0; i < 800; i++) { const v = estado.hist[i]; if (!v) continue; g.fillStyle = hex(380 + i / 2); g.globalAlpha = .22; g.fillRect(X(380 + i / 2), Y(v), W / 800 + .5, m.t + H - Y(v)) } g.globalAlpha = 1;
-  const traza = () => { g.beginPath(); for (let i = 0; i < 800; i++) { const x = X(380 + (i + .5) / 2), y = Y(estado.hist[i]); i ? g.lineTo(x, y) : g.moveTo(x, y) } };
-  g.strokeStyle = ACC; g.lineJoin = 'round'; g.globalAlpha = .22; g.lineWidth = 5; traza(); g.stroke(); g.globalAlpha = 1; g.lineWidth = 1.4; traza(); g.stroke();
-  g.save(); g.translate(14, m.t + H / 2); g.rotate(-Math.PI / 2); g.textAlign = 'center'; g.fillStyle = '#c4d0e0'; g.fillText('Fotones por 0,5 nm', 0, 0); g.restore();
-  const l = estado.cursor ?? MARCAS()[0];
-  if (l) { g.strokeStyle = '#f1f3fccc'; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(X(l), m.t); g.lineTo(X(l), m.t + H); g.stroke(); g.setLineDash([]); pastilla(g, X(l), h - 22, estado.cursor ? L.coma(l, 1) : String(Math.round(l))) }
-  if (estado.cursor) $('lect').textContent = `λ = ${L.coma(estado.cursor, 1)} nm · ${Math.round(estado.hist[Math.min(799, Math.floor((estado.cursor - 380) * 2))]).toLocaleString('es')} fotones en ese intervalo de 0,5 nm`;
+  bs.forEach((b, k) => { const y = m.t + k * (alto + sep);
+    if (conNombre) { g.textAlign = 'right'; g.textBaseline = 'middle'; g.font = `700 ${w < 600 ? 11 : 13.5}px Manrope, system-ui, sans-serif`; g.fillStyle = b.col || '#dfe7f5'; g.fillText(b.nombre, m.l - 12, y + alto / 2 - (b.sub ? 8 : 0)); if (b.sub) { g.font = '500 11px Manrope, system-ui, sans-serif'; g.fillStyle = '#a1acc3'; g.fillText(b.sub, m.l - 12, y + alto / 2 + 9) } }
+    g.fillStyle = '#020203'; g.fillRect(m.l, y, W, alto);
+    for (let i = 0; i < 800; i++) { const v = b.v[i]; if (v < .006) continue; const [r, gg, bb] = rgb(380 + i / 2); g.fillStyle = `rgba(${r * 255 | 0},${gg * 255 | 0},${bb * 255 | 0},${Math.min(1, Math.pow(v, .55))})`; g.fillRect(m.l + i / 800 * W, y, W / 800 + .6, alto) }
+    g.strokeStyle = '#3c4960'; g.lineWidth = 1; g.strokeRect(m.l + .5, y + .5, W - 1, alto - 1) });
+  // en la comparación, guías que unen cada línea brillante con su línea oscura
+  if (bs.length === 2 && estado.pestana !== 'fuentes') { g.strokeStyle = 'rgba(241,243,252,.75)'; g.setLineDash([3, 3]); g.lineWidth = 1; for (const [l] of D.GASES[estado.gas].lineas) { g.beginPath(); g.moveTo(X(l), m.t + alto - 4); g.lineTo(X(l), m.t + alto + sep + 4); g.stroke() } g.setLineDash([]) }
+  if (estado.pestana === 'fuentes' && estado.fraun && [estado.fuente, estado.fuenteB].includes('sol')) { g.fillStyle = ACC; for (const l of D.FRAUNHOFER) if (l <= 780) g.fillRect(X(l) - .5, m.t - 6, 1, 5) }
+  g.textBaseline = 'alphabetic'; g.textAlign = 'center'; g.font = MONO; g.fillStyle = '#a1acc3';
+  for (let l = 400; l <= 750; l += 50) { g.fillText(l, X(l), h - 12); g.fillRect(X(l), h - m.b + 2, 1, 5) } g.textAlign = 'right'; g.fillText('nm', w - m.r, h - 12);
 }
-$('graf').onpointermove = e => { const r = e.target.getBoundingClientRect(), l = 380 + (e.clientX - r.left - 56) / (r.width - 68) * 400; estado.cursor = l >= 380 && l < 780 ? l : null };
+
+// ---------- fotones detectados (vista complementaria) ----------
+function pintarGrafica() {
+  const [g, w, h] = lienzo($('graf')), m = { l: 56, r: 14, t: 10, b: 28 }, W = w - m.l - m.r, H = h - m.t - m.b, comp = estado.pestana === 'fuentes' && estado.fuenteB;
+  g.clearRect(0, 0, w, h);
+  const datos = comp ? medidoNorm() : estado.hist, mx = comp ? 1.08 : Math.max(10, ...estado.hist) * 1.1, X = l => m.l + (l - 380) / 400 * W, Y = v => m.t + H - v / mx * H;
+  g.strokeStyle = 'rgba(95,140,165,.16)'; g.lineWidth = 1; g.font = MONO; g.fillStyle = '#a1acc3'; g.textAlign = 'center';
+  for (let l = 400; l <= 750; l += 50) { g.beginPath(); g.moveTo(X(l), m.t); g.lineTo(X(l), m.t + H); g.stroke(); g.fillText(l, X(l), h - 10) }
+  g.textAlign = 'right'; const p = Math.pow(10, Math.floor(Math.log10(mx / 3))), paso = comp ? .25 : mx / p > 15 ? p * 5 : mx / p > 6 ? p * 2 : p;
+  for (let v = 0; v <= mx; v += paso) { g.beginPath(); g.moveTo(m.l, Y(v)); g.lineTo(m.l + W, Y(v)); g.stroke(); g.fillText(comp ? L.coma(v, 2) : v >= 1000 ? (v / 1000).toLocaleString('es') + ' k' : v, m.l - 6, Y(v) + 4) }
+  for (let i = 0; i < 800; i++) { const v = datos[i]; if (!v) continue; g.fillStyle = hex(380 + i / 2); g.globalAlpha = .2; g.fillRect(X(380 + i / 2), Y(v), W / 800 + .5, m.t + H - Y(v)) } g.globalAlpha = 1;
+  const traza = (v, col, ancho, raya = []) => { g.strokeStyle = col; g.setLineDash(raya); g.beginPath(); for (let i = 0; i < 800; i++) { const x = X(380 + (i + .5) / 2), y = Y(v[i]); i ? g.lineTo(x, y) : g.moveTo(x, y) } g.globalAlpha = .22; g.lineWidth = ancho + 4; g.stroke(); g.globalAlpha = 1; g.lineWidth = ancho; g.stroke(); g.setLineDash([]) };
+  traza(datos, ACC, 1.4);
+  if (comp) traza(bandas()[1].v, ACC_B, 1.4, [5, 3]);
+  g.save(); g.translate(14, m.t + H / 2); g.rotate(-Math.PI / 2); g.textAlign = 'center'; g.fillStyle = '#c4d0e0'; g.fillText(comp ? 'Relativo a su máximo' : 'Fotones por 0,5 nm', 0, 0); g.restore();
+  if (estado.cursor) { const l = estado.cursor; g.strokeStyle = '#f1f3fccc'; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(X(l), m.t); g.lineTo(X(l), m.t + H); g.stroke(); g.setLineDash([]);
+    $('lect').textContent = `λ = ${L.coma(l, 1)} nm · ${Math.round(estado.hist[Math.min(799, Math.floor((l - 380) * 2))]).toLocaleString('es')} fotones en ese intervalo de 0,5 nm` }
+}
+$('graf').onpointermove = e => { const r = e.target.getBoundingClientRect(), l = 380 + (e.clientX - r.left - 56) / (r.width - 70) * 400; estado.cursor = l >= 380 && l < 780 ? l : null };
 $('graf').onpointerleave = () => { estado.cursor = null; $('lect').textContent = 'Pasa el cursor por la gráfica para leer λ' };
 
 // ---------- lupa: átomos y fotones ampliados (no a escala) ----------
-const MUESTRA_CONT = D.muestreador(D.distribucion('continuo'));
+const MUESTRA_CONT = D.muestreador(D.experimento('continuo'));
 const lupa = (() => {
   const cv = $('lupaCv'), g = cv.getContext('2d'), N = cv.width; let atomos = [], paquetes = [], electrones = [], tE = 0, tP = 0;
   const azar = (a, b) => a + Math.random() * (b - a);
   function reiniciar() {
-    const filamento = ['continuo', 'fluorescente'].includes(estado.experimento);
+    const filamento = estado.pestana === 'continuo';
     atomos = []; paquetes = []; electrones = [];
     if (filamento) for (let j = 0; j < 6; j++) for (let i = 0; i < 6; i++) atomos.push({ x: 60 + i * 64 + (j % 2) * 32, y: 70 + j * 62, x0: 60 + i * 64 + (j % 2) * 32, y0: 70 + j * 62, r: 20, exc: 0, col: null });
     else for (let i = 0; i < 7; i++) atomos.push({ x: azar(90, N - 90), y: azar(90, N - 90), vx: azar(-8, 8), vy: azar(-8, 8), r: 22, exc: 0, col: null, espera: 0 });
   }
-  const lineaGas = () => { const ls = D.LINEAS[estado.gas].lineas, tot = ls.reduce((s, l) => s + l[1], 0); let u = Math.random() * tot; for (const [l, w] of ls) if ((u -= w) <= 0) return l; return ls[0][0] };
+  const lineaGas = () => { const ls = D.GASES[estado.gas].lineas, tot = ls.reduce((s, l) => s + l[1], 0); let u = Math.random() * tot; for (const [l, w] of ls) if ((u -= w) <= 0) return l; return ls[0][0] };
   function emitir(a, l, dir) { const ang = dir ?? Math.random() * Math.PI * 2; paquetes.push({ x: a.x, y: a.y, vx: Math.cos(ang) * 120, vy: Math.sin(ang) * 120, l, vida: 3.5 }) }
   function paso(dt) {
-    const e = estado.experimento;
-    if (e === 'absorcion' || e === 'sol') { // luz blanca que entra por la izquierda
-      tP += dt; while (tP > .16) { tP -= .16; const l = Math.random() < .3 ? (Math.random() < .67 ? 588.995 : 589.592) : azar(400, 720); paquetes.push({ x: -20, y: azar(40, N - 40), vx: 120, vy: 0, l, vida: 6, entra: true }) }
-      for (const p of paquetes) if (p.entra) for (const a of atomos) if (!a.exc && Math.hypot(p.x - a.x, p.y - a.y) < a.r && Math.abs(p.l - 589.3) < 1) { a.exc = 1; a.col = hex(p.l); a.l = p.l; a.espera = .55; p.vida = 0 }
+    const e = estado.pestana;
+    if (e === 'absorcion') { // luz blanca que entra por la izquierda; el gas atrapa solo sus colores
+      const ls = D.GASES[estado.gas].lineas;
+      tP += dt; while (tP > .16) { tP -= .16; const l = Math.random() < .35 ? ls[Math.random() * ls.length | 0][0] : azar(400, 720); paquetes.push({ x: -20, y: azar(40, N - 40), vx: 120, vy: 0, l, vida: 6, entra: true }) }
+      for (const p of paquetes) if (p.entra) for (const a of atomos) if (!a.exc && Math.hypot(p.x - a.x, p.y - a.y) < a.r && ls.some(([m]) => Math.abs(p.l - m) < 1.5)) { a.exc = 1; a.col = hex(p.l); a.l = p.l; a.espera = .55; p.vida = 0 }
     }
     if (e === 'emision') { // electrones de la descarga que chocan con los átomos y les dan energía
       tE += dt * estado.energia * 6; while (tE > 1) { tE -= 1; electrones.push({ x: -10, y: azar(30, N - 30), vx: 220, vy: azar(-30, 30) }) }
       for (const el of electrones) for (const a of atomos) if (!a.exc && Math.hypot(el.x - a.x, el.y - a.y) < a.r) { a.exc = 1; a.l = lineaGas(); a.col = hex(a.l); a.espera = azar(.35, .9); el.vx *= .55; el.vy = azar(-160, 160) }
     }
-    if (['continuo', 'fluorescente'].includes(e)) { tP += dt; while (tP > .12) { tP -= .12; const a = atomos[Math.random() * atomos.length | 0]; emitir(a, MUESTRA_CONT(Math.random())) } }
+    if (e === 'continuo') { tP += dt; while (tP > .12) { tP -= .12; const a = atomos[Math.random() * atomos.length | 0]; emitir(a, MUESTRA_CONT(Math.random())) } }
     for (const a of atomos) {
       if (a.x0 !== undefined) { const t = performance.now() / 1000; a.x = a.x0 + Math.sin(t * 9 + a.y0) * 3; a.y = a.y0 + Math.cos(t * 11 + a.x0) * 3 }
       else { a.x += a.vx * dt; a.y += a.vy * dt; if (a.x < 60 || a.x > N - 60) a.vx *= -1; if (a.y < 60 || a.y > N - 60) a.vy *= -1 }
@@ -151,7 +170,7 @@ const lupa = (() => {
     for (let x = -largo; x <= largo; x += 1) { const env = Math.exp(-0.5 * (x / (largo * .45)) ** 2), y = Math.sin(x / lw * Math.PI * 2) * 9 * env; x === -largo ? g.moveTo(x, y) : g.lineTo(x, y) } g.stroke(); g.restore();
   }
   function dibujar() {
-    const e = estado.experimento, fil = ['continuo', 'fluorescente'].includes(e);
+    const e = estado.pestana, fil = e === 'continuo';
     const f = g.createRadialGradient(N / 2, N / 2, 0, N / 2, N / 2, N / 1.4); f.addColorStop(0, fil ? '#2a1608' : e === 'emision' ? '#14100c' : '#0c1016'); f.addColorStop(1, '#040506'); g.fillStyle = f; g.fillRect(0, 0, N, N);
     if (fil) { g.fillStyle = 'rgba(255,140,40,.10)'; g.fillRect(0, 0, N, N) }
     for (const a of atomos) dibujarAtomo(a);
@@ -160,25 +179,24 @@ const lupa = (() => {
     const v = g.createRadialGradient(N / 2, N / 2, N * .38, N / 2, N / 2, N * .5); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.75)'); g.fillStyle = v; g.fillRect(0, 0, N, N);
     const brillo = g.createLinearGradient(0, 0, N, N); brillo.addColorStop(0, 'rgba(255,255,255,.10)'); brillo.addColorStop(.35, 'rgba(255,255,255,0)'); g.fillStyle = brillo; g.beginPath(); g.ellipse(N * .36, N * .3, N * .3, N * .17, -.6, 0, 7); g.fill();
     g.font = '600 17px JetBrains Mono, monospace'; g.fillStyle = 'rgba(241,243,252,.8)'; g.textAlign = 'center';
-    const rot = { absorcion: 'el sodio atrapa el amarillo', emision: estado.energia < .02 ? 'sin energía no hay luz' : 'choque → excitado → fotón', continuo: 'fotones de todas las λ', fluorescente: 'fotones de todas las λ', sol: 'el gas frío atrapa algunas λ' }[e];
+    const rot = { absorcion: 'el gas atrapa solo sus colores', emision: estado.energia < .02 ? 'sin energía no hay luz' : 'choque → excitado → fotón', continuo: 'fotones de todas las λ' }[e] || '';
     g.font = '600 15px JetBrains Mono, monospace'; const tw = g.measureText(rot).width + 22; g.fillStyle = 'rgba(8,10,14,.82)'; g.beginPath(); g.roundRect(N / 2 - tw / 2, N - 82, tw, 28, 14); g.fill(); g.fillStyle = 'rgba(241,243,252,.85)'; g.fillText(rot, N / 2, N - 62);
   }
   return { reiniciar, cuadro(dt) { if (!$('lupa').hidden) { paso(dt); dibujar() } } };
 })();
-
 
 // ---------- bucle de la interfaz ----------
 let tPint = 0;
 function bucle(ahora) {
   requestAnimationFrame(bucle);
   const dt = estado.dtSim;
-  // el detector recibe muchos más fotones de los que se dibujan: se acumulan ~6000 por segundo de simulación
-  const n = Math.round(dt * 6000 * (estado.experimento === 'emision' ? estado.energia : 1) + Math.random() - .5);
+  const n = Math.round(dt * 6000 * (estado.pestana === 'emision' ? estado.energia : 1) + Math.random() - .5);
   for (let i = 0; i < n; i++) { const l = muestrear(Math.random()); estado.hist[Math.min(799, Math.floor((l - 380) * 2))]++ } estado.total += Math.max(0, n);
   lupa.cuadro(dt);
-  if (ahora - tPint > 90) { tPint = ahora; pintarComparacion(); pintarGrafica(); $('cuenta').textContent = estado.total.toLocaleString('es') }
-  guia();
+  if (ahora - tPint > 90) { tPint = ahora; pintarTira(); pintarGrafica(); $('cuenta').textContent = estado.total.toLocaleString('es') }
+  guia(); rotulos();
 }
+function rotulos() { for (const r of escena.etiquetas()) { const el = document.querySelector(`#rotulos [data-id=${r.id}]`); el.hidden = !r.vis; el.style.left = r.xy[0] + 'px'; el.style.top = r.xy[1] + 'px' } }
 function guia() { // línea que une la lupa con el punto del banco que amplía
   const cv = $('guia'), r = cv.getBoundingClientRect(); if (cv.width !== Math.round(r.width)) { cv.width = r.width; cv.height = r.height }
   const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height); if ($('lupa').hidden) return;

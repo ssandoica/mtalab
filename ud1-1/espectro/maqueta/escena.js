@@ -47,7 +47,7 @@ function materiales(env) {
     goma: new T.MeshStandardMaterial({ color: '#08090a', roughness: .95 }),
     naranja: new T.MeshStandardMaterial({ color: '#36e2e8', roughness: .35, metalness: .15, emissive: '#0d4a4c', emissiveIntensity: .6 }), // mandos con el acento turquesa de MTA LAB
     laton: new T.MeshStandardMaterial({ color: '#c9a25a', roughness: .3, metalness: .95 }),
-    vidrio: new T.MeshPhysicalMaterial({ color: '#f4fbff', transmission: 1, roughness: .02, thickness: .9, ior: 1.517, dispersion: 4, specularIntensity: 1, envMapIntensity: 3, clearcoat: 1, clearcoatRoughness: .02, attenuationColor: '#dfeee9', attenuationDistance: 6 }),
+    vidrio: new T.MeshPhysicalMaterial({ color: '#ffffff', transmission: 1, roughness: 0, thickness: .45, ior: 1.517, dispersion: 4, specularIntensity: 1, envMapIntensity: 3, clearcoat: 1, clearcoatRoughness: .02, attenuationColor: '#eef8ff', attenuationDistance: 20 }),
     vidrioFino: new T.MeshPhysicalMaterial({ color: '#ffffff', transmission: 1, roughness: .04, thickness: .05, ior: 1.47, envMapIntensity: 1.2, transparent: true }),
     escala: new T.MeshStandardMaterial({ map: texEscala(), roughness: .5, metalness: .4 }),
     pantalla: new T.MeshStandardMaterial({ color: '#111316', roughness: .9 }),
@@ -63,7 +63,7 @@ const ang = l => D589 + D.AMPLIACION_ABANICO * (D.desviacion(l) - D589); // áng
 const rotY = (v, a) => new T.Vector3(v.x * Math.cos(a) + v.z * Math.sin(a), v.y, -v.x * Math.sin(a) + v.z * Math.cos(a));
 const P_IN = rotY(new T.Vector3(-LADO / 4, ALTO, H3 / 6), D589 / 2), P_OUT = rotY(new T.Vector3(LADO / 4, ALTO, H3 / 6), D589 / 2);
 const ZB = P_IN.z; // eje del banco
-const R_DET = 3.3, dirL = l => new T.Vector3(Math.cos(ang(l)), 0, -Math.sin(ang(l)));
+const R_DET = 3.7, dirL = l => new T.Vector3(Math.cos(ang(l)), 0, -Math.sin(ang(l)));
 const C_DET = P_OUT.clone().addScaledVector(dirL(589.3), R_DET);
 const enDetector = l => { const d = dirL(l); return P_OUT.clone().addScaledVector(d, R_DET / d.dot(dirL(589.3))) };
 export const X = { fuente: -5.3, rendija: -3.9, celda: -2.35 };
@@ -135,7 +135,7 @@ function celda(M, glow) { // celda de absorción: cilindro de vidrio con ventana
   const c = mesh(new T.CylinderGeometry(.3, .3, 1.2, 40, 1, true), M.vidrioFino); c.rotation.z = Math.PI / 2; g.add(c);
   for (const s of [-1, 1]) { const t = mesh(new T.TorusGeometry(.31, .045, 10, 40), M.alu, s * .6, 0, 0); t.rotation.y = Math.PI / 2; g.add(t); const v = mesh(new T.CircleGeometry(.29, 32), M.vidrioFino, s * .6, 0, 0); v.rotation.y = Math.PI / 2; g.add(v) }
   for (let i = 0; i < 9; i++) { const r = mesh(new T.TorusGeometry(.315, .01, 6, 40), M.laton, -.4 + i * .1, 0, 0); r.rotation.y = Math.PI / 2; g.add(r) }
-  const vapor = new T.Mesh(new T.CylinderGeometry(.27, .27, 1.16, 32), new T.MeshBasicMaterial({ color: '#ffb347', transparent: true, opacity: .05, depthWrite: false, blending: T.AdditiveBlending })); vapor.rotation.z = Math.PI / 2; g.add(vapor);
+  const vapor = new T.Mesh(new T.CylinderGeometry(.27, .27, 1.16, 32), new T.MeshBasicMaterial({ color: '#ffb347', transparent: true, opacity: .05, depthWrite: false, blending: T.AdditiveBlending })); vapor.rotation.z = Math.PI / 2; g.add(vapor); g.userData.vapor = vapor;
   const soporte = mesh(new T.BoxGeometry(.5, .08, .4), M.negro, 0, -.33, 0); g.add(soporte);
   return g;
 }
@@ -145,7 +145,7 @@ function prisma(M) {
   const geo = new T.ExtrudeGeometry(s, { depth: 1.1, bevelEnabled: true, bevelThickness: .01, bevelSize: .01, bevelSegments: 2 });
   geo.rotateX(Math.PI / 2); geo.translate(0, ALTO + .55, 0);
   g.add(mesh(geo, M.vidrio));
-  const aristas = new T.LineSegments(new T.EdgesGeometry(geo, 30), new T.LineBasicMaterial({ color: '#d8ecff', transparent: true, opacity: .55 })); g.add(aristas);
+  const aristas = new T.LineSegments(new T.EdgesGeometry(geo, 30), new T.LineBasicMaterial({ color: '#e6f4ff', transparent: true, opacity: .85 })); g.add(aristas);
   const mesa = mesh(new T.CylinderGeometry(1.0, 1.05, .12, 64), M.escala, 0, ALTO - .62, 0); g.add(mesa);
   g.add(mesh(new T.CylinderGeometry(.18, .26, ALTO - .68, 24), M.anodizado, 0, (ALTO - .68) / 2, 0));
   g.add(mesh(new T.CylinderGeometry(.55, .62, .1, 48), M.anodizado, 0, .05, 0));
@@ -155,11 +155,11 @@ function detector(M) { // brazo de goniómetro + detector con pantalla difusora
   const g = new T.Group(), dir = dirL(589.3), a = Math.atan2(-dir.z, dir.x);
   const brazo = mesh(new T.BoxGeometry(R_DET + .4, .1, .3), M.alu, 0, .2, 0); brazo.position.copy(P_OUT.clone().addScaledVector(dir, (R_DET + .4) / 2)).setY(.25); brazo.rotation.y = a; g.add(brazo);
   const caja = new T.Group(); caja.position.copy(C_DET).setY(0); caja.rotation.y = a - Math.PI / 2;
-  caja.add(mesh(new T.BoxGeometry(2.0, 1.0, .25), M.anodizado, 0, ALTO, -.16));
-  const pant = new T.Mesh(new T.PlaneGeometry(1.8, .55), new T.MeshBasicMaterial({ color: '#ffffff', toneMapped: false })); pant.position.set(0, ALTO, -.025); caja.add(pant);
+  caja.add(mesh(new T.BoxGeometry(2.6, 1.0, .25), M.anodizado, 0, ALTO, -.16));
+  const pant = new T.Mesh(new T.PlaneGeometry(2.4, .66), new T.MeshBasicMaterial({ color: '#ffffff', toneMapped: false })); pant.position.set(0, ALTO, -.025); caja.add(pant);
   caja.add(mesh(new T.CylinderGeometry(.05, .05, ALTO - .6, 16), M.alu, 0, (ALTO - .6) / 2 + .3, -.16));
   caja.add(mesh(new T.BoxGeometry(.8, .1, .5), M.anodizado, 0, .3, -.16));
-  const led = new T.Mesh(new T.BoxGeometry(1.8, .025, .02), new T.MeshBasicMaterial({ color: '#1c8f94', toneMapped: false })); led.position.set(0, ALTO - .43, -.02); caja.add(led);
+  const led = new T.Mesh(new T.BoxGeometry(2.4, .025, .02), new T.MeshBasicMaterial({ color: '#1c8f94', toneMapped: false })); led.position.set(0, ALTO - .43, -.02); caja.add(led);
   g.add(caja); g.userData = { pant, a };
   return g;
 }
@@ -212,8 +212,8 @@ export function crearEscena(host, estado, alDetectar) {
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap;
   host.appendChild(renderer.domElement); renderer.domElement.className = 'es-canvas';
   const scene = new T.Scene(); const env = entorno(); scene.environment = env; scene.background = new T.Color('#101318'); scene.fog = new T.Fog('#101318', 16, 34);
-  const cam = new T.PerspectiveCamera(36, 1, .1, 80); cam.position.set(.1, 4.4, 10.2);
-  const ctl = new T.OrbitControls(cam, renderer.domElement); ctl.target.set(-.5, 1.45, -1.3); ctl.enableDamping = true; ctl.maxPolarAngle = 1.45; ctl.minDistance = 3; ctl.maxDistance = 18;
+  const cam = new T.PerspectiveCamera(36, 1, .1, 80); cam.position.set(-.4, 6.4, 8.4);
+  const ctl = new T.OrbitControls(cam, renderer.domElement); ctl.target.set(-.6, 1.3, -1.5); ctl.enableDamping = true; ctl.maxPolarAngle = 1.45; ctl.minDistance = 3; ctl.maxDistance = 18;
   const M = materiales(env), glow = texBrillo(), paquete = texPaquete();
 
   scene.add(new T.HemisphereLight('#d6e0ef', '#2a2118', .9));
@@ -229,6 +229,8 @@ export function crearEscena(host, estado, alDetectar) {
   const mesa = mesh(new T.BoxGeometry(15, .4, 8.5), M.mesa, -.6, -.2, -1.2); mesa.castShadow = false; scene.add(mesa);
   scene.add(mesh(new T.PlaneGeometry(40, 14), new T.MeshStandardMaterial({ color: '#161a20', roughness: .95 }), 0, 4, -6)); const canto = mesh(new T.BoxGeometry(15.1, .1, 8.6), M.alu, -.6, -.09, -1.2); scene.add(canto);
   mont.add(riel(M, -6.4, -1.1));
+  // panel de luz suave al fondo: el vidrio del prisma lo refracta y así se lee como vidrio
+  const fondoLuz = new T.Mesh(new T.PlaneGeometry(7, 3.2), new T.MeshBasicMaterial({ map: lienzo(256, 128, (g, w, h) => { const r = g.createRadialGradient(w / 2, h / 2, 4, w / 2, h / 2, w / 2); r.addColorStop(0, '#3a4a5c'); r.addColorStop(.6, '#1d2633'); r.addColorStop(1, '#161a20'); g.fillStyle = r; g.fillRect(0, 0, w, h) }) })); fondoLuz.position.set(-.6, 2.6, -5.9); scene.add(fondoLuz);
   const lamp = lampara(M, glow); lamp.position.set(X.fuente, ALTO, ZB); const lampJ = jinete(M, X.fuente, ZB, ALTO - .55); mont.add(lamp, lampJ);
   const tubo = tuboGas(M, glow); tubo.position.set(X.fuente + .3, ALTO, ZB); const tuboJ = jinete(M, X.fuente + .3, ZB, ALTO - .73); mont.add(tubo, tuboJ);
   const at = fuenteAT(M); at.position.set(X.fuente - .2, 0, ZB - 1.4); at.rotation.y = .35; mont.add(at);
@@ -251,71 +253,74 @@ export function crearEscena(host, estado, alDetectar) {
   const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 128; const tx = new T.CanvasTexture(cv); tx.colorSpace = T.SRGBColorSpace; det.userData.pant.material.map = tx;
   const xDet = l => { const p = enDetector(l).sub(C_DET), r = new T.Vector3(Math.cos(det.userData.a - Math.PI / 2), 0, -Math.sin(det.userData.a - Math.PI / 2)); return p.dot(r) }; // posición sobre la pantalla (m)
 
-  let muestrear = null, f = null, contador = 0, tLanz = 0;
+  let muestrear = null, contador = 0, tLanz = 0;
+  // Color con que se ve una luz: se integra su espectro con las funciones CIE y se pasa a sRGB lineal (normalizado).
+  const colorDe = f => { let X = 0, Y = 0, Z = 0; for (let l = 380; l <= 780; l += 2) { const [x, y, z] = L.cmf(l), v = f(l) * 6.626e-34 * 3e8 / (l * 1e-9); X += x * v; Y += y * v; Z += z * v }
+    let c = L.xyzALineal([X, Y, Z]); const mn = Math.min(...c); if (mn < 0) c = c.map(v => v - mn); const mx = Math.max(...c) || 1; return new T.Color().setRGB(...c.map(v => v / mx), T.LinearSRGBColorSpace) };
+  const colorGas = gas => { const ls = D.GASES[gas].lineas, mx = Math.max(...ls.map(l => l[1])); let c = [0, 0, 0]; for (const [l, w] of ls) lin(l).forEach((v, i) => c[i] += v * w / mx); const m = Math.max(...c); return new T.Color().setRGB(...c.map(v => v / m), T.LinearSRGBColorSpace) };
   function preparar() {
-    const e = estado.experimento, emision = e === 'emision';
-    f = D.distribucion(e, estado.gas); muestrear = D.muestreador(f);
-    lamp.visible = lampJ.visible = !emision; tubo.visible = tuboJ.visible = emision; at.visible = emision;
-    const absorbe = e === 'absorcion';
-    cel.position.set(absorbe ? X.celda : X.celda + 1.5, absorbe ? ALTO : .36, absorbe ? ZB : ZB - 3.2); cel.rotation.y = absorbe ? 0 : .6; celJ.visible = absorbe; celJ.position.set(X.celda, 0, ZB);
-    // color del gas: suma de sus líneas en RGB lineal
-    const lineas = D.LINEAS[estado.gas].lineas, mx = Math.max(...lineas.map(l => l[1])); let c = [0, 0, 0];
-    for (const [l, w] of lineas) lin(l).forEach((v, i) => c[i] += v * w / mx); const m = Math.max(...c); c = c.map(v => v / m);
-    const col = new T.Color().setRGB(...c, T.LinearSRGBColorSpace);
-    tubo.userData.gasCol = col.clone(); tubo.userData.halo.material.color.copy(col); tubo.userData.luz.color.copy(col);
-    matHaz.uniforms.color.value.copy(emision ? col : new T.Color('#fff1dc'));
-    const x0 = emision ? X.fuente + .4 : X.fuente + 1, x1 = P_IN.x; haz.scale.y = x1 - x0; haz.position.set((x0 + x1) / 2, ALTO, ZB);
+    const s = estado.esc, tuboOn = !!s.tubo;
+    muestrear = D.muestreador(s.f);
+    lamp.visible = lampJ.visible = !tuboOn; tubo.visible = tuboJ.visible = tuboOn; at.visible = tuboOn;
+    const conCelda = !!s.celda;
+    cel.position.set(conCelda ? X.celda : X.celda + 1.5, conCelda ? ALTO : .36, conCelda ? ZB : ZB - 3.2); cel.rotation.y = conCelda ? 0 : .6; celJ.visible = cel.visible = conCelda; celJ.position.set(X.celda, 0, ZB);
+    if (conCelda) cel.userData.vapor.material.color.copy(colorGas(s.celda)), cel.userData.vapor.material.opacity = s.celda === 'hidrogeno' ? .14 : .06;
+    const colTubo = tuboOn ? colorGas(s.tubo) : null;
+    if (tuboOn) { tubo.userData.gasCol = colTubo.clone(); tubo.userData.halo.material.color.copy(colTubo); tubo.userData.luz.color.copy(colTubo) }
+    const colLuz = tuboOn ? colTubo : colorDe(s.fuenteLuz || s.f);
+    matHaz.uniforms.color.value.copy(colLuz); lamp.userData.halo.material.color.copy(colLuz); lamp.userData.luz.color.copy(colLuz); lamp.userData.fil.material.color.copy(colLuz).lerp(new T.Color('#ffffff'), .35);
+    const x0 = tuboOn ? X.fuente + .4 : X.fuente + 1, x1 = P_IN.x; haz.scale.y = x1 - x0; haz.position.set((x0 + x1) / 2, ALTO, ZB);
     construirAbanico(); fot.lista.length = 0; contador = 0;
   }
-  function construirAbanico() { // continuo: lámina de colores; líneas: cuñas finas solo en sus λ
-    const pos = [], col = [], cont = !['emision'].includes(estado.experimento);
-    const pico = (() => { let m = 0; for (let l = 380; l <= 780; l += 1) m = Math.max(m, f(l)); return m })();
-    // la rendija es vertical: la luz sale como una lámina vertical que el prisma abre en abanico
-    const add = (l0, l1, k) => { const lm = (l0 + l1) / 2, sc = enDetector(lm), c = lin(lm).map(v => v * k), h0 = .03, h1 = .12;
+  // Abanico tras el prisma, construido con el mismo espectro que mide el detector (líneas con anchura exagerada).
+  // La rendija es vertical: la luz sale como una lámina vertical que el prisma abre en abanico.
+  function construirAbanico() {
+    const s = estado.esc, pos = [], col = [];
+    const add = (lm, k) => { const sc = enDetector(lm), c = lin(lm).map(v => v * k), h0 = .035, h1 = .17;
       const P0 = [P_OUT.x, ALTO - h0, P_OUT.z], P1 = [P_OUT.x, ALTO + h0, P_OUT.z], S0 = [sc.x, ALTO - h1, sc.z], S1 = [sc.x, ALTO + h1, sc.z];
-      pos.push(...P0, ...S0, ...S1, ...P0, ...S1, ...P1); const cp = c.map(v => v * .5); col.push(...cp, ...c, ...c, ...cp, ...c, ...cp) };
-    if (cont) for (let l = 380; l < 780; l += 5) add(l, l + 5, .16 * Math.pow(f(l + 2.5) / pico, .6));
-    else { const mx = Math.max(...D.LINEAS[estado.gas].lineas.map(x => x[1]));
-      for (const [l, w] of D.LINEAS[estado.gas].lineas) for (let j = 0; j < 3; j++) add(l - .3 + j * .3, l - .3 + j * .3, .4 * Math.min(1, .35 + w / mx)) }
+      pos.push(...P0, ...S0, ...S1, ...P0, ...S1, ...P1); const cp = c.map(v => v * .45); col.push(...cp, ...c, ...c, ...cp, ...c, ...cp) };
+    if (s.lineas) { const mx = Math.max(...s.lineas.map(x => x[1])); for (const [l, w] of s.lineas) for (let j = -2; j <= 2; j++) add(l + j * .4, .5 * Math.min(1, .3 + w / mx)) }
+    else { const fv = s.fAbanico || s.f, paso = 2.5, val = []; for (let l = 380; l < 780; l += paso) { let m = 0; for (let k = 0; k < 5; k++) m += fv(l + paso * (k + .5) / 5); val.push([l + paso / 2, m / 5]) }
+      const pico = Math.max(...val.map(v => v[1])); for (const [l, v] of val) add(l, .1 * Math.pow(v / pico, .6)) }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
     abanico.geometry.dispose(); abanico.geometry = g;
   }
   function pintarPantalla(hist) { // lo que se ve en la pantalla difusora del detector: brillo según fotones detectados
     const g = cv.getContext('2d'), w = cv.width, h = cv.height; g.fillStyle = '#050506'; g.fillRect(0, 0, w, h);
-    const span = 1.8, mx = Math.max(1, ...hist); const xs = l => (xDet(l) / span + .5) * w;
+    const span = 2.4, mx = Math.max(1, ...hist); const xs = l => (xDet(l) / span + .5) * w;
     for (let i = 0; i < hist.length; i++) { const l = 380 + i / 2, k = hist[i] / mx; if (k < .01) continue; const [r, gg, b] = rgb(l); g.fillStyle = `rgba(${r * 255 | 0},${gg * 255 | 0},${b * 255 | 0},${k})`; const x0 = xs(l), x1 = xs(l + .5); g.fillRect(Math.min(x0, x1), 18, Math.abs(x1 - x0) + 1, h - 36) }
     tx.needsUpdate = true;
   }
 
   function lanzar() {
-    const e = estado.experimento, l = muestrear(Math.random()); contador++;
-    const ini = e === 'emision' ? new T.Vector3(X.fuente + .35, ALTO + (Math.random() - .5) * .5, ZB) : new T.Vector3(X.fuente + .95, ALTO, ZB);
+    const s = estado.esc, l = muestrear(Math.random()); contador++;
+    const ini = s.tubo ? new T.Vector3(X.fuente + .35, ALTO + (Math.random() - .5) * .5, ZB) : new T.Vector3(X.fuente + .95, ALTO, ZB);
     const dy = (Math.random() - .5) * .1, dz = (Math.random() - .5) * .08, d = new T.Vector3(0, dy, dz);
     const pts = [ini.clone().add(d), new T.Vector3(X.rendija, ALTO + dy, ZB + dz), P_IN.clone().add(d), P_OUT.clone().setY(ALTO + dy), enDetector(l).setY(ALTO + dy)];
     const opc = { alLlegar: ph => alDetectar(ph.l) };
-    if (e === 'absorcion') { // los átomos de sodio atrapan algunos fotones de sus líneas y los reemiten en otra dirección
-      const prob = D.LINEAS.sodio.lineas.reduce((s, [m, w]) => s + (w / 2) * Math.exp(-0.5 * ((l - m) / .5) ** 2), 0);
-      if (Math.random() < Math.min(.92, prob * 1.2)) {
+    if (s.celda) { // los átomos de la celda atrapan algunos fotones de sus colores y los reemiten en otra dirección
+      const prob = D.GASES[s.celda].lineas.reduce((a, [m, , p]) => a + p * Math.exp(-0.5 * ((l - m) / D.SIGMA) ** 2), 0);
+      if (Math.random() < Math.min(.95, prob)) {
         const sx = X.celda - .5 + Math.random(); pts.splice(2, 0, new T.Vector3(sx, ALTO + dy, ZB + dz));
         opc.evento = { tramo: 1, s: sx - X.rendija, fn: ph => { absorber(ph); return false } };
       }
     }
-    if (e === 'emision') excitar(ini);
+    if (s.tubo) excitar(ini, l);
     fot.lanzar(new Foton(l, pts, 2.6 * estado.velocidad, opc));
   }
-  function excitar(p) { destellos.lanzar(new Foton(589, [p.clone(), p.clone().add(new T.Vector3(0, .001, 0))], .001, { largo: .45, vida: .5 })) }
+  function excitar(p, l) { destellos.lanzar(new Foton(l, [p.clone(), p.clone().add(new T.Vector3(0, .001, 0))], .001, { largo: .45, vida: .5 })) }
   function absorber(ph) {
-    const p = ph.p.clone(); destellos.lanzar(Object.assign(new Foton(589, [p, p.clone().add(new T.Vector3(.001, 0, 0))], .001, { largo: .55, vida: .7 })));
+    const p = ph.p.clone(); destellos.lanzar(new Foton(ph.l, [p, p.clone().add(new T.Vector3(.001, 0, 0))], .001, { largo: .55, vida: .7 }));
     const d = new T.Vector3().randomDirection(); if (Math.abs(d.x) > .8) d.x *= .3; d.normalize();
     setTimeout(() => fot.lanzar(new Foton(ph.l, [p.clone(), p.clone().addScaledVector(d, 2.2)], 2.6 * estado.velocidad, { vida: 1.1 })), 250 / Math.max(.2, estado.velocidad));
   }
 
-  let ancho = 0, alto = 0, ultimo = performance.now(), hilo = 0, pantallaT = 0;
+  let movilEncuadrado = false, ancho = 0, alto = 0, ultimo = performance.now(), hilo = 0, pantallaT = 0;
   function cuadro(ahora) {
     hilo = requestAnimationFrame(cuadro);
-    const w = host.clientWidth, h = host.clientHeight; if (w !== ancho || h !== alto) { ancho = w; alto = h; renderer.setSize(w, h, false); cam.aspect = w / h; cam.fov = cam.aspect < 1.5 ? Math.min(70, 36 * Math.pow(1.5 / cam.aspect, .75)) : 36; cam.updateProjectionMatrix() }
+    const w = host.clientWidth, h = host.clientHeight; if (w !== ancho || h !== alto) { ancho = w; alto = h; renderer.setSize(w, h, false); cam.aspect = w / h; cam.fov = cam.aspect < 1.5 ? Math.min(80, 36 * Math.pow(1.5 / cam.aspect, 1.0)) : 36; if (cam.aspect < 1 && !movilEncuadrado) { movilEncuadrado = true; cam.position.set(-1.5, 6.6, 8.6); ctl.target.set(-1.7, 1.3, -1.5) } cam.updateProjectionMatrix() }
     let dt = Math.min(.05, (ahora - ultimo) / 1000); ultimo = ahora; if (estado.pausa) { dt = estado.paso || 0; estado.paso = 0 } dt *= estado.velocidad; estado.dtSim = dt;
-    tLanz += dt; const ritmo = estado.experimento === 'emision' ? 10 * estado.energia : 10; while (tLanz > 1 / ritmo) { tLanz -= 1 / ritmo; lanzar() }
+    tLanz += dt; const ritmo = estado.esc.tubo ? 10 * estado.energia : 10; while (tLanz > 1 / ritmo) { tLanz -= 1 / ritmo; lanzar() }
     const camLocal = { position: mont.worldToLocal(cam.position.clone()) }; fot.actualizar(dt, camLocal); destellos.actualizar(dt, camLocal);
     const t = ahora / 1000; lamp.userData.halo.material.opacity = .82 + .05 * Math.sin(t * 7);
     if (tubo.userData.gasCol) tubo.userData.gasMat.color.copy(tubo.userData.gasCol).multiplyScalar(.08 + 1.6 * estado.energia); tubo.userData.halo.material.opacity = .25 + .55 * estado.energia; tubo.userData.luz.intensity = 3 * estado.energia;
@@ -327,8 +332,10 @@ export function crearEscena(host, estado, alDetectar) {
   const proyectar = v => { const p = mont.localToWorld(v.clone()).project(cam); return [(p.x + 1) / 2 * host.clientWidth, (1 - p.y) / 2 * host.clientHeight] };
   return {
     preparar, cam, controls: ctl, fot,
-    puntoLupa: () => proyectar(estado.experimento === 'absorcion' ? new T.Vector3(X.celda, ALTO, ZB) : estado.experimento === 'emision' ? new T.Vector3(X.fuente + .3, ALTO, ZB) : new T.Vector3(X.fuente + .2, ALTO, ZB)),
-    vista(v) { if (v === 'banco') { cam.position.set(.1, 4.4, 10.2); ctl.target.set(-.5, 1.45, -1.3); return }
+    puntoLupa: () => proyectar(estado.esc.celda ? new T.Vector3(X.celda, ALTO, ZB) : estado.esc.tubo ? new T.Vector3(X.fuente + .3, ALTO, ZB) : new T.Vector3(X.fuente + .2, ALTO, ZB)),
+    // rótulos de los componentes: posición en pantalla (px) de un punto encima de cada uno
+    etiquetas: () => [['fuente', new T.Vector3(X.fuente + (estado.esc.tubo ? .3 : 0), ALTO + (estado.esc.tubo ? 1.0 : .85), ZB)], ['rendija', new T.Vector3(X.rendija, ALTO + .62, ZB)], ['celda', new T.Vector3(X.celda, ALTO + .5, ZB), !!estado.esc.celda], ['prisma', new T.Vector3(0, ALTO + .85, 0)], ['abanico', P_OUT.clone().lerp(C_DET, .5).setY(ALTO - .55)], ['detector', C_DET.clone().setY(ALTO + .7)]].map(([id, v, vis = true]) => ({ id, vis, xy: proyectar(v) })),
+    vista(v) { if (v === 'banco') { cam.position.set(-.4, 6.4, 8.4); ctl.target.set(-.6, 1.3, -1.5); return }
       const t = mont.localToWorld(v === 'fuente' ? new T.Vector3(-4.6, ALTO, ZB) : P_OUT.clone().addScaledVector(dirL(589.3), 1.6)); ctl.target.copy(t); cam.position.copy(t).add(v === 'fuente' ? new T.Vector3(1.2, 1.1, 3.2) : new T.Vector3(.6, 1.6, 3.6)) },
     destruir() { cancelAnimationFrame(hilo); renderer.dispose(); renderer.domElement.remove() }
   };
