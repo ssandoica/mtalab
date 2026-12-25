@@ -13,9 +13,11 @@ Física: `docs/api-propiedades-polarizacion.md`.
 | Composición de la imagen de la cámara | Claude | `polarizacion/imagen.js` |
 | Pruebas de retos, estado e imagen; batería en Chromium | Claude | `pruebas/polarizacion-retos.test.mjs` |
 | Vista del banco (onda, planos, filtros arrastrables) | GPT | `polarizacion/vista-banco.js` (sustituye a la provisional) |
+| Mesa de luz con dos filtros superpuestos | GPT | `polarizacion/vista-superpuestos.js` (sustituye a la provisional) |
 | Vista de la cámara (escena lateral, visor, capas de imagen) | GPT | `polarizacion/vista-camara.js` (sustituye a la provisional) y sus recursos en `polarizacion/recursos/` |
 | Interfaz de los retos (textos, orden, respuestas) | GPT | `polarizacion/retos-ui.js` (nuevo) |
-| Prototipo alternativo de la luz no polarizada en vista frontal | Claude | rama propia, para comparar con la vista espacial de GPT |
+| Prototipo de vista frontal (lógica para la lupa de frente) | Claude | rama `desarrollo-claude-propiedades-polarizacion-frontal`, `vista-banco-frontal.js` |
+| Banco en three.js con modos Montaje, Campo eléctrico y De frente | GPT | dentro de `vista-banco.js` (la API no cambia) |
 
 Nadie toca archivos del otro sin avisarlo antes. Si GPT necesita un cambio en `lab.js`, `retos.js` o `imagen.js`, lo pide o lo propone en su PR señalado aparte.
 
@@ -35,10 +37,11 @@ Nadie toca archivos del otro sin avisarlo antes. Si GPT necesita un cambio en `l
 
 ```js
 {
-  montaje: 'banco' | 'camara',
+  montaje: 'superpuestos' | 'banco' | 'camara',
   pausa: false,                                    // detener la animación para analizar
   banco:  { polarizador: 0, analizador: 90, conPolarizador: true, conAnalizador: true },   // grados desde la vertical, 0–180
-  camara: { medio: 'agua' | 'vidrio', theta: 30, conFiltro: true, filtro: 0 }             // theta 0–85 (paso 0,5); filtro 0–180
+  camara: { medio: 'agua' | 'vidrio', theta: 30, conFiltro: true, filtro: 0 },            // theta del centro de la foto, 0–75 (paso 0,5); filtro 0–180
+  superpuestos: { ejeA: 0, ejeB: 30 }                                                       // ejes de los dos filtros sobre la mesa, 0–180
 }
 ```
 
@@ -50,7 +53,8 @@ Rangos en `RANGOS` (exportado). Un eje de 200° se guarda como 20°.
 {
   banco: banco(estado.banco),                                  // ver api-propiedades-polarizacion.md
   camara: camara({ medio, theta, filtro: conFiltro ? filtro : null }),
-  camaraSinFiltro: camara({ medio, theta, filtro: null })      // referencia para comparar
+  camaraSinFiltro: camara({ medio, theta, filtro: null }),     // referencia para comparar
+  superpuestos: superpuestos(estado.superpuestos)              // { sinFiltro: 1, soloA: 0.5, soloB: 0.5, ambos, anguloEntre, porcentajes }
 }
 ```
 
@@ -85,7 +89,26 @@ Las vistas provisionales de Claude cumplen esta API y se pueden usar como ejempl
 
 Representación acordada para el banco: amplitud de la onda = `√intensidad` de cada tramo; luz no polarizada como trenes de onda con orientaciones distintas (`orientacionAleatoria(k)`), nunca como ondas coherentes superpuestas; plano de oscilación tras cada filtro = su eje; ejes visibles y girables.
 
+## Mesa de luz con dos filtros
+
+`fisica.superpuestos` da la fracción de la luz de la mesa que se ve en cada zona: sin filtro 1, con un solo filtro 0,5 y en el solape `ambos` (= el total del banco con esos dos ejes). Para pintar cada zona en pantalla, pasa esa fracción (multiplicada por el brillo de la mesa) de lineal a sRGB con `aSRGB()` de `imagen.js`; nada de opacidades CSS acumuladas.
+
 ## Imagen de la cámara (`polarizacion/imagen.js`)
+
+Para la foto, usa `componerFoto`: cada fila (agua) o columna (cristal) tiene su propio ángulo de mirada.
+
+```js
+componerFoto(cielo, fondo, ancho, alto, { medio, theta, filtro /* null o giro */, fov? }, { compensar = true, destino = null }) → Uint8ClampedArray RGBA sRGB
+pesosPorLinea(ancho, alto, camara, { compensar }) → { eje: 'filas' | 'columnas', kCielo: Float32Array, kFondo: Float32Array, theta: Float64Array }
+```
+
+- Geometría: cámara de agujero. `theta` es el ángulo del centro de la imagen respecto a la normal, el mismo del control. Agua: superficie horizontal; arriba se mira más rasante, campo de visión vertical 27°. Cristal: superficie vertical con la cámara girada hacia un lado; el ángulo cambia por columnas, campo de visión horizontal 39,6°. Ambos valores corresponden a un objetivo de 50 mm en formato completo. Los ángulos se limitan a 89°.
+- Encuadre del agua: con theta ≤ 75° y 27° de campo, la fila de arriba no pasa de 88,5°. No metas el horizonte en la capa de cielo reflejado: esta capa es lo que se refleja, no el cielo directo.
+- Ejemplo comprobado en las pruebas: agua a 53° con el filtro a 90° deja el centro sin reflejo, mientras que arriba (65°) y abajo (41°) queda algo. El efecto sale de la geometría; no hay ninguna franja puesta a mano.
+- Versión WebGL: sube `kCielo` y `kFondo` como textura de una línea (1 × alto o ancho × 1) y haz la suma en lineal en el shader.
+- Medido en Node aquí: 5,7 ms a 480 × 320.
+
+`componerImagen` (un solo ángulo para toda la foto) sigue disponible y es la base de las pruebas.
 
 ```js
 componerImagen(cielo, fondo, fisica.camara, { compensar = true, destino = null }) → Uint8ClampedArray RGBA sRGB
@@ -101,7 +124,7 @@ RELACION_FONDO = 0.1, GANANCIA = 10, aLineal(c), aSRGB(l)
 ## Retos (`polarizacion/retos.js`)
 
 ```js
-RETOS            // [{ id, montaje, titulo, inicio, bloquear }] para 'extincion', 'mitad', 'reflejo', 'normal'
+RETOS            // [{ id, montaje, titulo, inicio, bloquear }] para 'extincion', 'mitad', 'reflejo', 'normal' (el reto del reflejo mira el centro de la foto)
 crearSeguimiento()                // uno por reto; .registrar(evento change) con cada evento; .reiniciar()
 evaluar(id, estado, fisica, seg)  // → { ok, motivo }
 UMBRAL           // extinción 0 %; mitad 48–52 %; reflejo ≤ 2 %; normal ≤ 2° y giro ≥ 60°; cambio mínimo 5°

@@ -24,7 +24,7 @@ function sesion(id) {
 // Estado y validación de controles.
 ok(ESTADO_INICIAL.banco.analizador === 90 && ESTADO_INICIAL.camara.medio === 'agua', 'estado inicial');
 ok(valorValido('banco.analizador', 200) === 20 && valorValido('banco.analizador', 180) === 180 && valorValido('banco.analizador', -30) === 150, 'ejes');
-ok(valorValido('camara.theta', 95) === 85 && valorValido('camara.theta', -3) === 0, 'theta acotado');
+ok(valorValido('camara.theta', 95) === 75 && valorValido('camara.theta', -3) === 0, 'theta acotado');
 ok(valorValido('banco.conAnalizador', 0) === false && valorValido('montaje', 'camara') === 'camara', 'booleanos y montaje');
 rechaza(() => valorValido('camara.medio', 'aceite')); rechaza(() => valorValido('banco.x', 1)); rechaza(() => valorValido('camara.theta', 'a')); rechaza(() => valorValido('montaje', 'x'));
 { const f = calcular({ ...copia(ESTADO_INICIAL), camara: { medio: 'agua', theta: 30, conFiltro: false, filtro: 90 } }); ok(f.camara.reflejoRestante === 1 && f.camaraSinFiltro.exposicion === 1, 'sin filtro'); }
@@ -87,5 +87,46 @@ for (const m of ['agua', 'vidrio']) { const f = P.camara({ medio: m, theta: P.an
 // Sin compensar, el filtro oscurece la foto; compensando, el fondo vuelve a su nivel.
 { const f = P.camara({ medio: 'agua', theta: 0, filtro: 0 }); ok(I.componerImagen(negro, fondo, f, { compensar: false })[1] < I.componerImagen(negro, fondo, f)[1] - 20, 'exposición') }
 rechaza(() => I.componerImagen(cielo, capa(0, 0, 0, 3), P.camara()));
+
+
+// Ángulo por fila o columna (agua: filas; cristal: columnas).
+for (const [th, fov, L] of [[53, 27, 320], [30, 27, 9], [56, 39.6, 480], [0, 27, 101]]) {
+  const a = P.angulosPorLinea(th, L, fov);
+  ok(a.length === L && a.every(x => x >= 0 && x <= P.THETA_MAX), 'rango');
+  if (L % 2) cerca(a[(L - 1) / 2], th, 1e-9, 'la línea central mira con el ángulo del control');
+  cerca(a[0] - th, Math.atan(Math.tan(fov / 2 * Math.PI / 180) * (1 - 1 / L)) * 180 / Math.PI, 1e-9, 'primera línea');
+  if (th > fov / 2) for (let i = 1; i < L; i++) ok(a[i] < a[i - 1], 'arriba más rasante');
+}
+{ const a = P.angulosPorLinea(0, 101, 27); ok(Math.abs(a[0] - a[100]) < 1e-9 && a[50] < 1e-9, 'de frente: simétrico respecto al centro') }
+ok(P.angulosPorLinea(75, 320, 27)[0] < P.THETA_MAX + 1e-9, 'no pasa de 89°');
+rechaza(() => P.angulosPorLinea(30, 0, 27)); rechaza(() => P.angulosPorLinea(30, 10, 0)); rechaza(() => P.angulosPorLinea(30, 2.5, 27));
+for (const m of ['agua', 'vidrio']) {
+  const B = P.anguloBrewster(m), c = P.camaraPorLinea({ medio: m, theta: B, filtro: 90, lineas: 321 });
+  ok(c.eje === (m === 'agua' ? 'filas' : 'columnas'), 'eje');
+  ok(c.reflejo[160] < 1e-12, 'en el centro, a Brewster, no queda reflejo');
+  ok(c.reflejo[0] > 1e-3 && c.reflejo[320] > 1e-4, 'en los bordes sí queda algo: el efecto no es uniforme');
+  let iMin = 0; c.reflejo.forEach((r, i) => { if (r < c.reflejo[iMin]) iMin = i }); ok(Math.abs(iMin - 160) <= 1, 'el mínimo está donde la mirada va a Brewster');
+  const sin = P.camaraPorLinea({ medio: m, theta: B, filtro: null, lineas: 321 }); ok(sin.reflejo.every((r, i) => r >= c.reflejo[i] - 1e-15) && sin.exposicion === 1, 'sin filtro, más reflejo');
+}
+// Foto por líneas: coincide con componerImagen línea a línea.
+{ const w = 6, h = 5, cie = new Uint8ClampedArray(w * h * 4).map((_, i) => (i * 37) % 256), fon = new Uint8ClampedArray(w * h * 4).map((_, i) => (i * 91) % 256);
+  for (const m of ['agua', 'vidrio']) for (const f of [null, 0, 90]) {
+    const cam = { medio: m, theta: 50, filtro: f }, out = I.componerFoto(cie, fon, w, h, cam), lin = P.camaraPorLinea({ ...cam, lineas: m === 'agua' ? h : w });
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = m === 'agua' ? y : x, i = (y * w + x) * 4;
+      const ref = I.componerImagen(cie.slice(i, i + 4), fon.slice(i, i + 4), { reflejo: lin.reflejo[k], fondo: lin.fondo[k], exposicion: lin.exposicion });
+      ok(ref[0] === out[i] && ref[1] === out[i + 1] && ref[2] === out[i + 2], 'píxel ' + m + ' ' + f) }
+    const p = I.pesosPorLinea(w, h, cam); ok(p.kCielo.length === (m === 'agua' ? h : w), 'pesos por línea');
+  }
+  rechaza(() => I.componerFoto(cie, fon, w + 1, h, { medio: 'agua', theta: 30, filtro: null })); }
+
+// Dos filtros superpuestos sobre la mesa de luz.
+for (let a = 0; a <= 180; a += 5) for (let b = 0; b <= 180; b += 15) {
+  const s = P.superpuestos({ ejeA: a, ejeB: b }); ok(s.sinFiltro === 1 && s.soloA === .5 && s.soloB === .5, 'zonas fijas');
+  cerca(s.ambos, P.banco({ polarizador: a, analizador: b }).total, 1e-12, 'el solape es el banco con dos filtros');
+  ok(s.ambos <= .5 + 1e-15, 'el solape nunca es más claro que un solo filtro');
+}
+ok(P.superpuestos({ ejeA: 10, ejeB: 100 }).porcentajes.ambos === 0 && P.superpuestos({ ejeA: 30, ejeB: 30 }).porcentajes.ambos === 50, 'extinción y paralelos');
+ok(valorValido('montaje', 'superpuestos') === 'superpuestos' && valorValido('superpuestos.ejeB', 190) === 10, 'estado de la mesa');
+{ const f = calcular(copia(ESTADO_INICIAL)); cerca(f.superpuestos.ambos, .5 * Math.cos(30 * Math.PI / 180) ** 2, 1e-12, 'estado inicial de la mesa') }
 
 console.log(`polarización · retos, estado e imagen: ${n} comprobaciones correctas`);

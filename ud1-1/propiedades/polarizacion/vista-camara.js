@@ -1,6 +1,6 @@
 // VISTA PROVISIONAL de la cámara con filtro polarizador (Claude). La sustituye la vista definitiva de GPT.
 // Sirve para comprobar la estructura y el uso de componerImagen(). Misma API que vista-banco.js.
-import { componerImagen } from './imagen.js';
+import { componerFoto } from './imagen.js';
 
 const AN = 480, AL = 320; // tamaño de las capas de la vista previa
 function capa(dibujo) { const c = document.createElement('canvas'); c.width = AN; c.height = AL; const g = c.getContext('2d'); dibujo(g); return g.getImageData(0, 0, AN, AL).data }
@@ -26,7 +26,7 @@ export function crearVista(contenedor, api) {
   let estado = api.getEstado(), fisica = api.getFisica();
 
   function dibujar() {
-    componerImagen(CIELO, FONDO, fisica.camara, { destino: img.data }); gv.putImageData(img, 0, 0);
+    const c = estado.camara; componerFoto(CIELO, FONDO, AN, AL, { medio: c.medio, theta: c.theta, filtro: c.conFiltro ? c.filtro : null }, { destino: img.data }); gv.putImageData(img, 0, 0);
     const w = lado.width, h = lado.height, y0 = h * .62, cx = w * .5;
     gl.fillStyle = '#07101a'; gl.fillRect(0, 0, w, h);
     gl.fillStyle = estado.camara.medio === 'agua' ? '#1d4d6b' : '#3a5a66'; gl.fillRect(0, y0, w, h - y0);
