@@ -46,7 +46,7 @@ Estado:
   abertura,      // { tipo, a, d, D, lambda, L } para imagenPared()
   unaRendija,    // rendija() de una sola rendija con esa anchura (anchoCentral, apertura)
   pantalla: 75,  // semialtura FIJA de la pantalla en mm (L = 1 m). Con a ≥ 10 µm y λ ≤ 700 nm el primer mínimo cae a ≤ 70,2 mm: nunca se recorta la mancha central
-  cubeta: { lambdaPx, aberturas: [{ centro, ancho }] } }  // para campoHuygens(): dibujo NO a escala (λ de 10 a 18 px según el color; rendijas 12 veces más estrechas respecto a λ)
+  cubeta: { lambdaPx, aberturas: [{ centro, ancho }] } }  // para campoHuygens(): dibujo NO a escala (λ de 10 a 18 px según el color; rendijas 40 veces más estrechas respecto a λ)
 ```
 
 Evento `change`: `{ origen, control, anterior, estado, fisica }`.
@@ -73,3 +73,4 @@ Evento `change`: `{ origen, control, anterior, estado, fisica }`.
 ## Comprobaciones
 
 `node ud1-1/propiedades/pruebas/difraccion.test.mjs` (210 702) y `difraccion-lab.test.mjs` (14 233). Chromium: navegación Polarización ↔ Difracción ↔ Reflexión con liberación de recursos, escritorio y móvil, sin errores.
+
