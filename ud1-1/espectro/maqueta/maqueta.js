@@ -88,6 +88,9 @@ function bandas() {
   const p = estado.pestana, g = estado.gas;
   if (p === 'fuentes') { const out = [{ nombre: D.FUENTES[estado.fuente].nombre, v: medidoNorm(), col: ACC }]; if (estado.fuenteB) { const fb = estado.fuenteB === 'sol' && estado.fraun ? D.solConLineas : D.FUENTES[estado.fuenteB].f; out.push({ nombre: D.FUENTES[estado.fuenteB].nombre, v: ideal('B' + estado.fuenteB + estado.fraun, fb), col: ACC_B }) } return out }
   if (estado.comparar && D.GASES[g].absorbe) return [{ nombre: 'Emisión', sub: D.GASES[g].nombre + ' caliente', v: ideal('em' + g, D.experimento('emision', g)), col: '#dfe7f5' }, { nombre: 'Absorción', sub: 'luz blanca tras el gas', v: ideal('ab' + g, D.experimento('absorcion', g)), col: '#dfe7f5' }];
+  // Con el realce se dibuja el espectro calculado (sin ruido de recuento): así solo se realzan las líneas del modelo.
+  // Aparece a medida que llegan fotones. Sin realce, y en la gráfica, se ve el recuento real.
+  if (conRealce()) return [{ nombre: '', v: ideal('med' + p + g, estado.esc.medido), fade: Math.min(1, Math.sqrt(estado.total / 20000)) }];
   return [{ nombre: '', v: medidoNorm() }];
 }
 // Contraste realzado (solo visual): cada punto se compara con el máximo local (±15 nm). Las líneas débiles suben de brillo
@@ -104,13 +107,13 @@ function pintarTira() {
   bs.forEach((b, k) => { const y = m.t + k * (alto + sep);
     if (conNombre) { g.textAlign = 'right'; g.textBaseline = 'middle'; g.font = `700 ${w < 600 ? 11 : 13.5}px Manrope, system-ui, sans-serif`; g.fillStyle = b.col || '#dfe7f5'; g.fillText(b.nombre, m.l - 12, y + alto / 2 - (b.sub ? 8 : 0)); if (b.sub) { g.font = '500 11px Manrope, system-ui, sans-serif'; g.fillStyle = '#a1acc3'; g.fillText(b.sub, m.l - 12, y + alto / 2 + 9) } }
     g.fillStyle = '#020203'; g.fillRect(m.l, y, W, alto);
-    const vv = conRealce() ? realzar(b.v) : b.v.map(x => Math.pow(x, .55));
+    const vv = (conRealce() ? realzar(b.v) : b.v.map(x => Math.pow(x, .55))).map(x => x * (b.fade ?? 1));
     for (let i = 0; i < 800; i++) { const v = vv[i]; if (v < .006) continue; const [r, gg, bb] = rgb(380 + i / 2); g.fillStyle = `rgba(${r * 255 | 0},${gg * 255 | 0},${bb * 255 | 0},${Math.min(1, v)})`; g.fillRect(m.l + i / 800 * W, y, W / 800 + .6, alto) }
     g.strokeStyle = '#3c4960'; g.lineWidth = 1; g.strokeRect(m.l + .5, y + .5, W - 1, alto - 1) });
   // en la comparación, guías que unen cada línea brillante con su línea oscura
   if (bs.length === 2 && estado.pestana !== 'fuentes') { g.strokeStyle = 'rgba(241,243,252,.75)'; g.setLineDash([3, 3]); g.lineWidth = 1; for (const [l] of D.GASES[estado.gas].lineas) { g.beginPath(); g.moveTo(X(l), m.t + alto - 4); g.lineTo(X(l), m.t + alto + sep + 4); g.stroke() } g.setLineDash([]) }
   if (estado.pestana === 'fuentes' && estado.fraun && [estado.fuente, estado.fuenteB].includes('sol')) { g.fillStyle = ACC; for (const l of D.FRAUNHOFER) if (l <= 780) g.fillRect(X(l) - .5, m.t - 6, 1, 5) }
-  if (conRealce()) { g.font = '700 10.5px JetBrains Mono, monospace'; const t = 'CONTRASTE REALZADO · SOLO VISUAL', tw = g.measureText(t).width + 12; g.fillStyle = '#0b141ce6'; g.fillRect(w - m.r - tw - 4, m.t + 4, tw, 17); g.fillStyle = ACC; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(t, w - m.r - tw + 2, m.t + 13) }
+  if (conRealce()) { g.font = '700 10.5px JetBrains Mono, monospace'; const t = 'CONTRASTE REALZADO · ESPECTRO CALCULADO', tw = g.measureText(t).width + 12; g.fillStyle = '#0b141ce6'; g.fillRect(w - m.r - tw - 4, m.t + 4, tw, 17); g.fillStyle = ACC; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(t, w - m.r - tw + 2, m.t + 13) }
   g.textBaseline = 'alphabetic'; g.textAlign = 'center'; g.font = MONO; g.fillStyle = '#a1acc3';
   for (let l = 400; l <= 750; l += 50) { g.fillText(l, X(l), h - 12); g.fillRect(X(l), h - m.b + 2, 1, 5) } g.textAlign = 'right'; g.fillText('nm', w - m.r, h - 12);
 }
