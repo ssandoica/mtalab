@@ -1,81 +1,96 @@
 import * as T from '../../../ud2-2/comun3d/vendor/three-mtalab.js';
-const $=id=>document.getElementById(id), rad=a=>a*Math.PI/180, deg=a=>a*180/Math.PI;
-const view=$('view'), overlay=$('overlay'), cx=overlay.getContext('2d');
-const scene=new T.Scene();scene.background=new T.Color('#07121e');
-const renderer=new T.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));view.prepend(renderer.domElement);
-const persp=new T.PerspectiveCamera(42,1,.1,100);persp.position.set(6,8,11);persp.lookAt(0,0,0);
-const top=new T.OrthographicCamera(-7,7,5,-5,.1,100);top.position.set(0,15,0);top.up.set(0,0,-1);top.lookAt(0,0,0);
-const controls=new T.OrbitControls(persp,renderer.domElement);controls.target.set(0,0,0);controls.minDistance=7;controls.maxDistance=24;controls.maxPolarAngle=Math.PI/2-.15;controls.enableDamping=false;
-let camera=persp, tab='reflexion', dragging=false, labels=[], rays=[];
-scene.add(new T.HemisphereLight(0xbde9ff,0x293443,2.1));let light=new T.DirectionalLight(0xffe6c9,2.5);light.position.set(-5,8,4);scene.add(light);let rim=new T.DirectionalLight(0x43cfff,1.2);rim.position.set(3,5,-6);scene.add(rim);
+import * as O from '../optica.js';
+import {colorLambda} from '../../comun/luz.js';
+const $=id=>document.getElementById(id), rad=a=>a*Math.PI/180, deg=a=>a*180/Math.PI, clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const view=$('view'), overlay=$('overlay'), cx=overlay.getContext('2d'), R=3.48, H=.37, L=4.03;
+const add=(a,b)=>a.map((x,i)=>x+b[i]), sub=(a,b)=>a.map((x,i)=>x-b[i]), mul=(a,s)=>a.map(x=>x*s), dot=(a,b)=>a[0]*b[0]+a[1]*b[1], norm=a=>Math.hypot(...a), unit=a=>mul(a,1/norm(a)), angle=O.dirDe, p=(a,h=H)=>new T.Vector3(a[0],h,-a[1]), signed=x=>((x+180)%360+360)%360-180;
+const scene=new T.Scene();scene.background=new T.Color('#080f19');
+let renderer;try{renderer=new T.WebGLRenderer({antialias:true})}catch(e){view.textContent='Este equipo no admite WebGL.';throw e;}renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));view.prepend(renderer.domElement);
+const persp=new T.PerspectiveCamera(42,1,.1,100);persp.position.set(1.7,8.5,8.7);persp.lookAt(0,0,0);
+const top=new T.OrthographicCamera(-6,6,5,-5,.1,100);top.position.set(0,15,0);top.up.set(0,0,-1);top.lookAt(0,0,0);
+const orbit=new T.OrbitControls(persp,renderer.domElement);orbit.target.set(0,.15,0);orbit.minDistance=7;orbit.maxDistance=20;orbit.maxPolarAngle=1.28;orbit.enableDamping=false;
+let camera=persp, tab='reflexion', drag=null, labels=[], arcs=[], current=[], picks=[], source=[0,0], geom, panelSpots=[];
+scene.add(new T.HemisphereLight(0xc9eaff,0x263346,2.1));let light=new T.DirectionalLight(0xffe6ce,2.8);light.position.set(-5,8,4);scene.add(light);let rim=new T.DirectionalLight(0x5bcfff,2.1);rim.position.set(3,5,-6);scene.add(rim);
+function tex(w,h,draw){let c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);let t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;return t;}
+const env=tex(1024,512,(g,w,h)=>{g.fillStyle='#242830';g.fillRect(0,0,w,h);for(const [x,y,r,c] of [[260,150,155,'#e1efff'],[760,180,120,'#fff0d9'],[505,40,120,'#afcbed']]){let s=g.createRadialGradient(x,y,0,x,y,r);s.addColorStop(0,c);s.addColorStop(1,'#24283000');g.fillStyle=s;g.fillRect(x-r,y-r,r*2,r*2);}});env.mapping=303;scene.environment=env;
+const tableTex=tex(512,512,(g,w)=>{g.fillStyle='#24282c';g.fillRect(0,0,w,w);for(let y=32;y<w;y+=64)for(let x=32;x<w;x+=64){let r=g.createRadialGradient(x-1,y-1,2,x,y,10);r.addColorStop(0,'#08090c');r.addColorStop(.63,'#0c0e12');r.addColorStop(.83,'#565b64');r.addColorStop(1,'#24282c');g.fillStyle=r;g.beginPath();g.arc(x,y,10,0,7);g.fill();}});tableTex.wrapS=tableTex.wrapT=T.RepeatWrapping;tableTex.repeat.set(5,4);
 const mat=(color,roughness=.55,metalness=.1)=>new T.MeshStandardMaterial({color,roughness,metalness});
-function box(w,h,d,m,x=0,y=0,z=0,parent=scene){let mesh=new T.Mesh(new T.BoxGeometry(w,h,d),m);mesh.position.set(x,y,z);parent.add(mesh);return mesh;}
-box(12,.4,8.7,mat(0x263645,.85,.25),0,-.23,0);
-box(12.1,.10,8.8,mat(0x111c2a),0,-.47,0);
-const grid=new T.Group();scene.add(grid);
-const points=[];for(let x=-5.7;x<=5.7;x+=.3)for(let y=-4.05;y<=4.05;y+=.3){points.push(x,.006,-y,x+.025,.006,-y+.025);}
-let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(points,3));grid.add(new T.LineSegments(g,new T.LineBasicMaterial({color:0x536273,transparent:true,opacity:.45})));
+function mesh(g,m,x=0,y=0,z=0,parent=scene){let o=new T.Mesh(g,m);o.position.set(x,y,z);parent.add(o);return o;}
+function box(w,h,d,m,x=0,y=0,z=0,parent=scene){return mesh(new T.BoxGeometry(w,h,d),m,x,y,z,parent);}
+box(12,.47,10,new T.MeshStandardMaterial({color:0xffffff,map:tableTex,roughness:.8,metalness:.18}),0,-.27,0);
+box(12.1,.10,10.1,mat(0x141920),0,-.54,0);
+mesh(new T.CylinderGeometry(R+.08,R+.12,.18,96),mat(0x202830,.39,.7),0,.08,0);
+const dialTex=tex(2048,2048,(g,w)=>{let r=w*.495;g.translate(w/2,w/2);g.fillStyle='#e3e3d8';g.beginPath();g.arc(0,0,r,0,7);g.fill();g.strokeStyle='#809096';g.lineWidth=2;for(let k=1;k<=5;k++){g.beginPath();g.arc(0,0,r*k/6,0,7);g.stroke()}g.textAlign='center';g.textBaseline='middle';g.font='600 42px sans-serif';for(let a=0;a<360;a++){let v=rad(a-90),major=a%10===0,mid=a%5===0;g.strokeStyle=a%90===0?'#364c54':'#3e4d54';g.lineWidth=major?5:mid?3:1.6;let len=major?.077:mid?.047:.022;g.beginPath();g.moveTo(Math.cos(v)*r,Math.sin(v)*r);g.lineTo(Math.cos(v)*r*(1-len),Math.sin(v)*r*(1-len));g.stroke();if(major){let value=Math.min(a%180,180-a%180);g.fillStyle='#233039';g.fillText(String(value),Math.cos(v)*r*.865,Math.sin(v)*r*.865);}}g.strokeStyle='#75868b';g.lineWidth=3;g.beginPath();g.moveTo(-r*.76,0);g.lineTo(r*.76,0);g.moveTo(0,-r*.76);g.lineTo(0,r*.76);g.stroke();g.fillStyle='#1b313b';g.beginPath();g.arc(0,0,8,0,7);g.fill();});
+const dial=mesh(new T.CircleGeometry(R,96),new T.MeshStandardMaterial({map:dialTex,roughness:.9,metalness:0}),0,.18,0);dial.rotation.x=-Math.PI/2;
+const ring=mesh(new T.TorusGeometry(R+.34,.055,12,100),mat(0x43515b,.4,.8),0,.08,0);ring.rotation.x=Math.PI/2;
 const apparatus=new T.Group();scene.add(apparatus);
-const p=(a,h=.55)=>new T.Vector3(a[0],h,-a[1]);
-const add=(a,b)=>[a[0]+b[0],a[1]+b[1]], mul=(a,s)=>[a[0]*s,a[1]*s], dot=(a,b)=>a[0]*b[0]+a[1]*b[1], angle=a=>[Math.cos(rad(a)),Math.sin(rad(a))], cross=(a,b)=>a[0]*b[1]-a[1]*b[0];
-function line(a,b,color,alpha=1,r=.025,h=.55){const A=p(a,h),B=p(b,h),d=B.clone().sub(A);if(d.length()<.001)return;const m=new T.Mesh(new T.CylinderGeometry(r,r,d.length(),8),new T.MeshBasicMaterial({color,transparent:alpha<1,opacity:alpha,depthWrite:alpha===1}));m.position.copy(A.clone().add(B).multiplyScalar(.5));m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());apparatus.add(m);}
-function beam(a,b,color,alpha=1,r=.023){line(a,b,color,alpha,r);line(a,b,color,alpha*.10,r*3.4);rays.push({a,b,color});}
-function marker(a,b,color){line(a,b,color,.58,.012,.59);}
-function label(text,a,color='#d9e7f2',h=.8){labels.push({text,a,color,h});}
-function extend(a,d){let ts=[];for(let i=0;i<2;i++){if(Math.abs(d[i])>1e-8){let edge=(i===0?5.7:4.15)*Math.sign(d[i]);let t=(edge-a[i])/d[i];if(t>0)ts.push(t)}}return add(a,mul(d,Math.min(...ts)));}
-function refract(d,n,n1,n2){let c=-dot(d,n),eta=n1/n2,k=1-eta*eta*(1-c*c);return k<0?null:add(mul(d,eta),mul(n,eta*c-Math.sqrt(k)));}
-function laser(a,d){let l=new T.Group();l.position.copy(p(a,.55));l.rotation.y=Math.atan2(d[1],d[0]);apparatus.add(l);box(.78,.32,.37,mat(0x222e3c,.3,.45),-.35,0,0,l);box(.09,.27,.29,mat(0x667581,.4,.7),.02,0,0,l);box(.025,.11,.11,new T.MeshBasicMaterial({color:0xff9990}),.08,0,0,l);box(.50,.07,.53,mat(0x141d2a),-.34,-.5,0,l);box(.13,.5,.13,mat(0x5c7283,.35,.7),-.34,-.22,0,l);label('Láser',a,'#e0e9f4',1.0);}
-function intersection(a,d,v,w){let e=add(w,mul(v,-1)),den=cross(d,e);if(Math.abs(den)<1e-9)return null;let f=add(v,mul(a,-1)),t=cross(f,e)/den,u=cross(f,d)/den;return t>1e-5&&u>=-1e-8&&u<=1+1e-8?{t,p:add(a,mul(d,t)),e}:null;}
-function prismTrace(a,d,vertices,n){let out=[],inside=false;for(let q=0;q<5;q++){let hit=vertices.map((v,i)=>intersection(a,d,v,vertices[(i+1)%3])).filter(Boolean).sort((a,b)=>a.t-b.t)[0];if(!hit){if(!inside)out.push([a,extend(a,d)]);break;}out.push([a,hit.p]);let normal=[-hit.e[1],hit.e[0]],length=Math.hypot(...normal);normal=mul(normal,1/length);if(dot(d,normal)>0)normal=mul(normal,-1);let t=refract(d,normal,inside?n:1,inside?1:n);if(t){inside=!inside;d=t}else d=add(d,mul(normal,-2*dot(d,normal)));a=add(hit.p,mul(d,.0001));}return out;}
+function label(text,a,color='#e4edf4',h=.75){labels.push({text,a,color,h});}
+function line(a,b,color,alpha=1,r=.018,h=H,halo=false){let A=p(a,h),B=p(b,h),d=B.clone().sub(A);if(d.length()<.001)return;let m;
+ if(halo)m=new T.ShaderMaterial({uniforms:{color:{value:new T.Color(color)},k:{value:alpha}},transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,vertexShader:'varying vec3 vN; varying vec3 vV; void main(){vec4 p=modelViewMatrix*vec4(position,1.);vN=normalize(normalMatrix*normal);vV=normalize(-p.xyz);gl_Position=projectionMatrix*p;}',fragmentShader:'uniform vec3 color; uniform float k; varying vec3 vN; varying vec3 vV; void main(){float c=abs(dot(normalize(vN),normalize(vV)));gl_FragColor=vec4(color*k*pow(c,2.5),1.);}'});
+ else m=new T.MeshBasicMaterial({color,transparent:alpha<1,opacity:alpha,depthWrite:alpha===1,toneMapped:false});
+ let o=mesh(new T.CylinderGeometry(r,r,d.length(),10,1,halo),m,0,0,0,apparatus);o.position.copy(A.clone().add(B).multiplyScalar(.5));o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());
+}
+function rgb(l){if(l==='blanca')return 0xfff1dc;if(typeof l==='object')return 0xff4242;let [r,g,b]=colorLambda(l*1e-9).rgb;return new T.Color().setRGB(r,g,b,T.SRGBColorSpace);}
+function edge(a,b,r=4.6){let d=sub(b,a),dd=dot(d,d),bb=2*dot(a,d),cc=dot(a,a)-r*r,ds=bb*bb-4*dd*cc;return ds<0||dd===0?b:add(a,mul(d,clamp((-bb+Math.sqrt(ds))/(2*dd),0,1)));}
+function beam(a,b,color,brillo){if(norm(sub(b,a))<.001)return;let alpha=Math.min(1,Math.sqrt(brillo));line(a,b,color,alpha,.022,H);line(a,b,color,alpha*.48,.074,H,true);let d=sub(b,a),dd=dot(d,d),bb=2*dot(a,d),cc=dot(a,a)-(R-.04)**2,disc=bb*bb-4*dd*cc;if(disc>=0&&dd>0){let root=Math.sqrt(disc),lo=Math.max(0,(-bb-root)/(2*dd)),hi=Math.min(1,(-bb+root)/(2*dd));if(hi>lo)line(add(a,mul(d,lo)),add(a,mul(d,hi)),color,alpha,.013,.193);}}
+function normalLine(ch){let u=ch.normal;for(let k=-13;k<13;k++){let a=add(ch.punto,mul(u,k*.23));line(a,add(a,mul(u,.12)),0x536e78,.86,.009,.205);}}
+function laser(a,d,color){let l=new T.Group();l.position.copy(p(a,H));l.rotation.y=O.anguloDe(d)*Math.PI/180;apparatus.add(l);box(.78,.30,.39,mat(0x20252d,.31,.72),-.38,0,0,l);let tube=mesh(new T.CylinderGeometry(.13,.13,.24,24),mat(0x84919b,.23,.85),-.05,0,0,l);tube.rotation.z=Math.PI/2;let lens=mesh(new T.CylinderGeometry(.085,.085,.025,24),new T.MeshBasicMaterial({color}),.085,0,0,l);lens.rotation.z=Math.PI/2;box(.80,.12,.57,mat(0x242c35,.42,.65),-.36,-.22,0,l);mesh(new T.CylinderGeometry(.075,.075,.09,18),mat(0x36e2e8,.3,.3),-.4,.18,0,l);picks.push({o:l,kind:'laser'});label('Fuente',add(a,mul(d,-.36)),'#eaf4fb',.8);}
+function glass(n){return new T.MeshPhysicalMaterial({color:n===1.33?0x84b9dd:0xbfe5d6,transmission:.87,roughness:.07,thickness:.35,ior:n,envMapIntensity:1.3,transparent:true,opacity:.81,depthWrite:false});}
+function solid(v,m,h=.57){let shape=new T.Shape();v.forEach((a,i)=>i?shape.lineTo(...a):shape.moveTo(...a));shape.closePath();let geo=new T.ExtrudeGeometry(shape,{depth:h,bevelEnabled:false});geo.rotateX(-Math.PI/2);geo.translate(0,.185,0);let o=mesh(geo,m,0,0,0,apparatus);o.add(new T.LineSegments(new T.EdgesGeometry(geo,25),new T.LineBasicMaterial({color:0xa6cbd3,transparent:true,opacity:.8})));return o;}
+function semiVertices(rot,r,side=-1){return Array.from({length:65},(_,i)=>mul(angle(rot+side*i*180/64),r));}
+function grab(a,kind){let o=mesh(new T.CylinderGeometry(.095,.12,.11,20),mat(0x36e2e8,.32,.5),a[0],.25,-a[1],apparatus);picks.push({o,kind});}
 function dispose(){while(apparatus.children.length){let o=apparatus.children[0];apparatus.remove(o);o.traverse(m=>{m.geometry?.dispose();m.material?.dispose()})}}
+function screen(main,all){if(!main)return null;let d=unit(sub(main.b,main.a)),t=mul([-d[1],d[0]],1),center=add(main.a,mul(d,3.55));let s=new T.Group();s.position.copy(p(center,.45));s.rotation.y=rad(O.anguloDe(t));apparatus.add(s);box(2.2,.96,.08,mat(0xf4f3e8,.85),0,0,0,s);box(2.35,.13,.55,mat(0x343a42,.3,.6),0,-.47,0,s);label('Pantalla',center,'#e9f4f6',1.08);let spots=[];
+ for(let seg of all){if(seg.choque)continue;let v=sub(seg.b,seg.a),den=dot(v,d);if(den<1e-8)continue;let f=dot(sub(center,seg.a),d)/den;if(f<=0||f>1)continue;let q=add(seg.a,mul(v,f)),offset=dot(sub(q,center),t);if(Math.abs(offset)>1.08)continue;let pos=add(q,mul(d,-.05));let o=mesh(new T.SphereGeometry(.033,12,8),new T.MeshBasicMaterial({color:rgb(seg.lambda),toneMapped:false}),pos[0],H,-pos[1],apparatus);spots.push({lambda:seg.lambda,offset,brillo:seg.brillo});seg.end=pos;}
+ return spots;}
+function degrees(a){return a==null?'—':a.toFixed(1).replace('.',',')+'°';}
+function drawBand(spots){let g=$('band').getContext('2d'),w=g.canvas.width,h=g.canvas.height;g.fillStyle='#10131e';g.fillRect(0,0,w,h);let a=spots.filter(x=>typeof x.lambda==='number').sort((x,y)=>x.offset-y.offset);if(!a.length)return; if(a.length===1){g.fillStyle='#'+rgb(a[0].lambda).getHexString();g.fillRect(w/2-3,0,6,h);return;}let min=a[0].offset,max=a.at(-1).offset;for(let j=0;j<a.length;j++){let v=a[j],x=(v.offset-min)/(max-min||1)*(w-8)+4,prev=j?((a[j-1].offset-min)/(max-min||1)*(w-8)+4+x)/2:0,next=j<a.length-1?((a[j+1].offset-min)/(max-min||1)*(w-8)+4+x)/2:w;g.fillStyle='#'+rgb(v.lambda).getHexString();g.fillRect(prev,0,next-prev+1,h);}}
 function update(){
- dispose();labels=[];rays=[];
- const i=+$('inc').value, rot=+$('giro').value, tangent=angle(rot), normal=angle(rot+90), origin=[0,0];
- $('incv').textContent=(tab==='dispersion'?i-40:i)+'°';$('incv').parentElement.firstChild.textContent=tab==='dispersion'?'Giro de la fuente ':'Ángulo de incidencia ';$('girov').parentElement.firstChild.textContent=tab==='dispersion'?'Giro del prisma ':'Giro de la superficie ';$('girov').textContent=rot+'°';$('readI').textContent=tab==='dispersion'?(i-40)+'°':i+'°';$('readI').parentElement.firstChild.textContent=tab==='dispersion'?'Giro de la fuente':'Incidencia';
- let d=angle(rot+270+i), a=mul(d,-3.3), r=add(d,mul(normal,-2*dot(d,normal)));
- let color=tab==='dispersion'?0xffffff:tab==='reflexion'&&$('surf').value==='cromatica'?0xffffff:0xff5353;
- if(tab==='dispersion'){
-   let vertices=[[-1.2,-.8],[1.2,-.8],[0,1.28]].map(v=>add(mul(tangent,v[0]),mul(normal,v[1])));
-   const shape=new T.Shape();vertices.forEach((v,j)=>j?shape.lineTo(v[0],v[1]):shape.moveTo(v[0],v[1]));shape.closePath();
-   const prism=new T.Mesh(new T.ExtrudeGeometry(shape,{depth:.8,bevelEnabled:false}),new T.MeshPhysicalMaterial({color:0xa7deff,transparent:true,opacity:.28,roughness:.08,metalness:.1,side:T.DoubleSide,depthWrite:false}));prism.rotation.x=-Math.PI/2;prism.position.y=.12;apparatus.add(prism);
-   let ed=new T.LineSegments(new T.EdgesGeometry(prism.geometry),new T.LineBasicMaterial({color:0x93d9ed,transparent:true,opacity:.7}));prism.add(ed);
-   d=angle(i-40);a=mul(d,-4.65);laser(a,d);
-   const colors=[[400,0x9270ff],[450,0x567dff],[490,0x39d9ff],[532,0x46ff69],[580,0xffed56],[610,0xffa43e],[650,0xff5555]];
-   let selected=$('luz').value==='blanca'?colors:colors.filter(v=>v[0]===+$('luz').value);
-   for(const [wl,c] of selected){const path=prismTrace(a,d,vertices,1.5+.012*(589/wl)**2-.012);path.forEach(([b,e],j)=>beam(b,e,j===0&&selected.length>1?0xffffff:c,j===0&&selected.length>1?1/selected.length:1,.018));}
-   label('Prisma',origin,'#bdeeff',1.15);$('readR').textContent='—';$('rlabel').firstChild.textContent='Salida';$('note').textContent='La separación cromática del dibujo es provisional; se usará la dispersión del vidrio óptico.';
+ dispose();labels=[];arcs=[];picks=[];panelSpots=[];
+ const i=+$('inc').value,rot=+$('giro').value,mode=$('mont').value,n1=+$('m1').value,n2=+$('m2').value,semi=tab==='refraccion'&&mode==='semicilindro',white=tab==='dispersion'&&$('luz').value==='blanca',lambda=tab==='dispersion'?(white?'blanca':+$('luz').value):tab==='reflexion'&&$('surf').value==='cromatica'?'blanca':650;
+ let d=angle(tab==='dispersion'?i:rot+(semi?90:270)+i),a=mul(d,-L);source=a;
+ $('incv').textContent=(tab==='dispersion'?i:Math.abs(i))+'°';$('incv').parentElement.firstChild.textContent=tab==='dispersion'?'Giro de la fuente ':'Ángulo de incidencia ';$('girov').parentElement.firstChild.textContent=tab==='dispersion'?'Giro del prisma ':'Giro de la superficie ';$('girov').textContent=rot+'°';
+ $('m1').previousElementSibling.textContent=semi?'Medio exterior':'Medio incidente';$('m2').previousElementSibling.textContent=semi?'Material del semicilindro':'Medio de salida';dial.rotation.set(-Math.PI/2,0,rad(rot));laser(a,d,rgb(lambda));let surface,clip=4.65;
+ if(tab==='reflexion'){
+   geom=O.MONTAJES.reflexion($('surf').value,rot);let e=geom.elementos[0];surface=new T.Group();surface.rotation.y=rad(rot);apparatus.add(surface);let type=e.tipo,col=type==='cromatica'?0xa51c29:type==='mate'?0x9a9c9b:0xa5b5c3;
+   let m=mat(col,type==='espejo'?.12:type==='mixta'?.43:.88,type==='espejo'?.96:.1);let surf=box(6,.63,.11,m,0,.50,0,surface);picks.push({o:surf,kind:'surface'});label('Superficie',mul(angle(rot),2.1),'#e2edf4',.99);
+ }else if(tab==='refraccion'){
+   geom=semi?O.MONTAJES.semicilindro(n2,n1,rot):O.MONTAJES.interfaz(n1,n2,rot);
+   const v=semiVertices(rot,semi?3:R,-1), v2=semiVertices(rot,R,1);let block=solid(v,glass(n2));picks.push({o:block,kind:'medium2'});
+   if(n1!==1&&!semi){let b=solid(v2,glass(n1));picks.push({o:b,kind:'medium1'});}
+   let text1=$('m1').selectedOptions[0].textContent,text2=$('m2').selectedOptions[0].textContent;
+   label(text1,mul(angle(rot+90),2.1),'#e6f4f8',.8);label(text2,mul(angle(rot-90),2.1),'#baf2ed',.9);
  }else{
-   laser(a,d);beam(a,origin,color);marker(mul(normal,-2.5),mul(normal,2.5),0xa8c6df);
-   let surface=new T.Group();surface.rotation.y=rad(rot);apparatus.add(surface);
-   if(tab==='reflexion'){
-     const type=$('surf').value, c=type==='cromatica'?0x9a232a:type==='mate'?0x53606d:0x8497a7;
-     box(4.4,.8,.13,mat(c,type==='espejo'?.13:.85,type==='espejo'?.85:.06),0,.4,0,surface);box(4.7,.1,.55,mat(0x273c4d),0,.05,0,surface);
-     if(type!=='mate')beam(origin,extend(origin,r),type==='cromatica'?0xff5353:color,type==='mixta'?.58:1);
-     if(type==='mate'||type==='mixta'||type==='cromatica'){for(let k=-75;k<=75;k+=15){let v=angle(rot+90+k);beam(origin,extend(origin,v),type==='cromatica'?0xff5353:color,.28*Math.cos(rad(k)),.012)}}
-     label('Superficie',mul(tangent,1.9));$('rlabel').firstChild.textContent='Reflexión';$('readR').textContent=type==='mate'||type==='cromatica'?'—':i+'°';$('note').textContent='Ángulos respecto a la normal.';
-   }else{
-     let m1=+$('m1').value,m2=+$('m2').value,t=refract(d,normal,m1,m2);
-     let glass=new T.MeshPhysicalMaterial({color:m2===1?0x9bb7c8:0x6abdd9,transparent:true,opacity:m2===1?.06:.19,roughness:.2,depthWrite:false});
-     box(5.3,.77,2.7,glass,0,.4,1.35,surface);box(5.3,.05,.04,new T.MeshBasicMaterial({color:0x80b5cc}),0,.93,0,surface);
-     beam(origin,extend(origin,r),color,t?.28:1);if(t)beam(origin,extend(origin,t),color);
-     label($('m1').selectedOptions[0].textContent,mul(normal,2.0),'#e1e9f4');label($('m2').selectedOptions[0].textContent,mul(normal,-2.0),'#b2e8f5');
-     $('rlabel').firstChild.textContent='Refracción';$('readR').textContent=t?Math.abs(deg(Math.acos(Math.max(-1,Math.min(1,-dot(t,normal)))))).toFixed(1).replace('.',',')+'°':'—';$('note').textContent=t?'Ángulos respecto a la normal.':'No aparece un rayo refractado en este montaje.';
-   }
-   label('Normal',mul(normal,2.5),'#a8c6df');label('Incidente',mul(a,.52),'#ffb4ad');if(tab==='reflexion'&&$('surf').value!=='mate')label('Reflejado',mul(r,2.1),'#ffb4ad');
+   geom=O.MONTAJES.prisma(rot);let block=solid(geom.elementos[0].vertices,glass(1.5),.95);picks.push({o:block,kind:'surface'});label('Prisma',[0,0],'#c5efff',1.38);clip=6;
  }
- render();
+ if(tab!=='dispersion'){grab(mul(angle(rot),3.12),'surface');grab(mul(angle(rot+180),3.12),'surface');}else grab(mul(angle(rot+90),1.92),'surface');
+ let packs=white?O.trazarEspectro(geom,{origen:a,dir:O.anguloDe(d)},Array.from({length:41},(_,j)=>380+j*10),{umbral:.015}):[{lambda,tramos:O.trazar(geom,{origen:a,dir:O.anguloDe(d),lambda},{umbral:.009})}];
+ current=white?O.trazar(geom,{origen:a,dir:O.anguloDe(d),lambda:589.3}):packs[0].tramos;
+ let main=tab==='dispersion'?current.filter(s=>s.tipo==='refractado'&&s.n===1&&!s.choque).sort((a,b)=>b.brillo-a.brillo)[0]:null;
+ if(main){const candidates=packs.flatMap(x=>x.tramos.filter(t=>t.tipo==='refractado'&&t.n===1&&!t.choque));panelSpots=screen(main,candidates);}
+ for(let pack of packs){for(let t of pack.tramos){if(white&&t.tipo==='incidente'){if(pack!==packs[0])continue;beam(t.a,t.b,rgb('blanca'),1);continue;}let b=t.end||edge(t.a,t.b,clip);beam(t.a,b,rgb(t.lambda),t.brillo*(white?.7:1));}}
+ let ch=O.angulosMedibles(current), primary=semi?ch.find(c=>norm(c.punto)<.01):ch[0];let out=null;
+ if(tab!=='dispersion'&&primary){normalLine(primary);let incident=current.find(t=>t.choque&&norm(sub(t.choque.punto,primary.punto))<1e-5),ni=primary.normal;let a0=O.anguloDe(ni),a1=O.anguloDe(sub(incident.a,primary.punto));arcs.push({p:primary.punto,start:a0,end:a1,r:.93,color:'#b55d07',name:'θ₁',v:primary.theta_i});for(let [type,value,color,r] of [['reflejado',primary.theta_r,'#008189',1.32],['refractado',primary.theta_t,'#3758ae',1.12]]){if(value==null)continue;let t=current.find(t=>t.tipo===type&&norm(sub(t.a,primary.punto))<1e-5);if(t){let start=type==='refractado'?a0+180:a0,end=O.anguloDe(sub(t.b,t.a));arcs.push({p:primary.punto,start,end,r,color,name:type==='reflejado'?'θr':'θ₂',v:value});}}
+ label('Normal',add(primary.punto,mul(ni,2.85)),'#d7e8ef',.24);out=tab==='reflexion'?primary.theta_r:primary.theta_t;}
+ if(tab==='dispersion'&&main)out=Math.abs(signed(O.anguloDe(sub(main.b,main.a))-O.anguloDe(d)));
+ let hidden=$('medir').checked;$('incv').style.visibility=hidden?'hidden':'visible';$('readI').parentElement.firstChild.textContent=tab==='dispersion'?'Giro de fuente':'Incidencia';$('readI').textContent=hidden?'···':degrees(tab==='dispersion'?i:primary?.theta_i);$('rlabel').firstChild.textContent=tab==='dispersion'?'Desviación':tab==='reflexion'?'Reflexión':'Refracción';$('readR').textContent=hidden?'···':degrees(out);
+ $('note').textContent=tab==='dispersion'?(main?'El detalle amplía la separación cromática detectada; el trazado mantiene las direcciones calculadas.':'No se detecta un rayo de salida en esta posición.'):primary?.total?'En esta posición solo se observa el rayo reflejado.':'Ángulos respecto a la normal.';$('spectrum').hidden=tab!=='dispersion'||!panelSpots.length;drawBand(panelSpots);render();
 }
 function project(a,h){let v=p(a,h).project(camera);return [(v.x+1)*overlay.clientWidth/2,(1-v.y)*overlay.clientHeight/2];}
-function render(){renderer.render(scene,camera);let w=overlay.clientWidth,h=overlay.clientHeight;cx.clearRect(0,0,w,h);cx.font='600 12px system-ui';cx.textAlign='center';cx.textBaseline='middle';
- for(const l of labels){let [x,y]=project(l.a,l.h),m=cx.measureText(l.text).width+14;cx.fillStyle='#07121edf';cx.fillRect(x-m/2,y-11,m,22);cx.fillStyle=l.color;cx.fillText(l.text,x,y);}
- if(camera===top&&tab!=='dispersion'){let i=+$('inc').value, rot=+$('giro').value,[x,y]=project([0,0],.55),[ex,ey]=project(angle(rot+90),.55),rr=Math.hypot(ex-x,ey-y)*.95;cx.strokeStyle='#e2d4a9';cx.lineWidth=1.5;cx.beginPath();cx.arc(x,y,rr,rad(-rot-180),rad(-rot));cx.stroke();for(let j=0;j<=180;j+=5){let v=rad(-rot-180+j),big=j%10===0;cx.beginPath();cx.moveTo(x+Math.cos(v)*rr,y+Math.sin(v)*rr);cx.lineTo(x+Math.cos(v)*(rr-(big?8:4)),y+Math.sin(v)*(rr-(big?8:4)));cx.stroke();}cx.fillStyle='#f9dfaa';cx.fillText('0°',x,y-rr-10);}
+function render(){renderer.render(scene,camera);let w=overlay.clientWidth,h=overlay.clientHeight;cx.clearRect(0,0,w,h);cx.font='600 12px Manrope,system-ui';cx.textAlign='center';cx.textBaseline='middle';
+ for(let a of arcs){let delta=signed(a.end-a.start);cx.strokeStyle=a.color;cx.lineWidth=2;cx.beginPath();for(let j=0;j<=32;j++){let v=add(a.p,mul(angle(a.start+delta*j/32),a.r)),q=project(v,.205);j?cx.lineTo(...q):cx.moveTo(...q);}cx.stroke();let q=project(add(a.p,mul(angle(a.start+delta/2),a.r+.22)),.21);cx.fillStyle='#f0eee3';let s=$('medir').checked?a.name:a.name+' '+degrees(a.v);let m=cx.measureText(s).width+8;cx.fillRect(q[0]-m/2,q[1]-10,m,20);cx.fillStyle=a.color;cx.fillText(s,...q);}
+ for(let l of labels){let [x,y]=project(l.a,l.h),m=cx.measureText(l.text).width+14;cx.fillStyle='#08131dde';cx.fillRect(x-m/2,y-11,m,22);cx.fillStyle=l.color;cx.fillText(l.text,x,y);}
 }
-function resize(){let w=view.clientWidth,h=view.clientHeight;renderer.setSize(w,h,false);overlay.width=w;overlay.height=h;persp.aspect=w/h;persp.updateProjectionMatrix();let aspect=w/h;let halfY=Math.max(4.8,6.6/aspect);top.left=-halfY*aspect;top.right=halfY*aspect;top.top=halfY;top.bottom=-halfY;top.updateProjectionMatrix();render();}
-const selectTab=t=>{tab=t;document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tab===t)));$('reflect').hidden=t!=='reflexion';$('refract').hidden=t!=='refraccion';$('disperse').hidden=t!=='dispersion';$('montaje').textContent='Banco óptico · '+({reflexion:'Reflexión',refraccion:'Refracción',dispersion:'Dispersión'}[t]);$('task').textContent=({reflexion:'Cambia la inclinación del láser y compara el ángulo de llegada con el de salida. Después sustituye el espejo por una superficie mate.',refraccion:'Cambia de aire a agua y a vidrio. Observa si el rayo se acerca o se aleja de la normal.',dispersion:'Haz pasar luz blanca y luego luz de un solo color por el prisma. Compara los recorridos.'}[t]);$('hint').textContent=t==='dispersion'?'Gira el prisma y cambia la fuente. La vista Medir muestra el recorrido cenital.':'Arrastra el láser en la vista Medir para cambiar el ángulo de incidencia.';update();};
+function resize(){let w=view.clientWidth,h=view.clientHeight;renderer.setSize(w,h,false);overlay.width=w;overlay.height=h;persp.aspect=w/h;let d=Math.max(1,1.15/persp.aspect);persp.fov=deg(2*Math.atan(Math.tan(rad(42/2))*d));persp.updateProjectionMatrix();let aspect=w/h,halfY=Math.max(5.05,5.25/aspect);top.left=-halfY*aspect;top.right=halfY*aspect;top.top=halfY;top.bottom=-halfY;top.updateProjectionMatrix();render();}
+function selectTab(t){tab=t;document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tab===t)));$('reflect').hidden=t!=='reflexion';$('refract').hidden=t!=='refraccion';$('disperse').hidden=t!=='dispersion';$('montaje').textContent='Banco óptico · '+({reflexion:'Reflexión',refraccion:'Refracción',dispersion:'Dispersión'}[t]);$('inc').value=t==='dispersion'?0:40;$('giro').value=t==='dispersion'?-15:0;$('task').textContent=({reflexion:'Compara el ángulo de llegada y de salida. Prueba después una superficie mate.',refraccion:'Cambia los medios y observa si el rayo se acerca o se aleja de la normal.',dispersion:'Compara la luz blanca y la luz de un solo color en la pantalla.'}[t]);update();}
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>selectTab(b.dataset.tab));document.querySelectorAll('input,select').forEach(e=>e.addEventListener('input',update));
-function setCamera(c){camera=c;controls.enabled=c===persp;$('persp').setAttribute('aria-pressed',String(c===persp));$('top').setAttribute('aria-pressed',String(c===top));render();}
-$('top').onclick=()=>setCamera(top);$('persp').onclick=()=>setCamera(persp);controls.addEventListener('change',render);
-$('reset').onclick=()=>{$('inc').value=40;$('giro').value=0;$('m1').value=1;$('m2').value=1.33;$('surf').value='espejo';$('luz').value='blanca';update()};
-function drag(e){let bb=renderer.domElement.getBoundingClientRect(),x=(e.clientX-bb.left)/bb.width*2-1,y=1-(e.clientY-bb.top)/bb.height*2;let v=new T.Vector3(x,y,0).unproject(top),a=deg(Math.atan2(-v.z,v.x)),rot=+$('giro').value;let i=((a-rot-90+540)%360)-180;$('inc').value=Math.max(0,Math.min(75,i));update();}
-renderer.domElement.addEventListener('pointerdown',e=>{if(camera!==top||tab==='dispersion')return;let i=+$('inc').value,rot=+$('giro').value,a=mul(angle(rot+270+i),-3.3),[x,y]=project(a,.55),b=renderer.domElement.getBoundingClientRect();if(Math.hypot(e.clientX-b.left-x,e.clientY-b.top-y)>45)return;dragging=true;renderer.domElement.setPointerCapture(e.pointerId);drag(e);});renderer.domElement.addEventListener('pointermove',e=>{if(dragging)drag(e)});renderer.domElement.addEventListener('pointerup',()=>dragging=false);renderer.domElement.addEventListener('pointercancel',()=>dragging=false);
+function setCamera(c){camera=c;orbit.enabled=c===persp;$('persp').setAttribute('aria-pressed',String(c===persp));$('top').setAttribute('aria-pressed',String(c===top));render();}
+$('top').onclick=()=>setCamera(top);$('persp').onclick=()=>setCamera(persp);orbit.addEventListener('change',render);
+$('reset').onclick=()=>{$('m1').value=1;$('m2').value=1.33;$('surf').value='espejo';$('luz').value='blanca';$('mont').value='interfaz';$('medir').checked=false;selectTab(tab)};
+const caster=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0),-H);
+function cast(e){let bb=renderer.domElement.getBoundingClientRect();caster.setFromCamera(new T.Vector2((e.clientX-bb.left)/bb.width*2-1,1-(e.clientY-bb.top)/bb.height*2),camera);}
+function changeDrag(e){cast(e);let v=new T.Vector3();if(!caster.ray.intersectPlane(plane,v))return;let a=O.anguloDe([v.x,-v.z]),rot=+$('giro').value,semi=tab==='refraccion'&&$('mont').value==='semicilindro';if(drag.kind==='laser'){$('inc').value=clamp(signed(a-(tab==='dispersion'?180:rot+(semi?270:90))),-75,75);}else if(drag.kind==='surface'){$('giro').value=clamp(drag.rot+signed(a-drag.a),-35,35);}update();}
+renderer.domElement.addEventListener('pointerdown',e=>{cast(e);let hit=[];for(let k of picks){let h=caster.intersectObject(k.o,true)[0];if(h)hit.push({kind:k.kind,dist:h.distance});}hit.sort((a,b)=>a.dist-b.dist);if(!hit.length)return;let kind=hit[0].kind;if(kind==='medium1'||kind==='medium2'){drag={kind,x:e.clientX,y:e.clientY};orbit.enabled=false;}else{let v=new T.Vector3();caster.ray.intersectPlane(plane,v);drag={kind,rot:+$('giro').value,a:O.anguloDe([v.x,-v.z])};orbit.enabled=false;}e.stopImmediatePropagation();renderer.domElement.setPointerCapture(e.pointerId);},true);
+renderer.domElement.addEventListener('pointermove',e=>{if(drag&&['laser','surface'].includes(drag.kind))changeDrag(e);});function release(e){if(drag&&drag.kind.startsWith('medium')&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<9){let s=$(drag.kind==='medium1'?'m1':'m2');s.selectedIndex=(s.selectedIndex+1)%s.options.length;update();}drag=null;orbit.enabled=camera===persp;}renderer.domElement.addEventListener('pointerup',release);renderer.domElement.addEventListener('pointercancel',()=>{drag=null;orbit.enabled=camera===persp});
 new ResizeObserver(resize).observe(view);update();resize();
+window.__propiedadesMaqueta={getState:()=>({tab,inc:+$('inc').value,giro:+$('giro').value,medir:$('medir').checked}),getTramos:()=>current};
