@@ -35,7 +35,7 @@ export function crearSesionRetos(ctl, notificar = () => {}) {
     ctl.configurar({ bloquear: [] });
     ctl.setState({ montaje: r.montaje, pausa: false, ...r.inicio });
     ctl.configurar({ bloquear: [...r.bloquear] });
-    activo = r; seg = crearSeguimiento(); seg.fijarInicio(ctl.getState(),ctl.getFisica()); if(id==='fotones')ctl.reiniciarFotones?.(); if(id==='oscuro')ctl.seleccionarVista?.('pared'); avisar();
+    activo = r; seg = crearSeguimiento(); seg.fijarInicio(ctl.getState(),ctl.getFisica()); if(id==='fotones')ctl.reiniciarFotones?.(); if(id==='oscuro')ctl.seleccionarVista?.('pared',{ampliar:typeof matchMedia==='function'&&matchMedia('(max-width: 600px)').matches}); avisar();
   }
   function libre() {
     if (cerrado) return;
