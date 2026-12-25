@@ -1,7 +1,8 @@
 import * as T from '../../../ud2-2/comun3d/vendor/three-mtalab.js';
 import * as O from '../optica.js';
 import {colorLambda} from '../../comun/luz.js';
-const $=id=>document.getElementById(id), rad=a=>a*Math.PI/180, deg=a=>a*180/Math.PI, clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+export function montarBanco(host){
+const $=id=>host.querySelector('#'+id), rad=a=>a*Math.PI/180, deg=a=>a*180/Math.PI, clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const view=$('view'), overlay=$('overlay'), cx=overlay.getContext('2d'), R=3.48, H=.37, L=4.03;
 const add=(a,b)=>a.map((x,i)=>x+b[i]), sub=(a,b)=>a.map((x,i)=>x-b[i]), mul=(a,s)=>a.map(x=>x*s), dot=(a,b)=>a[0]*b[0]+a[1]*b[1], norm=a=>Math.hypot(...a), unit=a=>mul(a,1/norm(a)), angle=O.dirDe, p=(a,h=H)=>new T.Vector3(a[0],h,-a[1]), signed=x=>((x+180)%360+360)%360-180;
 const scene=new T.Scene();scene.background=new T.Color('#15232d');
@@ -10,7 +11,7 @@ let renderer;try{renderer=new T.WebGLRenderer({antialias:true})}catch(e){view.te
 const persp=new T.PerspectiveCamera(42,1,.1,100);persp.position.set(1.0,9.3,7.0);persp.lookAt(0,0,0);
 const top=new T.OrthographicCamera(-6,6,5,-5,.1,100);top.position.set(0,15,0);top.up.set(0,0,-1);top.lookAt(0,0,0);
 const orbit=new T.OrbitControls(persp,renderer.domElement);orbit.target.set(0,.15,0);orbit.minDistance=7;orbit.maxDistance=20;orbit.maxPolarAngle=1.28;orbit.enableDamping=false;
-let camera=persp, tab='reflexion', drag=null, labels=[], arcs=[], current=[], picks=[], source=[0,0], geom, panelSpots=[], lastRot=0, topZoom=1, prismPlan={paths:[],fan:[],screen:null};
+let camera=persp, tab='reflexion', drag=null, labels=[], arcs=[], current=[], picks=[], source=[0,0], geom, panelSpots=[], lastRot=0, topZoom=1, forcedMeasure=false, locked=new Set(), listeners=new Set(), prismPlan={paths:[],fan:[],screen:null};
 scene.add(new T.HemisphereLight(0xc9eaff,0x263346,1.35));let light=new T.DirectionalLight(0xffe6ce,1.65);light.position.set(-5,8,4);scene.add(light);let rim=new T.DirectionalLight(0x5bcfff,1.8);rim.position.set(3,5,-6);scene.add(rim);let warm=new T.DirectionalLight(0xffc48d,.95);warm.position.set(-6,3,-2);scene.add(warm);
 function tex(w,h,draw){let c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);let t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;return t;}
 const env=tex(1024,512,(g,w,h)=>{g.fillStyle='#242830';g.fillRect(0,0,w,h);for(const [x,y,r,c] of [[260,150,155,'#e1efff'],[760,180,120,'#fff0d9'],[505,40,120,'#afcbed']]){let s=g.createRadialGradient(x,y,0,x,y,r);s.addColorStop(0,c);s.addColorStop(1,'#24283000');g.fillStyle=s;g.fillRect(x-r,y-r,r*2,r*2);}});env.mapping=303;scene.environment=env;
@@ -231,23 +232,45 @@ function render(){
    const v=geom.elementos[0].vertices.slice().sort((a,b)=>b[1]-a[1])[0];anchor=add(v,[0,.36]);
   }
  }
- let q=project(anchor,l.h);pill(l.text,...q,'#08131de8',l.color);
+ let q=project(anchor,l.h);if(camera===top&&tab==='dispersion'&&l.text==='Pantalla'){q[1]=Math.min(overlay.clientHeight-13,Math.max(13,q[1]));let center=project(prismPlan.screen?.center||anchor,l.h);if(Math.hypot(q[0]-center[0],q[1]-center[1])<40){q[0]=center[0]+(center[0]>overlay.clientWidth/2?-55:55);q[1]=center[1]+(center[1]>overlay.clientHeight/2?-34:34);}}pill(l.text,...q,'#08131de8',l.color);
 }
 }
 function resize(){let w=view.clientWidth,h=view.clientHeight;renderer.setSize(w,h,false);overlay.width=w;overlay.height=h;persp.aspect=w/h;let d=Math.max(1,1.15/persp.aspect);persp.fov=deg(2*Math.atan(Math.tan(rad(42/2))*d));persp.updateProjectionMatrix();let aspect=w/h,halfY=Math.max(tab==='dispersion'?5.0:4.7,(tab==='dispersion'?5.35:4.85)/aspect);top.left=-halfY*aspect;top.right=halfY*aspect;top.top=halfY;top.bottom=-halfY;top.zoom=topZoom;top.updateProjectionMatrix();render();}
-function selectTab(t){tab=t;topZoom=1;document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tab===t)));$('reflect').hidden=t!=='reflexion';$('refract').hidden=t!=='refraccion';$('disperse').hidden=t!=='dispersion';$('montaje').textContent='Banco óptico · '+({reflexion:'Reflexión',refraccion:'Refracción',dispersion:'Dispersión'}[t]);$('inc').value=t==='dispersion'?0:40;$('giro').value=t==='dispersion'?MIN_ROT:0;$('task').textContent=({reflexion:'Compara el ángulo de llegada y de salida. Prueba después una superficie mate.',refraccion:'Cambia los medios y observa si el rayo se acerca o se aleja de la normal.',dispersion:'Compara la luz blanca y la luz de un solo color en la pantalla.'}[t]);update();resize();}
-document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>selectTab(b.dataset.tab));document.querySelectorAll('input,select').forEach(e=>e.addEventListener('input',()=>{if(e.id==='giro'&&tab!=='dispersion')$('inc').value=clamp(+$('inc').value+lastRot-(+$('giro').value),-75,75);update();}));
+function selectTab(t){tab=t;topZoom=1;host.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tab===t)));$('reflect').hidden=t!=='reflexion';$('refract').hidden=t!=='refraccion';$('disperse').hidden=t!=='dispersion';$('montaje').textContent='Banco óptico · '+({reflexion:'Reflexión',refraccion:'Refracción',dispersion:'Dispersión'}[t]);$('inc').value=t==='dispersion'?0:40;$('giro').value=t==='dispersion'?MIN_ROT:0;$('task').textContent=({reflexion:'Compara el ángulo de llegada y de salida. Prueba después una superficie mate.',refraccion:'Cambia los medios y observa si el rayo se acerca o se aleja de la normal.',dispersion:'Compara la luz blanca y la luz de un solo color en la pantalla.'}[t]);update();resize();}
+host.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{if(!locked.has('tab')){selectTab(b.dataset.tab);emit('usuario','tab');}});host.querySelectorAll('input,select').forEach(e=>e.addEventListener('input',()=>{if(e.id==='giro'&&tab!=='dispersion')$('inc').value=clamp(+$('inc').value+lastRot-(+$('giro').value),-75,75);update();emit('usuario',e.id);}));
 function setCamera(c){camera=c;$('zoomTools').hidden=c!==top;orbit.enabled=c===persp;$('persp').setAttribute('aria-pressed',String(c===persp));$('top').setAttribute('aria-pressed',String(c===top));render();}
-$('top').onclick=()=>setCamera(top);$('persp').onclick=()=>setCamera(persp);orbit.addEventListener('change',render);
+$('top').onclick=()=>{setCamera(top);emit('usuario','camera')};$('persp').onclick=()=>{if(!forcedMeasure){setCamera(persp);emit('usuario','camera')}};orbit.addEventListener('change',render);
 function zoomTop(f){if(camera!==top)return;topZoom=clamp(topZoom*f,1,2.4);top.zoom=topZoom;top.updateProjectionMatrix();render();}
 $('zoomIn').onclick=()=>zoomTop(1.25);$('zoomOut').onclick=()=>zoomTop(.8);
 renderer.domElement.addEventListener('wheel',e=>{if(camera===top){e.preventDefault();zoomTop(Math.exp(-e.deltaY*.0015));}},{passive:false});
 
-$('reset').onclick=()=>{$('m1').value=1;$('m2').value=1.33;$('surf').value='espejo';$('luz').value='blanca';$('mont').value='interfaz';$('medir').checked=false;selectTab(tab)};
+$('reset').onclick=()=>{if(locked.size||forcedMeasure)return;removeUnknown();$('m1').value=1;$('m2').value=1.33;$('surf').value='espejo';$('luz').value='blanca';$('mont').value='interfaz';$('medir').checked=false;selectTab(tab);emit('usuario','reset')};
 const caster=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0),-H);
 function cast(e){let bb=renderer.domElement.getBoundingClientRect();caster.setFromCamera(new T.Vector2((e.clientX-bb.left)/bb.width*2-1,1-(e.clientY-bb.top)/bb.height*2),camera);}
-function changeDrag(e){cast(e);let v=new T.Vector3();if(!caster.ray.intersectPlane(plane,v))return;let a=O.anguloDe([v.x,-v.z]),rot=+$('giro').value,semi=tab==='refraccion'&&$('mont').value==='semicilindro';if(drag.kind==='laser'){$('inc').value=clamp(signed(a-(tab==='dispersion'?180:rot+(semi?270:90))),-75,75);}else if(drag.kind==='surface'){$('giro').value=clamp(drag.rot+signed(a-drag.a),-35,35);if(tab!=='dispersion')$('inc').value=clamp(+$('inc').value+lastRot-(+$('giro').value),-75,75);}update();}
-renderer.domElement.addEventListener('pointerdown',e=>{cast(e);let hit=[];for(let k of picks){let h=caster.intersectObject(k.o,true)[0];if(h)hit.push({kind:k.kind,dist:h.distance,handle:k.handle});}hit.sort((a,b)=>(Number(!!b.handle)-Number(!!a.handle))||a.dist-b.dist);if(!hit.length)return;let kind=hit[0].kind;if(kind==='medium1'||kind==='medium2'){drag={kind,x:e.clientX,y:e.clientY};orbit.enabled=false;}else{let v=new T.Vector3();caster.ray.intersectPlane(plane,v);drag={kind,rot:+$('giro').value,a:O.anguloDe([v.x,-v.z])};orbit.enabled=false;}e.stopImmediatePropagation();renderer.domElement.setPointerCapture(e.pointerId);},true);
-renderer.domElement.addEventListener('pointermove',e=>{if(drag&&['laser','surface'].includes(drag.kind))changeDrag(e);});function release(e){if(drag&&drag.kind.startsWith('medium')&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<9){let s=$(drag.kind==='medium1'?'m1':'m2');s.selectedIndex=(s.selectedIndex+1)%s.options.length;update();}drag=null;orbit.enabled=camera===persp;}renderer.domElement.addEventListener('pointerup',release);renderer.domElement.addEventListener('pointercancel',()=>{drag=null;orbit.enabled=camera===persp});
-new ResizeObserver(resize).observe(view);update();resize();
-window.__propiedadesMaqueta={getState:()=>({tab,inc:+$('inc').value,giro:+$('giro').value,medir:$('medir').checked}),getTramos:()=>current,getArcs:()=>arcs.map(a=>({...a})),getZoom:()=>topZoom,getPanelSpots:()=>panelSpots.map(s=>({...s})),getPrismPlan:()=>JSON.parse(JSON.stringify(prismPlan)),getScreenPositions:()=>{const r=renderer.domElement.getBoundingClientRect(),toClient=(a,h)=>{const [x,y]=project(a,h);return{x:x+r.left,y:y+r.top};};let d=unit(mul(source,-1));return{center:toClient([0,0],.18),laser:toClient(add(source,mul(d,-.56)),H),surface:toClient(mul(angle(+$('giro').value+(tab==='dispersion'?90:0)),tab==='dispersion'?1.92:3.12),grabHeight())};}};
+function changeDrag(e){cast(e);let v=new T.Vector3();if(!caster.ray.intersectPlane(plane,v))return;let a=O.anguloDe([v.x,-v.z]),rot=+$('giro').value,semi=tab==='refraccion'&&$('mont').value==='semicilindro';if(drag.kind==='laser'){if(locked.has('inc'))return;$('inc').value=clamp(signed(a-(tab==='dispersion'?180:rot+(semi?270:90))),-75,75);}else if(drag.kind==='surface'){if(locked.has('giro'))return;$('giro').value=clamp(drag.rot+signed(a-drag.a),-35,35);if(tab!=='dispersion')$('inc').value=clamp(+$('inc').value+lastRot-(+$('giro').value),-75,75);}update();emit('usuario',drag.kind==='laser'?'inc':'giro');}
+renderer.domElement.addEventListener('pointerdown',e=>{cast(e);let hit=[];for(let k of picks){let h=caster.intersectObject(k.o,true)[0];if(h)hit.push({kind:k.kind,dist:h.distance,handle:k.handle});}hit.sort((a,b)=>(Number(!!b.handle)-Number(!!a.handle))||a.dist-b.dist);if(!hit.length)return;let kind=hit[0].kind;if(locked.has(({laser:'inc',surface:'giro',medium1:'m1',medium2:'m2'})[kind]))return;if(kind==='medium1'||kind==='medium2'){drag={kind,x:e.clientX,y:e.clientY};orbit.enabled=false;}else{let v=new T.Vector3();caster.ray.intersectPlane(plane,v);drag={kind,rot:+$('giro').value,a:O.anguloDe([v.x,-v.z])};orbit.enabled=false;}e.stopImmediatePropagation();renderer.domElement.setPointerCapture(e.pointerId);},true);
+renderer.domElement.addEventListener('pointermove',e=>{if(drag&&['laser','surface'].includes(drag.kind))changeDrag(e);});function release(e){if(drag&&drag.kind.startsWith('medium')&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<9){let s=$(drag.kind==='medium1'?'m1':'m2');s.selectedIndex=(s.selectedIndex+1)%s.options.length;update();emit('usuario',s.id);}drag=null;orbit.enabled=camera===persp;}renderer.domElement.addEventListener('pointerup',release);renderer.domElement.addEventListener('pointercancel',()=>{drag=null;orbit.enabled=camera===persp});
+const observer=new ResizeObserver(resize);observer.observe(view);update();resize();
+function removeUnknown(){host.querySelectorAll('option[data-unknown]').forEach(x=>x.remove());}
+function getState(){return {tab,inc:+$('inc').value,giro:+$('giro').value,medir:$('medir').checked,camera:camera===top?'medir':'perspectiva',surf:$('surf').value,mont:$('mont').value,m1:+$('m1').value,m2:+$('m2').value,luz:$('luz').value,unknown:!!$('m2').selectedOptions[0]?.dataset.unknown};}
+function getMetrics(){const s=getState(),cs=O.angulosMedibles(current),p=s.tab==='refraccion'&&s.mont==='semicilindro'?cs.find(c=>norm(c.punto)<.01):cs[0];return {theta1:p?.theta_i??null,thetaR:p?.theta_r??null,theta2:p?.theta_t??null,total:!!p?.total};}
+function emit(origen,control){let e={origen,control,estado:getState(),metricas:getMetrics()};for(const fn of listeners)fn(e);}
+function setState(s={}){
+ if(s.tab)selectTab(s.tab);
+ if(s.unknown===false)removeUnknown();
+ if(s.unknown===true&&s.m2!=null){removeUnknown();let opt=new Option('Medio desconocido',String(s.m2));opt.dataset.unknown='1';$('m2').add(opt);}
+ for(const key of ['inc','giro','surf','mont','m1','m2','luz'])if(s[key]!=null)$(key).value=String(s[key]);
+ if(s.medir!=null)$('medir').checked=!!s.medir;
+ if(s.camera)setCamera(s.camera==='medir'?top:persp);
+ update();emit('api','estado');
+}
+function configurar({bloquear=[],medicion=false}={}){
+ locked=new Set(bloquear);forcedMeasure=medicion;
+ for(const id of ['inc','giro','surf','mont','m1','m2','luz'])$(id).disabled=locked.has(id);
+ host.querySelectorAll('[data-tab]').forEach(b=>b.disabled=locked.has('tab'));
+ $('medir').disabled=forcedMeasure;$('persp').disabled=forcedMeasure;$('reset').disabled=locked.size>0||forcedMeasure;
+ if(forcedMeasure){$('medir').checked=true;setCamera(top);}
+ update();
+}
+const ctl={getState,getMetrics,setState,configurar,on:(e,fn)=>{if(e==='change')listeners.add(fn)},off:(e,fn)=>listeners.delete(fn),listo:()=>Promise.resolve(),desmontar:()=>{observer.disconnect();listeners.clear();orbit.dispose();dispose();scene.traverse(o=>{o.geometry?.dispose();if(o.material){o.material.map?.dispose();o.material.dispose();}});env.dispose();backTex.dispose();renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();}, getTramos:()=>current,getArcs:()=>arcs.map(a=>({...a})),getZoom:()=>topZoom,getPanelSpots:()=>panelSpots.map(s=>({...s})),getPrismPlan:()=>JSON.parse(JSON.stringify(prismPlan)),getScreenPositions:()=>{const r=renderer.domElement.getBoundingClientRect(),toClient=(a,h)=>{const [x,y]=project(a,h);return{x:x+r.left,y:y+r.top};};let d=unit(mul(source,-1));return{center:toClient([0,0],.18),laser:toClient(add(source,mul(d,-.56)),H),surface:toClient(mul(angle(+$('giro').value+(tab==='dispersion'?90:0)),tab==='dispersion'?1.92:3.12),grabHeight())};}};return ctl;
+}
