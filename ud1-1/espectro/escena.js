@@ -1,8 +1,8 @@
-// MTA LAB · 1.1 · Espectro · MAQUETA de la escena 3D: banco óptico con fuente, rendija, celda, prisma y detector.
+// MTA LAB · 1.1 · Espectro · escena 3D: banco óptico con fuente, rendija, celda, prisma y detector.
 // Fotones como paquetes de onda (cuadriláteros orientados según su velocidad), todos en una sola malla dinámica.
-import * as T from '../../../ud2-2/comun3d/vendor/three-mtalab.js';
-import * as L from '../../comun/luz.js';
-import * as D from './datos.js';
+import * as T from '../../ud2-2/comun3d/vendor/three-mtalab.js';
+import * as L from '../comun/luz.js';
+import * as D from './fisica.js';
 
 const lin = l => { const [r, g, b] = L.colorLambda(l * 1e-9).rgb.map(c => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4); return [r, g, b] };
 const rgb = l => L.colorLambda(l * 1e-9).rgb;
@@ -206,7 +206,7 @@ class Foton {
 
 // ---------- montaje de la escena ----------
 export function crearEscena(host, estado, alDetectar) {
-  const renderer = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  const renderer = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: !!window.__capturas });
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, matchMedia('(max-width:700px)').matches ? 1.5 : 1.75));
   renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.2; renderer.outputColorSpace = T.SRGBColorSpace;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap;

@@ -1,5 +1,5 @@
-// MTA LAB · 1.1 · Espectro · MAQUETA: datos físicos (sin DOM). Pasarán a fisica.js con pruebas si se aprueba.
-// λ en nm (en el aire). Fuentes en docs/diseno-espectro-1.1.md.
+// MTA LAB · 1.1 · Espectro · física (sin DOM). λ en nm, en el aire.
+// Datos y fuentes de cada valor: docs/diseno-espectro-1.1.md. Pruebas: pruebas/fisica.test.mjs.
 
 // Líneas visibles de cada gas [λ, intensidad relativa de emisión, profundidad orientativa de absorción].
 // Hidrógeno: HyperPhysics. Sodio: NIST/HyperPhysics (D2, D1). Mercurio: NIST (577/579 orientativas).
