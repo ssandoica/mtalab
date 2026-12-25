@@ -85,7 +85,7 @@ export function montar(host) {
     $('fuente').value = estado.fuente; $('fuenteB').value = estado.fuenteB; $('fraun').checked = estado.fraun;
     const fA = D.FUENTES[estado.fuente], fB = D.FUENTES[estado.fuenteB];
     $('ficha').innerHTML = `<span class="tipo">${fA.tipo}</span><br>${fA.nota}${fA.simple ? '<br><span class="simple">MODELO SIMPLIFICADO</span>' : ''}` + (fB ? `<hr style="border:0;border-top:1px solid #2c3548;margin:8px 0"><span class="tipo" style="color:${ACC_B}">${fB.nombre} · ${fB.tipo}</span><br>${fB.nota}${fB.simple ? '<br><span class="simple">MODELO SIMPLIFICADO</span>' : ''}` : '');
-    $('comparar').hidden = fu; $('realce').parentElement.hidden = !['emision', 'absorcion'].includes(p); $('comparar').disabled = !D.GASES[estado.gasEm].absorbe && em; $('comparar').setAttribute('aria-pressed', estado.comparar && !fu);
+    $('comparar').hidden = !(em || ab); $('realce').parentElement.hidden = !['emision', 'absorcion'].includes(p); $('comparar').disabled = !D.GASES[estado.gasEm].absorbe && em; $('comparar').setAttribute('aria-pressed', estado.comparar && !fu);
     $('resTxt').textContent = fu ? D.FUENTES[estado.fuente].nombre + (fB ? ' frente a ' + fB.nombre : '') : { continuo: 'bombilla incandescente', emision: D.GASES[estado.gas].nombre.toLowerCase() + ' caliente', absorcion: 'luz blanca a través de ' + D.GASES[estado.gas].nombre.toLowerCase() }[p];
     $('lupaTxt').textContent = { continuo: 'Filamento caliente', emision: 'Interior del tubo de ' + D.GASES[estado.gas].nombre.toLowerCase(), absorcion: 'Interior de la celda de ' + D.GASES[estado.gas].nombre.toLowerCase() }[p] || '';
     lupa.reiniciar();
