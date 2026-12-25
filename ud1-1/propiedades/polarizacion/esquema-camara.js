@@ -1,5 +1,6 @@
 // MTA LAB · Polarización · esquema de reflexión y filtro.
 // Coordenadas lógicas, no dota a las fotografías de un ángulo de incidencia inventado.
+import { snell, MEDIOS } from '../optica.js';
 export const ANCHO = 420, ALTO = 310;
 const rad = a => a * Math.PI / 180;
 const limitar = a => Math.max(0, Math.min(75, a));
@@ -8,7 +9,14 @@ export function geometriaCamara(medio, theta, w=ANCHO, h=ALTO) {
   const normal = cristal ? [1,0] : [0,-1], tangente = cristal ? [0,1] : [1,0];
   const radio = cristal ? Math.min(w*.53,h*.34) : Math.min(w*.32,h*.48);
   const a = rad(limitar(theta)), punto = (t,n) => [p[0]+t*tangente[0]+n*normal[0],p[1]+t*tangente[1]+n*normal[1]];
-  return { p,normal,tangente,radio,punto,camara:punto(radio*Math.sin(a),radio*Math.cos(a)),incidente:punto(-radio*Math.sin(a),radio*Math.cos(a)) };
+  // Rayo refractado (ley de Snell desde el aire): entra en el medio al otro lado de la normal.
+  const n = MEDIOS[cristal ? 'vidrio' : 'agua'].n, t2 = snell(1, n, limitar(theta)).theta2, b = rad(t2);
+  const fondo = cristal ? p[0] - 14 : h - 30 - p[1];           // espacio dentro del medio
+  const largoT = Math.min(radio * .95, fondo / Math.max(.25, Math.cos(b)));
+  return { p,normal,tangente,radio,punto,n,thetaT:t2,
+    camara:punto(radio*Math.sin(a),radio*Math.cos(a)),incidente:punto(-radio*Math.sin(a),radio*Math.cos(a)),
+    refractado:punto(largoT*Math.sin(b),-largoT*Math.cos(b)),
+    anguloReflejadoRefractado:180-limitar(theta)-t2 };
 }
 export function anguloDesdePunto(medio, x, y, w=ANCHO, h=ALTO) {
   const {p,normal,tangente}=geometriaCamara(medio,0,w,h), dx=x-p[0],dy=y-p[1];
@@ -32,12 +40,12 @@ function camara(g,p,objetivo,conFiltro) {
   g.fillStyle='#8198a5';g.fillRect(-21,-17,9,3);g.restore();
 }
 export function dibujarEsquema(g,c,w=ANCHO,h=ALTO) {
-  const {p,normal,tangente,radio,punto,camara:cam,incidente:inc}=geometriaCamara(c.medio,c.theta,w,h);
+  const {p,normal,tangente,radio,punto,camara:cam,incidente:inc,refractado:ref,thetaT,anguloReflejadoRefractado:entre}=geometriaCamara(c.medio,c.theta,w,h);
   const cristal=c.medio==='vidrio';
   g.clearRect(0,0,w,h);
   const bg=g.createLinearGradient(0,0,w,h);bg.addColorStop(0,'#162a3a');bg.addColorStop(1,'#07101a');g.fillStyle=bg;g.fillRect(0,0,w,h);
   texto(g,'Geometría del reflejo',13,17,'#e1edf6','left',14);
-  texto(g,'● Incidente',w-106,17,'#ffcb77','right',11);texto(g,'● Reflejado',w-12,17,'#4ce0eb','right',11);
+  texto(g,'● Incidente',w-196,17,'#ffcb77','right',11);texto(g,'● Reflejado',w-104,17,'#4ce0eb','right',11);texto(g,'● Refractado',w-12,17,'#b7f59a','right',11);
   // Superficie y medio, dibujados detrás de la interfaz.
   g.save();g.beginPath();if(cristal)g.rect(0,31,p[0],h-64);else g.rect(12,p[1],w-24,h-p[1]-27);g.clip();
   const medio=g.createLinearGradient(...p,...punto(0,-95));medio.addColorStop(0,cristal?'#5ea69e':'#4182a7');medio.addColorStop(1,cristal?'#264441':'#163245');g.fillStyle=medio;g.fillRect(0,0,w,h);
@@ -55,11 +63,23 @@ export function dibujarEsquema(g,c,w=ANCHO,h=ALTO) {
   const oro='#ffcb77', celeste='#4ce0eb';
   if(c.theta<=1){flecha(g,inc,p,oro);linea(g,p,cam,celeste,1.3,[3,6]);}
   else {flecha(g,inc,p,oro);flecha(g,p,cam,celeste);}
+  // Rayo refractado y ángulo entre reflejado y refractado (90° en el ángulo de Brewster).
+  const verde='#b7f59a'; flecha(g,p,ref,verde);
+  const dirR=Math.atan2(cam[1]-p[1],cam[0]-p[0]),dirT=Math.atan2(ref[1]-p[1],ref[0]-p[0]),brewster=Math.abs(entre-90)<0.75;
+  if(c.theta>0.25){
+    const rr=Math.min(30,radio*.24);
+    if(brewster){const u=[Math.cos(dirR),Math.sin(dirR)],v=[Math.cos(dirT),Math.sin(dirT)],k=rr*.62;
+      g.strokeStyle='#ffffff';g.lineWidth=2;g.beginPath();g.moveTo(p[0]+u[0]*k,p[1]+u[1]*k);g.lineTo(p[0]+(u[0]+v[0])*k,p[1]+(u[1]+v[1])*k);g.lineTo(p[0]+v[0]*k,p[1]+v[1]*k);g.stroke()}
+    else{let d=dirT-dirR;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;g.strokeStyle='#d7e3ea88';g.lineWidth=1.4;g.beginPath();g.arc(...p,rr,dirR,dirR+d,d<0);g.stroke()}
+    const mid=dirR+(((dirT-dirR+3*Math.PI)%(2*Math.PI))-Math.PI)/2,lx=p[0]+Math.cos(mid)*(rr+20),ly=p[1]+Math.sin(mid)*(rr+20);
+    texto(g,Math.round(entre)+'°',lx,ly,brewster?'#ffffff':'#c8d6df','center',brewster?15:12);
+    { const q=[p[0]+.62*(ref[0]-p[0])+16*tangente[0],p[1]+.62*(ref[1]-p[1])+16*tangente[1]]; texto(g,'θ₂ '+String(Math.round(thetaT*10)/10).replace('.',',')+'°',q[0],q[1],verde,'left',12) }
+  }
   const arcR=Math.min(43,radio*.35);g.strokeStyle=celeste;g.lineWidth=2;g.beginPath();g.arc(...p,arcR,base,base+rad(c.theta));g.stroke();
   const t=rad(c.theta/2),at=punto((arcR+17)*Math.sin(t),(arcR+17)*Math.cos(t));
   texto(g,String(c.theta).replace('.',',')+'°',at[0]+(cristal?0:c.theta<=8?26:8),at[1]+(cristal?(c.theta<=8?20:8):0),celeste,'center',14);
   g.fillStyle='#e3f6ff';g.beginPath();g.arc(...p,3.5,0,Math.PI*2);g.fill();
   camara(g,cam,p,c.conFiltro);
   g.fillStyle='#07121c';g.fillRect(0,h-27,w,27);
-  texto(g,c.theta<=1?'De frente: incidencia y reflejo coinciden.':'Arrastra la cámara para cambiar el ángulo.',w/2,h-13,'#d1e4ee','center',12);
+  texto(g,c.theta<=1?'De frente: incidencia y reflejo coinciden.':brewster?'Reflejado y refractado forman 90°: ángulo de Brewster.':'Arrastra la cámara para cambiar el ángulo.',w/2,h-13,brewster&&c.theta>1?'#ffffff':'#d1e4ee','center',12);
 }
