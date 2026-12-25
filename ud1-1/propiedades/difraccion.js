@@ -173,3 +173,47 @@ export function imagenPared(abertura, ancho = 512, alto = 256, semi = 75) {
   else { const fila = new Float32Array(ancho); for (let i = 0; i < ancho; i++) fila[i] = f((i + .5 - ancho / 2) * mmPorPx); for (let j = 0; j < alto; j++) out.set(fila, j * ancho) }
   return out;
 }
+
+// ---------- interferencia de dos rendijas: punto de prueba ----------
+// Mismo modelo que dobleRendija (Fraunhofer, sen θ = x / √(x² + L²)): las dos ondas llegan con la misma
+// amplitud (la de una rendija, √envolvente) y desfasadas por la diferencia de camino Δ = d · sen θ.
+// Devuelve la diferencia de camino en µm y en λ, el desfase, las amplitudes y la clasificación del punto.
+export const TOLERANCIA_SONDA = Object.freeze({ interferencia: 0.15, difraccion: 0.06 });
+export function puntoPrueba({ a = 20, d = 100, lambda = 550, L = 1 } = {}, x) {
+  pos(a, 'anchura'); pos(d, 'separación'); pos(lambda, 'λ'); pos(L, 'L'); num(x, 'x');
+  const s = (x * 1e-3) / Math.hypot(x * 1e-3, L), lam = lambda * 1e-3;            // λ en µm
+  const diferencia = d * s, enLambdas = diferencia / lam, fase = 2 * Math.PI * enLambdas;
+  const b = Math.PI * a * s / lam, envolvente = b === 0 ? 1 : (Math.sin(b) / b) ** 2;
+  const amplitud = Math.sqrt(envolvente), suma = 2 * amplitud * Math.cos(fase / 2);   // amplitud resultante (con signo)
+  const intensidad = envolvente * Math.cos(fase / 2) ** 2;                         // = dobleRendija().intensidad(x)
+  // Distancia al orden entero/semientero más próximo.
+  const m = Math.round(enLambdas), dCons = Math.abs(enLambdas - m), dDest = Math.abs(enLambdas - (Math.floor(enLambdas) + 0.5));
+  const ordenDif = a * s / lam, nDif = Math.round(ordenDif), dDif = nDif === 0 ? Infinity : Math.abs(ordenDif - nDif);
+  const minimoDifraccion = dDif <= TOLERANCIA_SONDA.difraccion;
+  const minimoInterferencia = !minimoDifraccion && dDest <= TOLERANCIA_SONDA.interferencia;
+  const tipo = minimoDifraccion ? 'difraccion' : dCons <= TOLERANCIA_SONDA.interferencia ? 'constructiva' : dDest <= TOLERANCIA_SONDA.interferencia ? 'destructiva' : 'intermedia';
+  return { x, diferencia, enLambdas, fase, faseReducida: ((fase % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI), amplitud, suma, intensidad, envolvente,
+    tipo, minimoInterferencia, minimoDifraccion, ordenConstructivo: m, ordenDifraccion: nDif };
+}
+// Muestras de las dos ondas que llegan al punto y de su suma, a lo largo de `periodos` periodos (para el recuadro de fases).
+// t = 0 es arbitrario; la onda 1 es la de la rendija más lejana (llega retrasada) y la 2 la de la más próxima.
+export function ondasEnPunto(p, { muestras = 96, periodos = 2 } = {}) {
+  const u = new Float64Array(muestras), o1 = new Float64Array(muestras), o2 = new Float64Array(muestras), suma = new Float64Array(muestras);
+  for (let i = 0; i < muestras; i++) { const w = 2 * Math.PI * periodos * i / (muestras - 1); u[i] = w; o1[i] = p.amplitud * Math.sin(w - p.fase / 2); o2[i] = p.amplitud * Math.sin(w + p.fase / 2); suma[i] = o1[i] + o2[i] }
+  return { u, onda1: o1, onda2: o2, suma };
+}
+// Posiciones en la pared (mm, x ≥ 0; el patrón es simétrico) de los mínimos de cada tipo dentro de ±semi.
+export function minimosPared({ a = 20, d = 100, lambda = 550, L = 1 } = {}, semi = 75) {
+  const lam = lambda * 1e-3, aX = s => s < 1 ? L * Math.tan(Math.asin(s)) * 1e3 : Infinity;
+  const difraccion = [], interferencia = [];
+  for (let n = 1; ; n++) { const x = aX(n * lam / a); if (!(x <= semi)) break; difraccion.push(x) }
+  for (let m = 0; ; m++) { const x = aX((m + 0.5) * lam / d); if (!(x <= semi)) break; interferencia.push(x) }
+  return { difraccion, interferencia };
+}
+// Cubeta de ondas (dibujo, unidades de píxel): diferencia de camino desde los centros de las dos aberturas al punto (x > 0 detrás de la pared).
+export function diferenciaCaminoCubeta(aberturas, lambdaPx, punto) {
+  if (!Array.isArray(aberturas) || aberturas.length !== 2) throw new RangeError('hacen falta dos aberturas'); pos(lambdaPx, 'λ'); num(punto?.x, 'x'); num(punto?.y, 'y');
+  const r = aberturas.map(ab => Math.hypot(punto.x, punto.y - ab.centro)), diferencia = r[0] - r[1], enLambdas = diferencia / lambdaPx;
+  const m = Math.round(enLambdas), dCons = Math.abs(enLambdas - m), dDest = Math.abs(enLambdas - (Math.floor(enLambdas) + 0.5));
+  return { r1: r[0], r2: r[1], diferencia, enLambdas, fase: 2 * Math.PI * enLambdas, tipo: dCons <= TOLERANCIA_SONDA.interferencia ? 'constructiva' : dDest <= TOLERANCIA_SONDA.interferencia ? 'destructiva' : 'intermedia' };
+}

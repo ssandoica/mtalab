@@ -8,15 +8,17 @@ export const MONTAJES = Object.freeze(['ondas', 'fotones']);
 export const ESTADO_INICIAL = Object.freeze({
   montaje: 'ondas', pausa: false,
   rendija: Object.freeze({ abertura: 'una', a: 60, d: 150, D: 60, lambda: 550, huygens: false }),
+  sonda: Object.freeze({ x: 0 }),
 });
+// sonda.x: posición del punto de prueba en la pared (mm, de −PANTALLA a +PANTALLA). Solo se usa con dos rendijas.
 // abertura: 'una' | 'dos' (rendijas verticales → franjas verticales) | 'circular' (agujero → anillos de Airy).
 // a: anchura de cada rendija (µm); d: separación entre centros (µm); D: diámetro del agujero (µm); lambda (nm).
 export const ABERTURAS = Object.freeze(['una', 'dos', 'circular']);
-export const RANGOS = Object.freeze({ 'rendija.a': [10, 150, 1], 'rendija.d': [60, 400, 5], 'rendija.D': [20, 200, 1], 'rendija.lambda': [400, 700, 5] });
+export const RANGOS = Object.freeze({ 'rendija.a': [10, 150, 1], 'rendija.d': [60, 400, 5], 'rendija.D': [20, 200, 1], 'rendija.lambda': [400, 700, 5], 'sonda.x': [-75, 75, 0.05] });
 // Pantalla fija para comparar: ±PANTALLA mm a L = 1 m. Con a ≥ 10 µm y λ ≤ 700 nm, el primer mínimo cae a ≤ 70,2 mm,
 // y con un agujero de D ≥ 20 µm el primer anillo oscuro cae a ≤ 42,8 mm: la mancha central nunca se recorta.
 export const L = 1, PANTALLA = 75;
-const copia = e => ({ montaje: e.montaje, pausa: e.pausa, rendija: { ...e.rendija } });
+const copia = e => ({ montaje: e.montaje, pausa: e.pausa, rendija: { ...e.rendija }, sonda: { ...(e.sonda || ESTADO_INICIAL.sonda) } });
 const leer = (e, c) => { const [g, k] = c.split('.'); return k ? e[g][k] : e[g] };
 const escribir = (e, c, v) => { const [g, k] = c.split('.'); if (k) e[g][k] = v; else e[g] = v };
 
@@ -26,7 +28,7 @@ export function valorValido(control, v) {
   if (control === 'rendija.abertura') { if (!ABERTURAS.includes(v)) throw new RangeError('abertura: ' + ABERTURAS.join(', ')); return v }
   const r = RANGOS[control]; if (!r) throw new RangeError('Control desconocido: ' + control);
   const x = Number(v); if (!Number.isFinite(x)) throw new RangeError(control + ': número');
-  return Math.min(r[1], Math.max(r[0], Math.round(x / r[2]) * r[2]));
+  return Math.min(r[1], Math.max(r[0], +(Math.round(x / r[2]) * r[2]).toFixed(6)));
 }
 // Corrige la combinación: con dos rendijas, la separación es al menos la anchura más 20 µm.
 function coherente(e) { if (e.rendija.abertura === 'dos' && e.rendija.d < e.rendija.a + 20) e.rendija.d = Math.min(RANGOS['rendija.d'][1], Math.ceil((e.rendija.a + 20) / 5) * 5); return e }
@@ -48,7 +50,10 @@ export function calcular(e) {
   else patron = { ...una, envolvente: una.intensidad, interfranja: null };
   // Para la pared en 3D: D.imagenPared(fisica.abertura, ancho, alto, fisica.pantalla) → intensidades 0–1 en luz lineal.
   const abertura = { tipo: r.abertura, a: r.a, d: r.d, D: r.D, lambda: r.lambda, L };
-  return { patron, unaRendija: una, abertura, pantalla: PANTALLA, cubeta: cubeta(r) };
+  // Punto de prueba (interferencia): solo con dos rendijas. minimos: posiciones (mm, x ≥ 0) de cada tipo de mínimo.
+  const xs = e.sonda?.x ?? 0, sonda = r.abertura === 'dos' ? D.puntoPrueba({ a: r.a, d: r.d, lambda: r.lambda, L }, xs) : null;
+  const minimos = r.abertura === 'dos' ? D.minimosPared({ a: r.a, d: r.d, lambda: r.lambda, L }, PANTALLA) : null;
+  return { patron, unaRendija: una, abertura, pantalla: PANTALLA, cubeta: cubeta(r), sonda, minimos };
 }
 
 const PLANTILLA = `

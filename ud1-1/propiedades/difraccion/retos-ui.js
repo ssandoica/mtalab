@@ -9,6 +9,8 @@ const TEXTOS = {
  dos:{instruccion:'Abre una segunda rendija. Observa los frentes de onda y vuelve a mirar la pared.',referencia:'Busca varias franjas claras separadas por franjas oscuras.',exito:'Las ondas de ambas rendijas se suman en unas zonas y se anulan en otras. Aparecen franjas de interferencia.'},
  separar:{instruccion:'Acerca las dos rendijas hasta aumentar la distancia entre franjas al menos 1,5 veces.',referencia:'No cambies la anchura de las rendijas; compara el patrón con el inicial.',exito:'Al acercar las rendijas, las franjas de interferencia se separan.'},
  agujero:{instruccion:'Cambia a un agujero circular. Hazlo más pequeño hasta que el disco central sea 1,5 veces mayor que con el diámetro inicial.',referencia:'Usa la vista Pared para observar el disco brillante y los anillos que lo rodean.',exito:'El agujero circular produce un disco y anillos. Al estrecharlo se ensancha el disco central.'},
+ // Provisional (Claude): vocabulario pendiente de los apuntes de Sergio.
+ oscuro:{instruccion:'Mueve el punto de prueba por la pared hasta una franja oscura donde las ondas de las dos rendijas se anulen.',referencia:'No todas las zonas oscuras son iguales: en algunas no llega luz de ninguna rendija.',exito:'En las franjas oscuras, las ondas de las dos rendijas llegan desfasadas media longitud de onda y se anulan.'},
  fotones:{instruccion:'Deja que lleguen al menos 2000 fotones. Fíjate en cómo aparece el patrón.',referencia:'Puedes activar «Comparar con onda» para observar la misma distribución en las dos pantallas.',exito:'Cada detección parece aleatoria, pero muchas juntas reproducen las franjas del patrón ondulatorio.'}
 };
 const titulo=r=>r.id==='color'?'Cambiar la longitud de onda':r.titulo;

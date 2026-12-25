@@ -50,12 +50,12 @@ ok(estadoVista('3d','ondas','pared',false,false).desactivado,'sin WebGL se conse
 // Pruebas del controlador de práctica con la API real de estado/física y contador.
 let estado=e(),listeners=new Set(),bloqueo=[],fotones=0;
 const ctl={getState:()=>structuredClone(estado),getFisica:()=>calcular(estado),configurar:({bloquear})=>bloqueo=bloquear,
- setState(p){estado={...estado,...p,rendija:{...estado.rendija,...p.rendija}};emit('api')},on:(x,f)=>listeners.add(f),off:(x,f)=>listeners.delete(f),contarFotones:()=>fotones,reiniciarFotones:()=>fotones=0};
+ setState(p){estado={...estado,...p,rendija:{...estado.rendija,...p.rendija},sonda:{...(estado.sonda||{x:0}),...p.sonda}};emit('api')},on:(x,f)=>listeners.add(f),off:(x,f)=>listeners.delete(f),contarFotones:()=>fotones,reiniciarFotones:()=>fotones=0};
 function emit(origen){for(const f of listeners)f({origen,estado:ctl.getState()})}
 const ses=crearSesionRetos(ctl);
 const acciones={estrechar:{a:60},color:{lambda:650},dos:{abertura:'dos'},separar:{d:180},agujero:{abertura:'circular',D:70}};
-for(const r of RETOS){ses.iniciar(r.id);ok(!ses.comprobar().ok,'no aceptar sin acción');ok(bloqueo.includes('montaje'),'bloqueo');if(r.id==='fotones')fotones=2000;else{estado.rendija={...estado.rendija,...acciones[r.id]};emit('usuario')}ok(ses.comprobar().ok,r.id)}
-ok(ses.getState().completados.length===6,'6 retos');ses.libre();ok(!bloqueo.length,'libre');ses.desmontar();ok(!listeners.size,'limpieza');
+for(const r of RETOS){ses.iniciar(r.id);ok(!ses.comprobar().ok,'no aceptar sin acción');ok(bloqueo.includes('montaje'),'bloqueo');if(r.id==='fotones')fotones=2000;else if(r.id==='oscuro'){estado.sonda={x:2.95};emit('usuario')}else{estado.rendija={...estado.rendija,...acciones[r.id]};emit('usuario')}ok(ses.comprobar().ok,r.id)}
+ok(ses.getState().completados.length===RETOS.length,'todos los retos');ses.libre();ok(!bloqueo.length,'libre');ses.desmontar();ok(!listeners.size,'limpieza');
 // Puesta en escena del banco: el haz siempre es más ancho que la abertura y la rendija dibujada mide lo mismo que en el 3D.
 ok(Math.abs(ALTO_RENDIJA_UM-.14/ESCALA_ABERTURA_3D)<1e-9&&Math.abs(ALTO_RENDIJA_UM-350)<1e-6,'altura de la rendija coherente con el 3D');
 for(let a=10;a<=150;a+=10){ok(radioHazUm({abertura:'una',a})>a/2,'haz mayor que una rendija');for(let d=a+20;d<=400;d+=20)ok(radioHazUm({abertura:'dos',a,d})>d/2+a/2,'haz cubre las dos rendijas')}

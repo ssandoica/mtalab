@@ -31,5 +31,27 @@ for (const r of R.RETOS) ok(!/[0-9]+ *mm|µm|fórmula|calcula/i.test(r.titulo), 
   ok(r(150, 400) > 8 && r(150, 400) < 11, 'rendija máxima: unas 9 λ');
   for (let a = 10; a < 150; a += 10) ok(r(a, 550) < r(a + 10, 550), 'a/λ crece con a');
   const C = await import('../difraccion.js'), c = cubeta({ abertura: 'una', a: 10, lambda: 700 }); const h = C.campoHuygens({ aberturas: c.aberturas, lambda: c.lambdaPx, ancho: 120, alto: 80, x0: 20 }); ok(h.fuentes.length >= 1 && h.re.every(Number.isFinite), 'campo con rendija menor que λ'); }
+// Interferencia: punto de prueba coherente con la intensidad de la doble rendija.
+for (const [a, d, l] of [[40, 110, 650], [30, 150, 550], [60, 300, 450], [10, 400, 700]]) {
+  const dr = D.dobleRendija({ a, d, lambda: l, L });
+  for (let x = -75; x <= 75; x += 0.37) { const p = D.puntoPrueba({ a, d, lambda: l, L }, x); ok(Math.abs(p.intensidad - dr.intensidad(x)) < 1e-12 && Math.abs(p.suma ** 2 / 4 - p.intensidad) < 1e-12, 'intensidad sonda ' + x) }
+  const M = D.minimosPared({ a, d, lambda: l, L }, PANTALLA);
+  for (const x of M.difraccion) { const p = D.puntoPrueba({ a, d, lambda: l, L }, x); ok(p.minimoDifraccion && p.tipo === 'difraccion' && !p.minimoInterferencia && p.envolvente < 1e-20, 'mínimo de difracción ' + x) }
+  for (const x of M.interferencia) { const p = D.puntoPrueba({ a, d, lambda: l, L }, x); ok(p.intensidad < 1e-20 && Math.abs(p.enLambdas % 1 - 0.5) < 1e-9 && (p.minimoInterferencia || p.minimoDifraccion), 'mínimo de interferencia ' + x) }
+  for (let m = 0; m < 4; m++) { const s = m * l * 1e-3 / d; if (s >= 1) break; const x = L * Math.tan(Math.asin(s)) * 1e3; if (x > PANTALLA) break; const p = D.puntoPrueba({ a, d, lambda: l, L }, x); ok(Math.abs(p.enLambdas - m) < 1e-9 && (p.tipo === 'constructiva' || p.tipo === 'difraccion'), 'orden ' + m) }
+}
+{ const p = D.puntoPrueba({ a: 40, d: 110, lambda: 650, L }, 2.954), w = D.ondasEnPunto(p); let mx = 0; for (const v of w.suma) mx = Math.max(mx, Math.abs(v)); ok(mx < 0.01 && Math.max(...w.onda1) > 0.9, 'ondas que se anulan');
+  const q = D.puntoPrueba({ a: 40, d: 110, lambda: 650, L }, 0), z = D.ondasEnPunto(q); ok(Math.abs(Math.max(...z.suma) - 2) < 1e-3, 'ondas que se suman');
+  const c = D.diferenciaCaminoCubeta([{ centro: -20, ancho: 4 }, { centro: 20, ancho: 4 }], 12, { x: 100, y: 0 }); ok(c.diferencia === 0 && c.tipo === 'constructiva', 'cubeta simétrica');
+  const c2 = D.diferenciaCaminoCubeta([{ centro: -20, ancho: 4 }, { centro: 20, ancho: 4 }], 12, { x: 100, y: 30 }); ok(c2.diferencia > 0 && Math.abs(c2.diferencia - (Math.hypot(100, 50) - Math.hypot(100, 10))) < 1e-12, 'cubeta: distancias');
+  rechaza(() => D.diferenciaCaminoCubeta([{ centro: 0, ancho: 4 }], 12, { x: 1, y: 0 })); rechaza(() => D.puntoPrueba({ a: 40, d: 110 }, NaN)); }
+ok(valorValido('sonda.x', 2.951) === 2.95 && valorValido('sonda.x', 99) === 75 && valorValido('sonda.x', -99) === -75, 'sonda.x');
+{ const f = calcular(copia(ESTADO_INICIAL)); ok(f.sonda === null && f.minimos === null, 'sin sonda con una rendija'); const e = copia(ESTADO_INICIAL); e.rendija.abertura = 'dos'; e.sonda.x = 3; ok(calcular(e).sonda.x === 3, 'sonda con dos rendijas') }
+// Reto 7: una franja oscura de interferencia, no un mínimo de difracción.
+{ const r = s => sesion('oscuro').mover('sonda.x', s).evaluar();
+  ok(!sesion('oscuro').evaluar().ok, 'oscuro: sin mover'); ok(!r(0).ok && /suman/.test(r(0).motivo), 'oscuro: franja clara');
+  const M = D.minimosPared({ a: 40, d: 110, lambda: 650, L }, PANTALLA);
+  for (const x of M.difraccion) { const v = r(+x.toFixed(2)); ok(!v.ok && /difracción/.test(v.motivo), 'oscuro: mínimo de difracción ' + x) }
+  for (const x of M.interferencia) { const p = D.puntoPrueba({ a: 40, d: 110, lambda: 650, L }, x); if (p.minimoDifraccion) continue; ok(r(Math.round(x * 20) / 20).ok && r(-Math.round(x * 20) / 20).ok, 'oscuro: mínimo de interferencia ' + x) }
+  ok(!r(1.5).ok, 'oscuro: entre franjas'); }
 console.log(`difracción · estado y retos: ${n} comprobaciones correctas`);
-

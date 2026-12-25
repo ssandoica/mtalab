@@ -74,3 +74,36 @@ Evento `change`: `{ origen, control, anterior, estado, fisica }`.
 
 `node ud1-1/propiedades/pruebas/difraccion.test.mjs` (210 702) y `difraccion-lab.test.mjs` (14 233). Chromium: navegación Polarización ↔ Difracción ↔ Reflexión con liberación de recursos, escritorio y móvil, sin errores.
 
+
+## Interferencia en la misma pestaña (contrato del punto de prueba)
+
+Pestaña única «Difracción e interferencia» (ruta `#propiedades/difraccion`, sin cambios). Sin montajes nuevos: banco 3D, Pared, Ondas y Fotones.
+Vocabulario visible para el alumno pendiente de los apuntes de Sergio (constructiva/destructiva, diferencia de camino, «fase»). Los nombres internos de abajo no se muestran.
+
+### Estado
+- `estado.sonda = { x }`: posición del punto de prueba en la pared, mm, de −75 a +75, paso 0,05 (`setState({ sonda: { x } })` o `api.emitir('sonda.x', x)`).
+- Solo tiene efecto con `rendija.abertura === 'dos'`.
+
+### Física (sin DOM), en `fisica` y en `difraccion.js`
+- `fisica.sonda` (null salvo con dos rendijas) = `puntoPrueba({a,d,lambda,L}, x)`:
+  - Diferencia de camino: `diferencia` (µm), `enLambdas` (en λ).
+  - Desfase: `fase` y `faseReducida` (rad).
+  - Amplitudes: `amplitud` (de cada onda, √envolvente), `suma` (amplitud resultante con signo), `intensidad` (= `patron.intensidad(x)`) y `envolvente` (una rendija).
+  - Clasificación: `tipo` ('constructiva' | 'destructiva' | 'intermedia' | 'difraccion'), `minimoInterferencia`, `minimoDifraccion`, `ordenConstructivo`, `ordenDifraccion`.
+  - Modelo: el de `dobleRendija` (Fraunhofer, sen θ = x/√(x²+L²)), Δ = d·sen θ. Tolerancias en `TOLERANCIA_SONDA`: ±0,15 λ (interferencia) y ±0,06 órdenes (difracción).
+- `ondasEnPunto(fisica.sonda, {muestras, periodos})` → `{ u, onda1, onda2, suma }`: las dos ondas que llegan y su suma, para el recuadro de fases (onda1 = rendija más lejana).
+- `fisica.minimos` = `minimosPared(...)` → `{ difraccion: [mm], interferencia: [mm] }`, x ≥ 0 (patrón simétrico). Sirve para marcar en la gráfica opcional o para que la sonda se ajuste a un mínimo cercano.
+- Cubeta: `diferenciaCaminoCubeta(aberturasEscaladas, lambdaPx, {x, y})` → `{ r1, r2, diferencia, enLambdas, fase, tipo }`, en las mismas unidades de dibujo que `campoHuygens` (pared en x = 0, y desde el eje). Usa las aberturas y la λ ya escaladas por `escalaCubeta`.
+
+### Reto 7 · `oscuro` («Donde las ondas se anulan»)
+- Inicio: dos rendijas, a = 40 µm, d = 110 µm, λ = 650 nm, sonda en 0. Bloquea montaje, abertura, a, d y λ. Se juega moviendo la sonda.
+- Válido si `fisica.sonda.minimoInterferencia`.
+- Si la sonda está en un mínimo de difracción (≈16,3 mm), se rechaza con un mensaje que lo distingue.
+- Franjas oscuras de interferencia a 2,95 / 8,86 / 14,8 / 20,7 mm… Tolerancia de ±0,9 mm, manejable con el dedo.
+- Textos del reto en `retos-ui.js`, provisionales hasta tener los apuntes.
+
+### Visualización (GPT)
+- Sonda arrastrable en Pared (y táctil), con lectura y recuadro de las dos ondas y su suma.
+- Gráfica de intensidad con envolvente, opcional.
+- Líneas nodales en Ondas, activables.
+- Escena 3D sin cambios de montaje.
