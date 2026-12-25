@@ -50,7 +50,7 @@ const leer = (e, control) => { const [g, k] = control.split('.'); return k ? e[g
 const escribir = (e, control, v) => { const [g, k] = control.split('.'); if (k) e[g][k] = v; else e[g] = v };
 
 const PLANTILLA = `
-<nav class="prop-tabs" aria-label="Experimento"><a class="prop-tab" href="#propiedades/reflexion">Reflexión</a><a class="prop-tab" href="#propiedades/refraccion">Refracción</a><a class="prop-tab" href="#propiedades/dispersion">Dispersión</a><button type="button" aria-pressed="true" aria-current="page">Polarización</button><a class="prop-tab" href="#propiedades/difraccion">Difracción</a></nav>
+<nav class="prop-tabs" aria-label="Experimento"><a class="prop-tab" href="#propiedades/reflexion">Reflexión</a><a class="prop-tab" href="#propiedades/refraccion">Refracción</a><a class="prop-tab" href="#propiedades/dispersion">Dispersión</a><button type="button" aria-pressed="true" aria-current="page">Polarización</button><a class="prop-tab" href="#propiedades/difraccion">Difracción e interferencia</a></nav>
 <div class="pol-montajes" role="group" aria-label="Montaje"><button type="button" data-m="superpuestos" aria-pressed="false">Dos filtros sobre la mesa de luz</button><button type="button" data-m="banco" aria-pressed="true">Banco óptico</button><button type="button" data-m="fotografia" aria-pressed="false">Fotografías reales</button><button type="button" data-m="camara" aria-pressed="false">Ángulo de Brewster</button></div>
 <div class="layout">
  <section class="panel"><div class="toolbar"><strong data-k="titulo">Polarización · Banco óptico</strong><button type="button" data-k="pausa" aria-pressed="false">Pausar</button></div>
@@ -178,3 +178,4 @@ export function montar(host, opciones = {}) {
     desmontar() { ro.disconnect(); oyentes.clear(); for (const k of MONTAJES) vistas[k].desmontar(); host.replaceChildren(); host.classList.remove('pol') },
   };
 }
+
