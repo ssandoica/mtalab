@@ -76,7 +76,8 @@ const PLANTILLA = `
  <li>El filtro de la cámara se trata como un polarizador lineal; el polarizador circular de fotografía se comporta igual para lo que se ve aquí.</li>
  <li>Los porcentajes salen de un cálculo, no de una medida real.</li></ul></details>`;
 
-export function montar(host) {
+// opciones.vistaBanco / opciones.vistaCamara: otra función crearVista (para comparar prototipos).
+export function montar(host, opciones = {}) {
   host.classList.add('prop-lab', 'pol');
   host.innerHTML = PLANTILLA;
   const $ = k => host.querySelector(`[data-k="${k}"]`), ctrl = c => host.querySelector(`[data-c="${c}"]`);
@@ -89,7 +90,7 @@ export function montar(host) {
     getEstado: () => copia(estado), getFisica: () => fisica,
     bloqueado: control => bloqueados.has(control),
   };
-  const vistas = { banco: crearVistaBanco($('vistaBanco'), api), camara: crearVistaCamara($('vistaCamara'), api) };
+  const vistas = { banco: (opciones.vistaBanco || crearVistaBanco)($('vistaBanco'), api), camara: (opciones.vistaCamara || crearVistaCamara)($('vistaCamara'), api) };
 
   function pintar() {
     const m = estado.montaje;
