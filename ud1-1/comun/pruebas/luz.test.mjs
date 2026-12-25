@@ -29,9 +29,15 @@ ok(L.nombreColor(532e-9) === 'verde' && L.nombreColor(650e-9) === 'rojo' && L.no
 ok(L.nombreColor(940e-9) === null, 'IR sin color');
 ok(L.medioValido('agua', 532e-9) && !L.medioValido('agua', 0.12) && !L.medioValido('vidrio', 1e-10) && L.medioValido('vacio', 3), 'índices solo en el rango óptico');
 
-// Funciones CIE (ajuste de Wyman y otros): valores tabulados CIE 1931 de referencia, con tolerancia del ajuste.
-const ref = { 450: [0.3362, 0.0380, 1.7721], 555: [0.5121, 1.0000, 0.0057], 600: [1.0622, 0.6310, 0.0008] };
-for (const [l, v] of Object.entries(ref)) { const c = L.cmf(+l); v.forEach((x, i) => ok(Math.abs(c[i] - x) < 0.06 * Math.max(1, x), `cmf ${l} nm componente ${i}: ${c[i].toFixed(4)} frente a ${x}`)) }
+// Funciones CIE 1931 (2°): tabla oficial cada 5 nm. Valores de referencia de la tabla en los extremos y en el centro.
+const ref = { 380: [0.001368, 0.000039, 0.00645], 450: [0.3362, 0.038, 1.7721], 555: [0.5121, 1.0, 0.00575], 600: [1.0622, 0.631, 0.0008], 700: [0.011359, 0.004102, 0] };
+for (const [l, v] of Object.entries(ref)) { const c = L.cmf(+l); v.forEach((x, i) => ok(Math.abs(c[i] - x) <= 0.002 * Math.max(x, 1e-6) + 1e-9, `cmf ${l} nm componente ${i}: ${c[i]} frente a ${x}`)) }
+// Interpolación lineal entre puntos de la tabla y cero fuera del intervalo.
+near(L.cmf(452.5)[1], (L.cmf(450)[1] + L.cmf(455)[1]) / 2, 1e-12, 'interpolación');
+ok(L.cmf(379).every(v => v === 0) && L.cmf(781).every(v => v === 0), 'cmf fuera de 380–780');
+// Cromaticidad de los extremos (la CIE la da casi constante): rojo por encima de 680 nm y violeta por debajo de 420 nm.
+for (let l = 680; l <= 780; l += 5) { const [x, y, z] = L.cmf(l), s = x + y + z; ok(x / s > 0.73, 'cromaticidad x en ' + l) }
+for (let l = 380; l <= 420; l += 5) { const [x, y, z] = L.cmf(l), s = x + y + z; ok(x / s > 0.16 && y / s < 0.01, 'cromaticidad en ' + l) }
 // Color en pantalla: tono correcto en cada zona y sin color fuera del visible.
 const c = l => L.colorLambda(l * 1e-9).rgb;
 ok(c(532)[1] > c(532)[0] && c(532)[1] > c(532)[2], '532 verde');
@@ -40,6 +46,8 @@ ok(c(460)[2] > c(460)[0] && c(460)[2] > c(460)[1], '460 azul');
 ok(c(580)[0] > 0.5 && c(580)[1] > 0.5 && c(580)[2] < 0.3, '580 amarillo');
 ok(!L.colorLambda(940e-9).visible && L.colorLambda(940e-9).hex === '#000000', 'IR sin color');
 ok(/^#[0-9a-f]{6}$/.test(L.colorLambda(500e-9).hex), 'hex');
+for (let l = 660; l <= 780; l += 10) { const [r, g, b] = c(l); ok(r > 2 * g && r > b, l + ' nm rojo, no verde') }
+for (let l = 380; l <= 420; l += 10) { const [r, g, b] = c(l); ok(b > r && r > g, l + ' nm violeta') }
 ok(Math.max(...c(400)) < Math.max(...c(550)), 'brillo menor en el extremo violeta');
 
 // Formato.
