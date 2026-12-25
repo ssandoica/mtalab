@@ -2,16 +2,13 @@
 // Misma API que vista-banco.js: crearVista(contenedor, api) → { actualizar, activar, redimensionar, desmontar }.
 //
 // Idea: tres ventanas mirando la luz de cara (antes del polarizador, entre los filtros y tras el analizador).
-// En cada una se ve el extremo del campo eléctrico. La luz no polarizada llega en trenes de onda cortos, cada
-// uno con su orientación: la flecha vibra un momento en una dirección, luego en otra, y deja un rastro tenue
-// de las últimas. Tras un filtro todas vibran en la línea de su eje. De frente no hay escorzo: la longitud de
+// En la luz no polarizada el campo eléctrico vibra en todos los planos perpendiculares a la propagación
+// (diapositiva 58): se dibuja como una estrella de flechas dobles que laten cada una a su ritmo. Tras un filtro todas vibran en la línea de su eje. De frente no hay escorzo: la longitud de
 // la flecha es √intensidad en cualquier dirección. Los filtros se dibujan entre ventanas con sus listones y se
 // giran arrastrando.
 import { orientacionAleatoria } from '../polarizacion.js';
 
-const TREN = 0.32;      // s que dura cada tren de onda en el dibujo (no a escala)
 const VIBRA = 9;        // rad/s de la vibración dibujada (no a escala)
-const RASTRO = 7;       // trenes anteriores que dejan rastro
 
 export function crearVista(contenedor, api) {
   const cv = document.createElement('canvas');
@@ -54,9 +51,13 @@ export function crearVista(contenedor, api) {
     if (q.intensidad > 1e-6) {
       if (q.plano === null) {
         // Trenes sucesivos, cada uno con su orientación. El índice depende del tiempo: la orientación llega con la luz.
-        const k = Math.floor(t / TREN) + i * 101, fase = (t % TREN) / TREN, env = Math.sin(Math.PI * fase);
-        for (let j = RASTRO; j >= 1; j--) { const a = orientacionAleatoria(k - j); flecha(x, y, a, A, '#ffcb75', 2, .07 + .05 * (RASTRO - j) / RASTRO); flecha(x, y, a, -A, '#ffcb75', 2, .07 + .05 * (RASTRO - j) / RASTRO) }
-        const a = orientacionAleatoria(k); flecha(x, y, a, A * env * Math.sin(t * VIBRA * 2), '#ffcb75', 3.5);
+        // Vibra en todos los planos: la dirección cambia tan deprisa que se dibujan todas a la vez (estrella de
+        // flechas dobles). Cada brazo parpadea con su propio ritmo para que no parezca un dibujo fijo.
+        const ESTRELLA = 12;
+        for (let j = 0; j < ESTRELLA; j++) {
+          const a = j * 180 / ESTRELLA + (orientacionAleatoria(j + 7 * i) - 90) * 0.08, ritmo = 0.55 + 0.45 * Math.sin(t * (11 + (orientacionAleatoria(j * 13 + i) % 7)) + j * 1.7);
+          const L = A * ritmo; flecha(x, y, a, L, '#ffcb75', 2.4, .55 + .35 * ritmo); flecha(x, y, a, -L, '#ffcb75', 2.4, .55 + .35 * ritmo);
+        }
       } else {
         g.globalAlpha = .28; g.strokeStyle = '#ffcb75'; g.lineWidth = 2; g.setLineDash([4, 5]);
         const dx = Math.sin(rad(q.plano)) * A, dy = -Math.cos(rad(q.plano)) * A; g.beginPath(); g.moveTo(x - dx, y - dy); g.lineTo(x + dx, y + dy); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
