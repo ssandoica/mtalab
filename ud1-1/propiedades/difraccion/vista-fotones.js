@@ -1,21 +1,14 @@
-// VISTA PROVISIONAL (Claude) de la llegada de fotones uno a uno a la pantalla. La sustituye la vista de GPT.
-import { muestreadorPantalla } from '../difraccion.js';
-import { colorLambda } from '../../comun/luz.js';
-export function crearVista(cont, api) {
-  const cv = document.createElement('canvas'); cv.setAttribute('aria-label', 'Pantalla donde llegan los fotones uno a uno (vista provisional)'); cont.append(cv);
-  const g = cv.getContext('2d'); let est = api.getEstado(), fis = api.getFisica(), activo = false, raf = 0, ult = 0, W = 1, H = 1, puntos = [], clave = '', muestra = null, semilla = 12345;
-  const rnd = () => (semilla = (semilla * 16807) % 2147483647) / 2147483647;
-  function preparar() { const k = JSON.stringify(est.rendija); if (k === clave) return; clave = k; puntos = []; muestra = muestreadorPantalla(fis.patron.intensidad, -fis.pantalla, fis.pantalla) }
-  function dibujar() {
-    preparar(); const [r, gg, b] = colorLambda(est.rendija.lambda * 1e-9).rgb.map(x => Math.round(255 * Math.min(1, Math.max(0, x))));
-    g.fillStyle = '#04070b'; g.fillRect(0, 0, W, H); g.fillStyle = `rgb(${r},${gg},${b})`;
-    for (const [x, y] of puntos) g.fillRect((x / fis.pantalla * .5 + .5) * W, y * H, 1.6, 1.6);
-    g.fillStyle = '#a1acc3'; g.font = '12px Manrope, sans-serif'; g.fillText('Vista provisional · fotones: ' + puntos.length, 10, 16);
-  }
-  function bucle(ms) { if (!activo) return; const dt = Math.min(.05, (ms - (ult || ms)) / 1000); ult = ms; preparar(); const n = Math.max(1, Math.round(dt * (20 + puntos.length * .6))); for (let i = 0; i < n && puntos.length < 20000; i++) puntos.push([muestra(rnd()), rnd()]); dibujar(); raf = requestAnimationFrame(bucle) }
-  function redimensionar() { const bx = cont.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); if (!bx.width) return; W = bx.width; H = bx.height; cv.width = W * d; cv.height = H * d; g.setTransform(d, 0, 0, d, 0, 0); dibujar() }
-  redimensionar();
-  return { actualizar(e, f) { est = e; fis = f; if (!activo) dibujar() }, activar(si) { if (si === activo) return; activo = si; ult = 0; if (si) raf = requestAnimationFrame(bucle); else cancelAnimationFrame(raf) }, redimensionar, desmontar() { activo = false; cancelAnimationFrame(raf); cv.remove() },
-    // para pruebas y retos: cuántos fotones han llegado
-    contar: () => puntos.length };
+import { W,H,rgb,pintarPared,muestrearPared } from './visual.js';
+export function crearVista(cont,api){
+ const root=document.createElement('div');root.className='dif-visual dif-fotones';root.innerHTML='<div class="dif-vbar"><span class="dif-counter"><output aria-label="Fotones detectados">0</output> fotones</span><button type="button" data-reset>Reiniciar</button><label>Ritmo <select aria-label="Ritmo de llegada"><option value="lento">Lento</option><option value="progresivo" selected>Progresivo</option><option value="rapido">Rápido</option></select></label><button type="button" data-ref aria-pressed="false">Comparar con onda</button></div><div class="dif-stage dif-ph-stage"><div class="dif-ph-panel"><span>Fotones detectados</span></div><div class="dif-ph-panel" data-model hidden><span>Patrón de onda · ×4</span></div></div><div class="dif-caption">Cada punto representa una detección. Muchas detecciones acaban formando el patrón de la pared.</div>';cont.append(root);
+ const canvas=document.createElement('canvas'),ref=document.createElement('canvas'),panel=root.querySelector('.dif-ph-panel'),model=root.querySelector('[data-model]'),stage=root.querySelector('.dif-stage'),out=root.querySelector('output'),sel=root.querySelector('select');
+ canvas.width=W;canvas.height=H;canvas.setAttribute('aria-label','Patrón acumulado de fotones detectados');ref.setAttribute('aria-label','Patrón de onda calculado para comparar');panel.append(canvas);model.append(ref);
+ const g=canvas.getContext('2d');let e=api.getEstado(),f=api.getFisica(),activo=false,raf=0,ult=0,count=0,acum=0,clave='',muestra,crgb,comparar=false;
+ function reiniciar(){count=0;acum=0;g.fillStyle='#020508';g.fillRect(0,0,W,H);out.textContent='0'}
+ function preparar(){const {tipo,a,d,D,lambda,L}=f.abertura,k=JSON.stringify([tipo,tipo==='circular'?D:a,tipo==='dos'?d:0,lambda,L]);if(k===clave)return;clave=k;muestra=muestrearPared(f);crgb=rgb(lambda).map(c=>Math.round(c*255));reiniciar();if(comparar)pintarPared(ref,f,4)}
+ function frame(ms){if(!activo)return;const dt=Math.min(.10,(ms-(ult||ms))/1000);ult=ms;const rate=sel.value==='lento'?15:sel.value==='rapido'?1000:count<65?28:count<400?145:550;acum+=dt*rate;const n=Math.min(20000-count,Math.floor(acum));acum-=Math.floor(acum);g.fillStyle='rgba('+crgb.join(',')+',0.86)';for(let i=0;i<n;i++){const [x,y]=muestra();g.fillRect(x*W,y*H,1.9,1.9)}count+=n;if(n)out.textContent=count.toLocaleString('es-ES');raf=requestAnimationFrame(frame)}
+ root.querySelector('[data-reset]').onclick=reiniciar;
+ const toggle=root.querySelector('[data-ref]');toggle.onclick=()=>{comparar=!comparar;toggle.setAttribute('aria-pressed',String(comparar));model.hidden=!comparar;stage.classList.toggle('comparar',comparar);if(comparar)pintarPared(ref,f,4)};
+ preparar();
+ return {actualizar(est,fis){e=est;f=fis;preparar()},activar(si){if(si===activo)return;activo=si;ult=0;if(si)raf=requestAnimationFrame(frame);else cancelAnimationFrame(raf)},contar:()=>count,reiniciar,redimensionar(){},desmontar(){activo=false;cancelAnimationFrame(raf);root.remove()}};
 }
