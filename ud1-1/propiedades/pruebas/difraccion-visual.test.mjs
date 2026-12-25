@@ -1,6 +1,6 @@
-import { W,H,pixelsPared,muestrearPared,escalaCubeta,rgb,abertura3D,ESCALA_ABERTURA_3D,radioHazUm,ALTO_RENDIJA_UM } from '../difraccion/visual.js';
+import { W,H,pixelsPared,muestrearPared,escalaCubeta,rgb,abertura3D,ESCALA_ABERTURA_3D,radioHazUm,ALTO_RENDIJA_UM,xSonda,uSonda,textoSonda,guiasAnulacion } from '../difraccion/visual.js';
 import { ESTADO_INICIAL,calcular,estadoVista } from '../difraccion/lab.js';
-import { imagenPared } from '../difraccion.js';
+import { imagenPared,diferenciaCaminoCubeta,puntoPrueba } from '../difraccion.js';
 import { crearSesionRetos } from '../difraccion/retos-ui.js';
 import { RETOS } from '../difraccion/retos.js';
 let n=0;const ok=(v,m)=>{n++;if(!v)throw Error(m)};
@@ -60,4 +60,18 @@ ok(ses.getState().completados.length===RETOS.length,'todos los retos');ses.libre
 ok(Math.abs(ALTO_RENDIJA_UM-.14/ESCALA_ABERTURA_3D)<1e-9&&Math.abs(ALTO_RENDIJA_UM-350)<1e-6,'altura de la rendija coherente con el 3D');
 for(let a=10;a<=150;a+=10){ok(radioHazUm({abertura:'una',a})>a/2,'haz mayor que una rendija');for(let d=a+20;d<=400;d+=20)ok(radioHazUm({abertura:'dos',a,d})>d/2+a/2,'haz cubre las dos rendijas')}
 for(let D=20;D<=200;D+=10)ok(radioHazUm({abertura:'circular',D})>D/2,'haz mayor que el agujero');
+// Sonda en la pared: la coordenada visual y la física son inversas.
+for(let x=-75;x<=75;x+=.05)ok(Math.abs(xSonda(uSonda(x))-x)<1e-8,'mapeo reversible de la sonda');
+ok(xSonda(-.1)===-75&&xSonda(1.1)===75,'límites de la pared');
+const par={a:40,d:110,lambda:650,L:1};
+ok(textoSonda(puntoPrueba(par,0))==='Se refuerzan al máximo','centro claro');
+ok(textoSonda(puntoPrueba(par,2.95)).includes('anulan'),'franja de interferencia oscura');
+ok(textoSonda(puntoPrueba(par,16.3)).includes('cada rendija'),'mínimo de difracción distinguido');
+let puntos=0;
+for(const lambda of [400,550,700])for(const a of [10,60,150])for(const d of [170,400]){
+ const c=escalaCubeta(calcular(e({abertura:'dos',a,d,lambda})).cubeta),curvas=guiasAnulacion(c.aberturas,c.lambda,278,122);
+ for(const curva of curvas)for(const [x,y] of curva){const p=diferenciaCaminoCubeta(c.aberturas,c.lambda,{x,y}),dif=Math.abs(p.enLambdas-(Math.floor(p.enLambdas)+.5));ok(dif<1e-8&&x>=0&&Math.abs(y)<=122,'línea guía de anulación en cubeta');puntos++}
+}
+ok(puntos>0,'hay guías en todo el conjunto');
 console.log('difracción · visual y prácticas: '+n+' comprobaciones correctas');
+
