@@ -1,5 +1,5 @@
 import { colorLambda } from '../../comun/luz.js';
-import { imagenPared } from '../difraccion.js';
+import { imagenPared, ondasEnPunto } from '../difraccion.js';
 export const W=768,H=576; // pared 150 × 112,5 mm
 export const rgb=lambda=>colorLambda(lambda*1e-9).rgb.map(x=>Math.max(0,Math.min(1,x)));
 const lin=c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4;
@@ -7,7 +7,7 @@ const srgb=l=>l<=.0031308?12.92*l:1.055*l**(1/2.4)-.055;
 export function pixelsPared(datos,color,exposicion=1,destino=new Uint8ClampedArray(datos.length*4)){
  const c=color.map(lin);for(let i=0;i<datos.length;i++){const p=4*i,v=Math.min(1,datos[i]*exposicion);for(let j=0;j<3;j++)destino[p+j]=Math.round(255*srgb(c[j]*v));destino[p+3]=255}return destino;
 }
-export function pintarPared(cv,f,exposicion=1){cv.width=W;cv.height=H;const g=cv.getContext('2d'),im=g.createImageData(W,H);pixelsPared(imagenPared(f.abertura,W,H,f.pantalla),rgb(f.abertura.lambda),exposicion,im.data);g.putImageData(im,0,0)}
+export function pintarPared(cv,f,exposicion=1,semi=f.pantalla){cv.width=W;cv.height=H;const g=cv.getContext('2d'),im=g.createImageData(W,H);pixelsPared(imagenPared(f.abertura,W,H,semi),rgb(f.abertura.lambda),exposicion,im.data);g.putImageData(im,0,0)}
 // Mismo patrón bidimensional que la pared: no se muestrea el radio como si fuera una coordenada x.
 export function muestrearPared(f,rnd=Math.random){
  const p=f.patron.intensidad,P=f.pantalla,h=P*H/W;
@@ -91,6 +91,9 @@ export function guiasAnulacion(aberturas,lambda,xMax,yMax,paso=2){
  return curvas;
 }
 function fondoGrafico(g,w,h){g.clearRect(0,0,w,h);g.fillStyle='#0a1520';g.fillRect(0,0,w,h)}
+// La escala relativa permite comparar la fase incluso cuando la envolvente
+// es débil. En mínimos propios de difracción no hay amplitud que comparar.
+export function ondasRelativas(p){return ondasEnPunto({...p,amplitud:p.minimoDifraccion?0:1})}
 export function pintarFases(g,w,h,ondas){
  fondoGrafico(g,w,h);const x0=Math.min(82,w*.29),x1=w-8,dy=h/3,escala=(dy-9)/4;
  const datos=[['Rendija 1',ondas.onda1,'#56e0f0'],['Rendija 2',ondas.onda2,'#ffb866'],['Suma',ondas.suma,'#eaf6ff']];
@@ -101,11 +104,11 @@ export function pintarFases(g,w,h,ondas){
   if(i<2){g.strokeStyle='#203242';g.lineWidth=1;g.beginPath();g.moveTo(0,(i+1)*dy);g.lineTo(w,(i+1)*dy);g.stroke()}
  }
 }
-export function pintarPerfil(g,w,h,f,x){
- fondoGrafico(g,w,h);const top=5,bottom=h-17,alto=bottom-top,P=f.pantalla,N=Math.max(512,Math.ceil(w*2));
+export function pintarPerfil(g,w,h,f,x,P=f.pantalla){
+ fondoGrafico(g,w,h);const top=5,bottom=h-17,alto=bottom-top,N=Math.max(512,Math.ceil(w*2));
  for(const y of [top,(top+bottom)/2,bottom]){g.strokeStyle='#243849';g.lineWidth=1;g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke()}
  function curva(fn,color,discontinua){g.beginPath();for(let j=0;j<=N;j++){const u=j/N,xx=u*w,y=bottom-alto*fn(xSonda(u,P));if(j)g.lineTo(xx,y);else g.moveTo(xx,y)}g.strokeStyle=color;g.lineWidth=1.4;g.setLineDash(discontinua?[4,4]:[]);g.stroke();g.setLineDash([])}
  curva(f.patron.envolvente,'#a8b8c5',true);curva(f.patron.intensidad,'#4de2e8',false);
- const px=uSonda(x,P)*w,py=bottom-alto*f.patron.intensidad(x);g.strokeStyle='#f1f8ff';g.beginPath();g.moveTo(px,top);g.lineTo(px,bottom);g.stroke();g.fillStyle='#fff';g.beginPath();g.arc(Math.max(2,Math.min(w-2,px)),py,3,0,Math.PI*2);g.fill();
- g.fillStyle='#9fb5c7';g.font='10px sans-serif';g.textBaseline='bottom';for(const [u,label,align] of [[0,'−'+P+' mm','left'],[.5,'0','center'],[1,'+'+P+' mm','right']]){g.textAlign=align;g.fillText(label,u*w,h-1)}g.textAlign='left';
+ if(Math.abs(x)<=P){const px=uSonda(x,P)*w,py=bottom-alto*f.patron.intensidad(x);g.strokeStyle='#f1f8ff';g.beginPath();g.moveTo(px,top);g.lineTo(px,bottom);g.stroke();g.fillStyle='#fff';g.beginPath();g.arc(Math.max(2,Math.min(w-2,px)),py,3,0,Math.PI*2);g.fill()}
+ g.fillStyle='#9fb5c7';g.font='10px sans-serif';g.textBaseline='bottom';for(const [u,label,align] of [[0,'−'+P.toLocaleString('es-ES')+' mm','left'],[.5,'0','center'],[1,'+'+P.toLocaleString('es-ES')+' mm','right']]){g.textAlign=align;g.fillText(label,u*w,h-1)}g.textAlign='left';
 }
