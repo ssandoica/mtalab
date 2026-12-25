@@ -139,7 +139,7 @@ export function montar(host, opciones = {}) {
   const ro = new ResizeObserver(() => { for (const k of MONTAJES) vistas[k].redimensionar() }); ro.observe(host);
   pintar();
   return {
-    listo: () => Promise.resolve(), seleccionarVista(v){if(estado.montaje==='ondas'&&['3d','pared','ondas'].includes(v))vistas.ondas.seleccionar?.(v)}, contarFotones: () => vistas.fotones.contar?.() ?? 0, reiniciarFotones: () => vistas.fotones.reiniciar?.(), getState: () => copia(estado), getFisica: () => fisica,
+    listo: () => Promise.resolve(), seleccionarVista(v,opciones){if(estado.montaje==='ondas'&&['3d','pared','ondas'].includes(v))vistas.ondas.seleccionar?.(v,opciones)}, contarFotones: () => vistas.fotones.contar?.() ?? 0, reiniciarFotones: () => vistas.fotones.reiniciar?.(), getState: () => copia(estado), getFisica: () => fisica,
     setState(parcial = {}) { const anterior = copia(estado), nuevo = copia(estado);
       for (const [g, v] of Object.entries(parcial)) { if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) escribir(nuevo, g + '.' + k, valorValido(g + '.' + k, x)); else escribir(nuevo, g, valorValido(g, v)) }
       estado = coherente(nuevo); fisica = calcular(estado); pintar(); emitir('api', 'setState', anterior) },
