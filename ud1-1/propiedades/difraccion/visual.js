@@ -66,3 +66,46 @@ export function pintarLupa(cv,r){
  const x=14,y=hz+(h-hz)/2;g.beginPath();g.moveTo(x,y-7);g.lineTo(x,y+7);g.moveTo(x,y);g.lineTo(x+100*k,y);g.moveTo(x+100*k,y-7);g.lineTo(x+100*k,y+7);g.stroke();
  g.fillStyle='#e1ecf5';g.font='700 34px sans-serif';g.textBaseline='middle';g.fillText('100 µm',x+100*k+12,y);
 }
+
+
+// Coordenada horizontal del patrón. Las franjas son verticales: el cursor y
+// el perfil comparten exactamente la misma escala de -P a +P.
+export const xSonda=(u,P=75)=>Math.max(-P,Math.min(P,(2*u-1)*P));
+export const uSonda=(x,P=75)=>Math.max(0,Math.min(1,(x/P+1)/2));
+export function textoSonda(p){
+ if(!p)return '';
+ if(p.tipo==='difraccion')return 'Apenas llega luz de cada rendija';
+ if(p.tipo==='constructiva')return Math.abs(p.enLambdas-Math.round(p.enLambdas))<.015?'Se refuerzan al máximo':'Se refuerzan';
+ if(p.tipo==='destructiva')return Math.abs(p.enLambdas-(Math.floor(p.enLambdas)+.5))<.015?'Se anulan':'Casi se anulan';
+ return 'Se combinan parcialmente';
+}
+// Guías geométricas de anulación de las ondas emitidas por los centros de
+// las dos rendijas. En aberturas finitas son orientativas, no isolíneas
+// exactas de la intensidad del campo completo.
+export function guiasAnulacion(aberturas,lambda,xMax,yMax,paso=2){
+ if(aberturas.length!==2)return [];
+ const c=Math.abs(aberturas[1].centro-aberturas[0].centro)/2,y0=(aberturas[1].centro+aberturas[0].centro)/2,curvas=[];
+ for(let m=0;;m++){const a=(m+.5)*lambda/2;if(a>=c)break;const b=Math.sqrt(c*c-a*a);
+  for(const signo of [-1,1]){const puntos=[];for(let x=0;x<=xMax;x+=paso){const y=y0+signo*a*Math.hypot(1,x/b);if(Math.abs(y)>yMax)break;puntos.push([x,y])}if(puntos.length>1)curvas.push(puntos)}
+ }
+ return curvas;
+}
+function fondoGrafico(g,w,h){g.clearRect(0,0,w,h);g.fillStyle='#0a1520';g.fillRect(0,0,w,h)}
+export function pintarFases(g,w,h,ondas){
+ fondoGrafico(g,w,h);const x0=Math.min(82,w*.29),x1=w-8,dy=h/3,escala=(dy-9)/4;
+ const datos=[['Rendija 1',ondas.onda1,'#56e0f0'],['Rendija 2',ondas.onda2,'#ffb866'],['Suma',ondas.suma,'#eaf6ff']];
+ for(let i=0;i<3;i++){const [nombre,serie,c]=datos[i],y=(i+.5)*dy;
+  g.strokeStyle='#34495d';g.lineWidth=1;g.beginPath();g.moveTo(x0,y);g.lineTo(x1,y);g.stroke();
+  g.font=(i===2?'700':'500')+' 11px Manrope,sans-serif';g.textBaseline='middle';g.fillStyle=c;g.fillText(nombre,7,y);
+  g.beginPath();for(let j=0;j<serie.length;j++){const x=x0+(x1-x0)*j/(serie.length-1),yy=y-serie[j]*escala;if(j)g.lineTo(x,yy);else g.moveTo(x,yy)}g.strokeStyle=c;g.lineWidth=i===2?2:1.55;g.stroke();
+  if(i<2){g.strokeStyle='#203242';g.lineWidth=1;g.beginPath();g.moveTo(0,(i+1)*dy);g.lineTo(w,(i+1)*dy);g.stroke()}
+ }
+}
+export function pintarPerfil(g,w,h,f,x){
+ fondoGrafico(g,w,h);const top=5,bottom=h-17,alto=bottom-top,P=f.pantalla,N=Math.max(512,Math.ceil(w*2));
+ for(const y of [top,(top+bottom)/2,bottom]){g.strokeStyle='#243849';g.lineWidth=1;g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke()}
+ function curva(fn,color,discontinua){g.beginPath();for(let j=0;j<=N;j++){const u=j/N,xx=u*w,y=bottom-alto*fn(xSonda(u,P));if(j)g.lineTo(xx,y);else g.moveTo(xx,y)}g.strokeStyle=color;g.lineWidth=1.4;g.setLineDash(discontinua?[4,4]:[]);g.stroke();g.setLineDash([])}
+ curva(f.patron.envolvente,'#a8b8c5',true);curva(f.patron.intensidad,'#4de2e8',false);
+ const px=uSonda(x,P)*w,py=bottom-alto*f.patron.intensidad(x);g.strokeStyle='#f1f8ff';g.beginPath();g.moveTo(px,top);g.lineTo(px,bottom);g.stroke();g.fillStyle='#fff';g.beginPath();g.arc(Math.max(2,Math.min(w-2,px)),py,3,0,Math.PI*2);g.fill();
+ g.fillStyle='#9fb5c7';g.font='10px sans-serif';g.textBaseline='bottom';for(const [u,label,align] of [[0,'−'+P+' mm','left'],[.5,'0','center'],[1,'+'+P+' mm','right']]){g.textAlign=align;g.fillText(label,u*w,h-1)}g.textAlign='left';
+}
