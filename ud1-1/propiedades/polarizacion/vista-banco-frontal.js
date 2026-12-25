@@ -90,7 +90,7 @@ export function crearVista(contenedor, api) {
     ventana(G.ventanas[1], rv, tr[1], 'Entre los filtros', 1);
     ventana(G.ventanas[2], rv, tr[2], 'Llega al sensor', 2);
     filtros().forEach((f, i) => filtro(G.filtros[i], rf, f));
-    texto('Vista de frente: la luz viene hacia ti', W / 2, H - 12, '#6f7d92', 11, 500);
+    texto('Vista de frente: miras en el sentido en que avanza la luz', W / 2, H - 12, '#6f7d92', 11, 500);
   }
 
   function bucle(ms) { if (!activo) return; t += Math.min(.05, (ms - (ultimo || ms)) / 1000); ultimo = ms; dibujar(); raf = requestAnimationFrame(bucle) }
