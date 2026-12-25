@@ -311,8 +311,7 @@ export function crearEscena(host, estado, alDetectar) {
   function excitar(p, l) { destellos.lanzar(new Foton(l, [p.clone(), p.clone().add(new T.Vector3(0, .001, 0))], .001, { largo: .45, vida: .5 })) }
   function absorber(ph) {
     const p = ph.p.clone(); destellos.lanzar(new Foton(ph.l, [p, p.clone().add(new T.Vector3(.001, 0, 0))], .001, { largo: .55, vida: .7 }));
-    const d = new T.Vector3().randomDirection(); if (Math.abs(d.x) > .8) d.x *= .3; d.normalize();
-    setTimeout(() => fot.lanzar(new Foton(ph.l, [p.clone(), p.clone().addScaledVector(d, 2.2)], 2.6 * estado.velocidad, { vida: 1.1 })), 250 / Math.max(.2, estado.velocidad));
+    // El átomo se queda la energía en el dibujo; la reemisión en cualquier dirección no se representa (ver hipótesis).
   }
 
   let movilEncuadrado = false, ancho = 0, alto = 0, ultimo = performance.now(), hilo = 0, pantallaT = 0;
