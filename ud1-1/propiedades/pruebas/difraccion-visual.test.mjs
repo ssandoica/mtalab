@@ -1,4 +1,4 @@
-import { W,H,pixelsPared,muestrearPared,escalaCubeta,rgb,abertura3D,ESCALA_ABERTURA_3D,radioHazUm,ALTO_RENDIJA_UM,xSonda,uSonda,textoSonda,guiasAnulacion } from '../difraccion/visual.js';
+import { W,H,pixelsPared,muestrearPared,escalaCubeta,rgb,abertura3D,ESCALA_ABERTURA_3D,radioHazUm,ALTO_RENDIJA_UM,xSonda,uSonda,textoSonda,guiasAnulacion,ondasRelativas } from '../difraccion/visual.js';
 import { ESTADO_INICIAL,calcular,estadoVista } from '../difraccion/lab.js';
 import { imagenPared,diferenciaCaminoCubeta,puntoPrueba } from '../difraccion.js';
 import { crearSesionRetos } from '../difraccion/retos-ui.js';
@@ -73,5 +73,11 @@ for(const lambda of [400,550,700])for(const a of [10,60,150])for(const d of [170
  for(const curva of curvas)for(const [x,y] of curva){const p=diferenciaCaminoCubeta(c.aberturas,c.lambda,{x,y}),dif=Math.abs(p.enLambdas-(Math.floor(p.enLambdas)+.5));ok(dif<1e-8&&x>=0&&Math.abs(y)<=122,'línea guía de anulación en cubeta');puntos++}
 }
 ok(puntos>0,'hay guías en todo el conjunto');
+// Ampliación central ×4: posición y cursor mantienen unidades físicas.
+for(let x=-18.75;x<=18.75;x+=.05)ok(Math.abs(xSonda(uSonda(x,18.75),18.75)-x)<1e-8,'mapeo de sonda ampliada');
+ok(Math.abs(uSonda(2.95,18.75)-.5-4*(uSonda(2.95,75)-.5))<1e-12,'separación visual x4');
+const lejano=puntoPrueba(par,32.53),oscuro=puntoPrueba(par,20.68);
+for(const p of [puntoPrueba(par,0),oscuro]){const o=ondasRelativas(p);ok(Math.max(...o.onda1.map(Math.abs))>.99&&Math.max(...o.onda2.map(Math.abs))>.99,'ondas comparables a escala relativa');if(p.minimoInterferencia)ok(Math.max(...o.suma.map(Math.abs))<.1,'cancelación visible')}
+ok(lejano.minimoDifraccion&&ondasRelativas(lejano).suma.every(x=>x===0),'mínimo de difracción: señal plana');
 console.log('difracción · visual y prácticas: '+n+' comprobaciones correctas');
 
