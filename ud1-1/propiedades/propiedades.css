@@ -132,3 +132,12 @@
 .dif .dif-lupa canvas{display:block;width:100%;height:auto;aspect-ratio:2}
 .dif .dif-lupa small{font-size:10px;color:#c8dce9;line-height:1.2}
 @media(max-width:600px){.dif .dif-lupa{bottom:5px;left:5px;width:134px;padding:4px}.dif .dif-rotulos span{font-size:10px;padding:3px 4px}}
+/* Un único experimento de difracción; el método de observación cambia en la
+   misma barra. Los ajustes del visor quedan debajo, sin otra navegación. */
+.dif .dif-view-tabs{padding:8px 10px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;border-top:1px solid #344257}
+.dif .dif-view-tabs button{font-weight:650;white-space:nowrap;min-width:0;padding:8px 4px;line-height:1.2}
+.dif .dif-visual .dif-vbar{padding-block:6px;justify-content:flex-end}
+.dif .dif-fotones .dif-vbar{justify-content:initial}
+@media(max-width:600px){.dif .dif-view-tabs{padding:6px 5px;gap:4px}.dif .dif-view-tabs button{font-size:11px;padding:8px 2px}.dif .dif-visual .dif-vbar{padding:5px 6px}}
+
+.dif .dif-visual.sin-ajustes{grid-template-rows:minmax(0,1fr) auto}
