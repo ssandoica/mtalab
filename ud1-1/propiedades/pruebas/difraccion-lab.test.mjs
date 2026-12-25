@@ -24,4 +24,12 @@ ok(!sesion('agujero').mover('rendija.abertura', 'circular').evaluar().ok && !ses
 ok(!sesion('separar').mover('rendija.d', 250).evaluar().ok && sesion('separar').mover('rendija.d', 150).evaluar().ok, 'acercar: franjas 1,5 veces más separadas');
 ok(!sesion('fotones').evaluar({ fotonesVistos: 500 }).ok && sesion('fotones').evaluar({ fotonesVistos: 2500 }).ok, 'fotones');
 for (const r of R.RETOS) ok(!/[0-9]+ *mm|µm|fórmula|calcula/i.test(r.titulo), 'retos de observación, sin cálculo: ' + r.id);
+// Cubeta ×40: la rendija más estrecha queda por debajo de λ (onda circular), la inicial se abre unos 22° y la más ancha sigue siendo varias λ.
+{ const r = (a, lambda) => { const c = cubeta({ abertura: 'una', a, lambda }); return c.aberturas[0].ancho / c.lambdaPx; };
+  ok(r(10, 700) < 1 && r(10, 400) < 1, 'rendija mínima por debajo de λ en la cubeta');
+  const ang = Math.asin(1 / r(ESTADO_INICIAL.rendija.a, ESTADO_INICIAL.rendija.lambda)) * 180 / Math.PI; ok(ang > 18 && ang < 26, 'apertura inicial visible: ' + ang.toFixed(1) + '°');
+  ok(r(150, 400) > 8 && r(150, 400) < 11, 'rendija máxima: unas 9 λ');
+  for (let a = 10; a < 150; a += 10) ok(r(a, 550) < r(a + 10, 550), 'a/λ crece con a');
+  const C = await import('../difraccion.js'), c = cubeta({ abertura: 'una', a: 10, lambda: 700 }); const h = C.campoHuygens({ aberturas: c.aberturas, lambda: c.lambdaPx, ancho: 120, alto: 80, x0: 20 }); ok(h.fuentes.length >= 1 && h.re.every(Number.isFinite), 'campo con rendija menor que λ'); }
 console.log(`difracción · estado y retos: ${n} comprobaciones correctas`);
+
