@@ -223,7 +223,16 @@ function render(){
  }
  for(let a of arcs){let delta=signed(a.end-a.start);cx.strokeStyle=a.color;cx.lineWidth=2;cx.beginPath();for(let j=0;j<=32;j++){let v=add(a.p,mul(angle(a.start+delta*j/32),a.r)),q=project(v,.205);j?cx.lineTo(...q):cx.moveTo(...q);}cx.stroke();}
  for(let a of arcs){let delta=signed(a.end-a.start),q=project(add(a.p,mul(angle(a.start+delta/2),1.75)),.21);pill($('medir').checked?a.name:a.name+' '+degrees(a.v),...q,'#f0eee3',a.color);}
- for(let l of labels){let q=project(l.a,l.h);pill(l.text,...q,'#08131de8',l.color);}
+ for(let l of labels){
+ let anchor=l.a;
+ if(camera===top&&tab==='dispersion'){
+  if(l.text==='Pantalla'&&prismPlan.screen)anchor=add(prismPlan.screen.center,mul(prismPlan.screen.normal,.66));
+  if(l.text==='Prisma'&&geom?.elementos?.[0]?.vertices){
+   const v=geom.elementos[0].vertices.slice().sort((a,b)=>b[1]-a[1])[0];anchor=add(v,[0,.36]);
+  }
+ }
+ let q=project(anchor,l.h);pill(l.text,...q,'#08131de8',l.color);
+}
 }
 function resize(){let w=view.clientWidth,h=view.clientHeight;renderer.setSize(w,h,false);overlay.width=w;overlay.height=h;persp.aspect=w/h;let d=Math.max(1,1.15/persp.aspect);persp.fov=deg(2*Math.atan(Math.tan(rad(42/2))*d));persp.updateProjectionMatrix();let aspect=w/h,halfY=Math.max(tab==='dispersion'?5.0:4.7,(tab==='dispersion'?5.35:4.85)/aspect);top.left=-halfY*aspect;top.right=halfY*aspect;top.top=halfY;top.bottom=-halfY;top.zoom=topZoom;top.updateProjectionMatrix();render();}
 function selectTab(t){tab=t;topZoom=1;document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tab===t)));$('reflect').hidden=t!=='reflexion';$('refract').hidden=t!=='refraccion';$('disperse').hidden=t!=='dispersion';$('montaje').textContent='Banco óptico · '+({reflexion:'Reflexión',refraccion:'Refracción',dispersion:'Dispersión'}[t]);$('inc').value=t==='dispersion'?0:40;$('giro').value=t==='dispersion'?MIN_ROT:0;$('task').textContent=({reflexion:'Compara el ángulo de llegada y de salida. Prueba después una superficie mate.',refraccion:'Cambia los medios y observa si el rayo se acerca o se aleja de la normal.',dispersion:'Compara la luz blanca y la luz de un solo color en la pantalla.'}[t]);update();resize();}
