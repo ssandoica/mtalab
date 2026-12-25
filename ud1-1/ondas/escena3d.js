@@ -7,11 +7,11 @@ import * as L from '../comun/luz.js';
 const ESC_A = 0.95;           // unidades de escena por unidad de amplitud
 const N_FLECHAS = 48;         // flechas por campo (cada 0,25 u, 12 por longitud de onda)
 const N_CURVA = 260;          // puntos de las curvas envolventes
-const COLOR_B = new T.Color('#dfe7f5');
+const COLOR_B = new T.Color('#a9dfff'); // contraste frío para distinguir B de la onda espectral E
 const NEUTRO = new T.Color('#9aa4b8'); // onda no visible
 const CENTRO = new T.Vector3(O.LARGO / 2, 0, 0);
 const VISTAS = {
-  perspectiva: { pos: [0.6, 3.1, 8.9], obj: [6.1, -0.15, 0] },
+  perspectiva: { pos: [2.4, 4.1, 11.6], obj: [6.1, -0.05, 0] },
   lateral: { pos: [6, 0.3, 13.2], obj: [6, 0, 0] },
   cenital: { pos: [6, 13.2, 0.02], obj: [6, 0, 0] },
   frente: { pos: [O.LARGO + 3.6, 0.12, 0.02], obj: [0, 0, 0] },
@@ -80,6 +80,57 @@ function crearTubo(material, n, r, lados = 6) {
   return mesh;
 }
 
+// Halo suave en espacio de pantalla, sin bloom de pantalla completa ni geometría voluminosa.
+// La línea física sigue siendo el tubo central; este halo es exclusivamente un tratamiento visual.
+// Dos vértices por muestra, con normales 2D calculadas en el shader a partir de sus vecinas.
+function crearHalo(n, color, radio, opacidad) {
+  const geo = new T.BufferGeometry(), p = new Float32Array(n * 6), a = new Float32Array(n * 6), b = new Float32Array(n * 6);
+  const lados = new Float32Array(n * 2), idx = [];
+  for (let i = 0; i < n; i++) {
+    lados[2 * i] = -1; lados[2 * i + 1] = 1;
+    if (i < n - 1) { const j = 2 * i; idx.push(j, j + 2, j + 1, j + 1, j + 2, j + 3) }
+  }
+  geo.setAttribute('position', new T.BufferAttribute(p, 3));
+  geo.setAttribute('anterior', new T.BufferAttribute(a, 3));
+  geo.setAttribute('siguiente', new T.BufferAttribute(b, 3));
+  geo.setAttribute('lado', new T.BufferAttribute(lados, 1)); geo.setIndex(idx);
+  const mat = new T.ShaderMaterial({
+    uniforms: { tono: { value: color.clone() }, resolucion: { value: new T.Vector2(600, 400) }, radio: { value: radio }, fuerza: { value: opacidad } },
+    vertexShader: `
+      attribute vec3 anterior; attribute vec3 siguiente; attribute float lado;
+      uniform vec2 resolucion; uniform float radio; varying float vLado;
+      void main() {
+        vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        vec4 a = projectionMatrix * modelViewMatrix * vec4(anterior, 1.0);
+        vec4 b = projectionMatrix * modelViewMatrix * vec4(siguiente, 1.0);
+        vec2 d = (b.xy / max(abs(b.w), 0.001) - a.xy / max(abs(a.w), 0.001)) * resolucion;
+        float m = length(d); vec2 perpendicular = m > 0.0001 ? vec2(-d.y, d.x) / m : vec2(0.0, 1.0);
+        p.xy += perpendicular * lado * radio * 2.0 / resolucion * p.w;
+        gl_Position = p; vLado = lado;
+      }`,
+    fragmentShader: `
+      uniform vec3 tono; uniform float fuerza; varying float vLado;
+      void main() {
+        float x = abs(vLado);
+        float alpha = fuerza * exp(-4.5 * x*x) * (1.0 - smoothstep(0.70, 1.0, x));
+        gl_FragColor = vec4(tono, alpha);
+        #include <colorspace_fragment>
+      }`,
+    transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, toneMapped: false,
+  });
+  const mesh = new T.Mesh(geo, mat); mesh.frustumCulled = false;
+  mesh.trazar = pts => {
+    for (let i = 0; i < n; i++) {
+      const k = 3 * i, antes = 3 * Math.max(0, i - 1), despues = 3 * Math.min(n - 1, i + 1);
+      for (let j = 0; j < 2; j++) for (let c = 0; c < 3; c++) {
+        const o = 6 * i + 3 * j + c; p[o] = pts[k + c]; a[o] = pts[antes + c]; b[o] = pts[despues + c];
+      }
+    }
+    for (const attr of ['position', 'anterior', 'siguiente']) geo.attributes[attr].needsUpdate = true;
+  };
+  return mesh;
+}
+
 // Lámina luminosa entre el eje y la curva: degradado de negro (sin aporte, mezcla aditiva) a color en la punta.
 function crearLamina(n) {
   const geo = new T.BufferGeometry(), P = new Float32Array(n * 2 * 3), C = new Float32Array(n * 2 * 3), idx = [];
@@ -111,17 +162,22 @@ function etiqueta(texto, color = '#e9edf5', tam = 0.5) {
 export function crearVisor(caja, { alMoverSonda } = {}) {
   const renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
-  renderer.outputColorSpace = T.SRGBColorSpace; renderer.setClearColor('#06080c');
+  renderer.outputColorSpace = T.SRGBColorSpace; renderer.setClearColor('#070d16');
   const lienzo = renderer.domElement; lienzo.className = 'on-canvas'; lienzo.setAttribute('aria-label', 'Visor 3D de la onda electromagnética'); caja.append(lienzo);
-  const scene = new T.Scene(); scene.fog = new T.Fog('#06080c', 16, 42);
+  const scene = new T.Scene(); scene.fog = new T.Fog('#070d16', 17, 44);
   const camera = new T.PerspectiveCamera(42, 1, 0.1, 200);
   const controls = new T.OrbitControls(camera, lienzo); controls.enableDamping = true; controls.dampingFactor = 0.08; controls.minDistance = 4; controls.maxDistance = 40;
   scene.add(new T.HemisphereLight('#dfe8ff', '#101318', 0.9)); const sol = new T.DirectionalLight('#ffffff', 1.4); sol.position.set(-4, 9, 7); scene.add(sol);
 
   // Suelo de referencia y eje de propagación.
-  { const g = [], y = -2.05; for (let x = -2; x <= O.LARGO + 2.001; x += 1) g.push(x, y, -4, x, y, 4); for (let z = -4; z <= 4.001; z += 1) g.push(-2, y, z, O.LARGO + 2, y, z);
-    const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(g, 3));
-    scene.add(new T.LineSegments(geo, new T.LineBasicMaterial({ color: '#1b2433', transparent: true, opacity: 0.8 }))) }
+  { const fina = [], principal = [], y = -2.05;
+    for (let x = -2; x <= O.LARGO + 2.001; x += 0.5) (x % 2 === 0 ? principal : fina).push(x, y, -4, x, y, 4);
+    for (let z = -4; z <= 4.001; z += 0.5) (z % 2 === 0 ? principal : fina).push(-2, y, z, O.LARGO + 2, y, z);
+    for (const [g, color, opacity] of [[fina, '#16303c', 0.36], [principal, '#295064', 0.57]]) {
+      const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(g, 3));
+      scene.add(new T.LineSegments(geo, new T.LineBasicMaterial({ color, transparent: true, opacity, depthWrite: false })))
+    }
+  }
   const eje = new T.Mesh(new T.CylinderGeometry(0.014, 0.014, O.LARGO + 1.6, 8), new T.MeshBasicMaterial({ color: '#8b96aa' }));
   eje.rotation.z = Math.PI / 2; eje.position.set(O.LARGO / 2 + 0.3, 0, 0); scene.add(eje);
   const puntaEje = new T.Mesh(new T.ConeGeometry(0.07, 0.24, 14), new T.MeshBasicMaterial({ color: '#c9d1df' })); puntaEje.rotation.z = -Math.PI / 2; puntaEje.position.set(O.LARGO + 1.2, 0, 0); scene.add(puntaEje);
@@ -129,14 +185,14 @@ export function crearVisor(caja, { alMoverSonda } = {}) {
 
   // Campos.
   const plantilla = plantillaFlecha();
-  const matE = new T.MeshStandardMaterial({ color: '#33ff77', emissive: '#33ff77', emissiveIntensity: 0.55, roughness: 0.35, metalness: 0.1 });
-  const matB = new T.MeshStandardMaterial({ color: COLOR_B, emissive: COLOR_B, emissiveIntensity: 0.25, roughness: 0.4, metalness: 0.1, transparent: true, opacity: 0.85 });
+  const matE = new T.MeshStandardMaterial({ color: '#33ff77', emissive: '#33ff77', emissiveIntensity: 0.78, roughness: 0.35, metalness: 0.05 });
+  const matB = new T.MeshStandardMaterial({ color: COLOR_B, emissive: COLOR_B, emissiveIntensity: 0.55, roughness: 0.4, metalness: 0.05, transparent: true, opacity: 0.9 });
   const flechasE = crearFlechas(matE, N_FLECHAS, plantilla), flechasB = crearFlechas(matB, N_FLECHAS, plantilla);
-  const curvaE = crearTubo(new T.MeshBasicMaterial({ color: '#33ff77' }), N_CURVA, 0.028), curvaB = crearTubo(new T.MeshBasicMaterial({ color: COLOR_B, transparent: true, opacity: 0.8 }), N_CURVA, 0.02);
-  const haloE = crearTubo(new T.MeshBasicMaterial({ color: '#33ff77', transparent: true, opacity: 0.16, blending: T.AdditiveBlending, depthWrite: false }), N_CURVA, 0.11, 8);
+  const curvaE = crearTubo(new T.MeshBasicMaterial({ color: '#33ff77', toneMapped: false }), N_CURVA, 0.032), curvaB = crearTubo(new T.MeshBasicMaterial({ color: COLOR_B, toneMapped: false }), N_CURVA, 0.025);
+  const haloE = crearHalo(N_CURVA, new T.Color('#33ff77'), 15, 0.42), haloB = crearHalo(N_CURVA, COLOR_B, 11, 0.32);
   const laminaE = crearLamina(N_CURVA), laminaB = crearLamina(N_CURVA);
   const grupoE = new T.Group(), grupoB = new T.Group();
-  grupoE.add(laminaE, haloE, curvaE, flechasE); grupoB.add(laminaB, curvaB, flechasB); scene.add(grupoE, grupoB);
+  grupoE.add(laminaE, haloE, curvaE, flechasE); grupoB.add(laminaB, haloB, curvaB, flechasB); scene.add(grupoE, grupoB);
   const etE = etiqueta('E', '#e9edf5', 0.55), etB = etiqueta('B', '#dfe7f5', 0.5); scene.add(etE, etB);
   const ptsE = new Float32Array(N_CURVA * 3), ptsB = new Float32Array(N_CURVA * 3);
 
@@ -192,7 +248,7 @@ export function crearVisor(caja, { alMoverSonda } = {}) {
   const soltar = e => { if (!arrastrando) return; arrastrando = false; controls.enabled = true; try { lienzo.releasePointerCapture(e.pointerId) } catch {} };
   lienzo.addEventListener('pointerup', soltar, opt); lienzo.addEventListener('pointercancel', soltar, opt);
 
-  function redimensionar() { const w = caja.clientWidth || 600, h = caja.clientHeight || 400; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix() }
+  function redimensionar() { const w = caja.clientWidth || 600, h = caja.clientHeight || 400; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); for (const halo of [haloE, haloB]) halo.material.uniforms.resolucion.value.set(w, h) }
   const ro = new ResizeObserver(redimensionar); ro.observe(caja); redimensionar();
 
   let clave = '', colorOnda = new T.Color('#33ff77');
@@ -203,7 +259,9 @@ export function crearVisor(caja, { alMoverSonda } = {}) {
     colorOnda = m.color.visible ? new T.Color().setRGB(...m.color.rgb, T.SRGBColorSpace) : NEUTRO.clone();
     // Realce para que los extremos oscuros del visible no desaparezcan sobre el fondo.
     const hsl = {}; colorOnda.getHSL(hsl); if (hsl.l < 0.45) colorOnda.setHSL(hsl.h, hsl.s, 0.45);
-    for (const mat of [matE, curvaE.material, haloE.material]) { mat.color.copy(colorOnda); if (mat.emissive) mat.emissive.copy(colorOnda) }
+    for (const mat of [matE, curvaE.material]) { mat.color.copy(colorOnda); if (mat.emissive) mat.emissive.copy(colorOnda) }
+    haloE.material.uniforms.tono.value.copy(colorOnda);
+    caja.parentElement?.style.setProperty('--on-colE', '#' + colorOnda.getHexString());
     grupoE.visible = etE.visible = e.capas.E; grupoB.visible = etB.visible = e.capas.B;
     medio.visible = e.medio.activo;
     if (e.medio.activo) {
@@ -232,8 +290,11 @@ export function crearVisor(caja, { alMoverSonda } = {}) {
       const aE = Math.hypot(E[0], E[1]), aB = Math.hypot(B[0], B[1]);
       if (x > 1 && x < O.LARGO - 1 && aE > maxE) { maxE = aE; xE = i } if (x > 1 && x < O.LARGO - 1 && aB > maxB) { maxB = aB; xB = i }
     }
-    curvaE.trazar(ptsE); haloE.trazar(ptsE); curvaB.trazar(ptsB);
-    laminaE.trazar(ptsE, colorOnda, 0.9); laminaB.trazar(ptsB, COLOR_B, 0.35);
+    curvaE.trazar(ptsE); curvaB.trazar(ptsB); haloE.trazar(ptsE); haloB.trazar(ptsB);
+    laminaE.trazar(ptsE, colorOnda, 0.60); laminaB.trazar(ptsB, COLOR_B, 0.34);
+    // El halo acompaña a la amplitud sin añadir valores ni modificar la escala física.
+    const brillo = Math.min(1, Math.max(0.30, e.amplitud / 1.4));
+    haloE.material.uniforms.fuerza.value = 0.55 * brillo; haloB.material.uniforms.fuerza.value = 0.42 * brillo;
     const sitio = (et, pts, i, k) => et.position.set(pts[3 * i], pts[3 * i + 1] * k + Math.sign(pts[3 * i + 1] || 1) * 0.25, pts[3 * i + 2] * k);
     sitio(etE, ptsE, xE, 1.12); sitio(etB, ptsB, xB, 1.12);
     // Sonda y su traza (últimos instantes de la punta de E en ese punto).

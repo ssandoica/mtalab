@@ -58,3 +58,21 @@
 @media (max-width:900px){.on-lab .on-grid{grid-template-columns:1fr}.on-lab .on-grafs{grid-template-columns:1fr}.on-lab .on-caja{height:min(70vw,420px)}.on-lab .on-leyenda{display:none}}
 .on-lab .on-frec{margin:0;display:flex;justify-content:space-between;align-items:baseline;font-size:13px;color:var(--on-muted)}
 .on-lab .on-frec b{font:700 16px var(--mono,monospace);color:var(--on-text)}
+
+/* Acabado óptico: la escena mantiene el protagonismo; el neón no cambia magnitudes. */
+.on-lab .on-view{background:#070d16;border-color:#304958;box-shadow:0 0 0 1px #162834,0 12px 30px -16px #000b}
+.on-lab .on-bar{top:12px;left:12px;right:12px}
+.on-lab .on-seg{background:#0b141ee8;border-color:#304552;box-shadow:0 4px 14px #0002}
+.on-lab .on-seg button[aria-pressed=true]{background:color-mix(in srgb,var(--on-acc) 15%,#0d1924);color:var(--on-text);box-shadow:inset 0 -2px 0 var(--on-acc)}
+.on-lab .on-leyenda{padding:6px 9px;border-radius:7px;background:#070d16c7;gap:14px}
+.on-lab .on-leyenda span::before{height:3px;box-shadow:0 0 7px currentColor}
+.on-lab .on-ley-e::before{background:var(--on-colE,#33ff77);color:var(--on-colE,#33ff77)}
+.on-lab .on-ley-b::before{background:#a9dfff;color:#a9dfff}
+.on-lab .on-ley-s::before{color:#ffb066}
+.on-lab .on-tiempo-real{padding:5px 8px;border-radius:6px;background:#070d16c7}
+.on-lab .on-espectro,.on-lab .on-graf{background:linear-gradient(180deg,var(--on-panel),#101a25);border-color:#304552}
+.on-lab .on-graf-h{padding:2px 2px 4px;gap:7px;min-height:22px}
+.on-lab .on-graf-h b{color:var(--on-acc)}
+.on-lab .on-sec{border-color:#304552;background:linear-gradient(160deg,var(--on-panel),#111c28)}
+.on-lab .on-color i{border:1px solid #ffffff20;box-shadow:0 0 10px #ffffff18,inset 0 0 0 1px #ffffff12}
+@media(max-width:600px){.on-lab .on-bar{top:6px;left:6px;right:6px;gap:5px}.on-lab .on-seg button{padding:6px 8px;font-size:12px}.on-lab .on-tiempo-real{font-size:10px;right:6px;bottom:6px}.on-lab .on-graf-h{flex-wrap:wrap}}

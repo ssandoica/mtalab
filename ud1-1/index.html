@@ -52,7 +52,7 @@ a{color:var(--accent)}button,input,select{font:inherit;color:inherit}button{curs
 .wrap{max-width:1440px}.labhead{margin-bottom:10px}.labhead h2{font-size:clamp(23px,3vw,30px)}
 #content .onda-guia{margin:0 0 10px}.onda-guia summary,.onda-modelo summary{cursor:pointer;font-weight:800}.onda-guia summary span{float:right;color:var(--accent);font-family:var(--mono)}.onda-guia .row{margin-top:9px}.onda-guia .feedback{margin:4px 0}.onda-guia select{max-width:100%}.onda-guia .reto-list{display:flex;flex-wrap:wrap;gap:6px;margin:9px 0}.onda-guia .reto-list button[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}.onda-guia .reto-list button[data-ok=true]{border-color:#69e6c6}.onda-modelo{margin:12px 0;color:var(--muted)}.onda-modelo li{margin:6px 0}.onda-practica{scroll-margin-top:85px}.onda-practica .step{margin:9px 0}.onda-practica h3{margin:0}.onda-practica .fields input{max-width:260px}.onda-practica .fields label{flex:0 1 270px}.onda-practica .feedback{margin:6px 0}.onda-practica .resolucion{margin-top:12px}.onda-practica .result{font-weight:700}.onda-actions{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.onda-guia [aria-invalid=true]{border-color:var(--bad)}
 @media(max-width:600px){.top .school{display:none}.onda-guia .reto-list button{font-size:12px;padding:6px 9px}.onda-practica .fields label{flex-basis:100%}.labhead h2{font-size:24px}.onda-guia summary span{float:none;margin-left:10px}}
-</style><link rel="stylesheet" href="ondas/ondas.css"></head>
+</style><link rel="stylesheet" href="ondas/ondas.css"><link rel="stylesheet" href="espectro/espectro.css"></head>
 <body><header class="top">
 <span class="brand">MTA<span>Lab</span><small>/ Medios técnicos</small></span>
 <a class="pill" href="../"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M3 11l9-7 9 7M5 10v10h14V10"/></svg>Inicio</a>
@@ -60,17 +60,28 @@ a{color:var(--accent)}button,input,select{font:inherit;color:inherit}button{curs
 
 </header>
 <main class="wrap"><nav class="crumbs" aria-label="Ruta"><a href="../">Inicio</a><span>›</span><a href="../#mta">Medios Técnicos Audiovisuales y Escénicos</a><span>›</span><a href="#">1.1 · La luz y la percepción visual</a><span id="crumb"></span></nav>
-<section id="menu"><div class="hero"><span class="kicker">MTA · UD1 · TEMA 1.1</span><h1>La luz y la percepción visual</h1><p>Experimenta con la naturaleza y el comportamiento de la luz.</p></div><div class="cards"><a class="card" href="#ondas"><span class="kicker">01 · EXPLORA</span><strong>La onda electromagnética</strong><small>Explora los campos eléctrico y magnético, la longitud de onda, la frecuencia, el color y el brillo.</small><span class="go">Entrar →</span></a></div></section>
-<nav id="labnav" class="labnav" aria-label="Laboratorios" hidden><a href="#ondas" aria-current="page">Onda electromagnética</a><a href="#">Menú 1.1</a></nav>
+<section id="menu"><div class="hero"><span class="kicker">MTA · UD1 · TEMA 1.1</span><h1>La luz y la percepción visual</h1><p>Experimenta con la naturaleza y el comportamiento de la luz.</p></div><div class="cards"><a class="card" href="#ondas"><span class="kicker">01 · EXPLORA</span><strong>La onda electromagnética</strong><small>Explora los campos eléctrico y magnético, la longitud de onda, la frecuencia, el color y el brillo.</small><span class="go">Entrar →</span></a><a class="card" href="#espectro"><span class="kicker">02 · EXPLORA</span><strong>Banco espectroscópico</strong><small>Observa la luz separada por colores, compara emisión y absorción y descubre los espectros de las fuentes audiovisuales.</small><span class="go">Entrar →</span></a></div></section>
+<nav id="labnav" class="labnav" aria-label="Laboratorios" hidden><a href="#ondas">Onda electromagnética</a><a href="#espectro">Espectro</a><a href="#">Menú 1.1</a></nav>
 <section id="labhead" class="labhead" hidden><span class="kicker">PARTE 01 · EXPLORA</span><h2>La onda electromagnética</h2><p>Cambia la longitud de onda y la amplitud, y observa cómo se comportan los campos eléctrico y magnético.</p></section><div id="content"></div></main>
 <script type="module">
 const $=id=>document.getElementById(id);let token=0,cleanup=()=>{},active=null;
 async function route(){
- const id=location.hash==='#ondas'?'ondas':'';if(id===active)return;active=id;const key=++token;
- cleanup();cleanup=()=>{};$('content').replaceChildren();$('menu').hidden=!!id;$('labhead').hidden=!id;$('labnav').hidden=!id;$('crumb').textContent=id?'› Onda electromagnética':'';
+ const id=['ondas','espectro'].includes(location.hash.slice(1))?location.hash.slice(1):'';if(id===active)return;active=id;const key=++token;
+ cleanup();cleanup=()=>{};$('content').replaceChildren();$('menu').hidden=!!id;$('labhead').hidden=!id;$('labnav').hidden=!id;$('crumb').textContent=id?'› '+(id==='ondas'?'Onda electromagnética':'Espectro'):'';
+ for(const a of $('labnav').querySelectorAll('a')){if(a.hash==='#'+id)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}
+ if(id){const h=$('labhead');h.querySelector('.kicker').textContent=id==='ondas'?'PARTE 01 · EXPLORA':'PARTE 02 · ESPECTRO';h.querySelector('h2').textContent=id==='ondas'?'La onda electromagnética':'Banco espectroscópico';h.querySelector('p').textContent=id==='ondas'?'Cambia la longitud de onda y la amplitud, y observa cómo se comportan los campos eléctrico y magnético.':'Experimenta con los espectros continuos, de emisión y de absorción, y compara fuentes luminosas.';}
  window.scrollTo(0,0);if(!id)return;
  const host=document.createElement('div');host.className='loading';host.textContent='Cargando…';$('content').append(host);
  try{
+  if(id==='espectro'){
+   const [m,p,e,D]=await Promise.all([import('./espectro/lab.js'),import('./espectro/practicas.js'),import('./espectro/ejercicios-ui.js'),import('./espectro/fisica.js')]);if(key!==token)return;
+   host.className='';host.replaceChildren();
+   const nav=document.createElement('div');nav.className='onda-actions';nav.innerHTML='<button class="btn" data-go="explora">Explora el espectro</button><button class="btn" data-go="ejercicios">Ejercicios de interpretación</button>';
+   const guias=document.createElement('div'),visor=document.createElement('div'),ej=document.createElement('section');visor.id='explora';visor.style.scrollMarginTop='85px';ej.id='ejercicios';ej.className='onda-practica';
+   host.append(nav,guias,visor,ej);nav.addEventListener('click',ev=>{const b=ev.target.closest('[data-go]');if(b)$(b.dataset.go).scrollIntoView({block:'start'})});
+   const ctl=m.montar(visor);let stop=()=>{},stopEj=()=>{};cleanup=()=>{stop();stopEj();ctl.desmontar()};await ctl.listo();if(key!==token)return;
+   stop=p.montarPracticas(guias,ctl);stopEj=e.montarEjercicios(ej,D);return;
+  }
   const [m,p,e]=await Promise.all([import('./ondas/lab.js'),import('./ondas/practicas.js'),import('./ondas/ejercicios-ui.js')]);if(key!==token)return;
   host.className='';host.replaceChildren();
   const nav=document.createElement('div');nav.className='onda-actions';nav.innerHTML='<button class="btn" data-go="explora">Explora la onda</button><button class="btn" data-go="ejercicios">Ejercicios de aplicación</button>';
