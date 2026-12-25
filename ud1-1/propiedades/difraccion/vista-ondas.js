@@ -28,7 +28,7 @@ export function crearVista(cont,api){
  const glowTex=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const q=c.getContext('2d'),gr=q.createRadialGradient(64,64,0,64,64,64);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.25,'rgba(255,255,255,.45)');gr.addColorStop(1,'rgba(255,255,255,0)');q.fillStyle=gr;q.fillRect(0,0,128,128);return c})();
  const impactoCv=document.createElement('canvas');impactoCv.width=impactoCv.height=256;
  const reflejoCv=document.createElement('canvas');reflejoCv.width=256;reflejoCv.height=64;
- let impacto,reflejo,brilloLaser,brilloAbertura,halo,marcoLuz,usuarioMovio=false;
+ let impacto,reflejo,brilloLaser,brilloAbertura,halo,usuarioMovio=false;
  function make3d(){
   renderer=new T.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(1.75,devicePixelRatio||1));renderer.domElement.setAttribute('aria-label','Banco óptico 3D con láser, abertura y pared');stage.prepend(renderer.domElement);
   // Laboratorio a oscuras: la luz de la escena es tenue para que el patrón sea lo más brillante.
@@ -54,7 +54,6 @@ export function crearVista(cont,api){
   box(scene,.18,SH+.25,SW+.25,black,WX+.12,Y,0);box(scene,.06,SH+.14,SW+.14,metal,WX+.018,Y,0);
   tex=new T.CanvasTexture(wall);tex.colorSpace=T.SRGBColorSpace;
   const screen=mesh(new T.PlaneGeometry(SW,SH),new T.MeshBasicMaterial({map:tex,toneMapped:false}),scene,WX-.024,Y,0);screen.rotation.y=-Math.PI/2;
-  marcoLuz=mesh(new T.PlaneGeometry(SW+.5,SH+.5),aditivo({map:new T.CanvasTexture(glowTex),opacity:.0}),scene,WX-.03,Y,0);marcoLuz.rotation.y=-Math.PI/2;
   for(const z of [-(SW/2-.35),SW/2-.35]){box(scene,.7,.12,.7,black,WX,.07,z);box(scene,.12,Y-SH/2,.12,metal,WX,(Y-SH/2)/2+.1,z)}
   // Luz que la pantalla devuelve sobre la mesa: perfil del patrón, difuminado y atenuado al alejarse.
   const reflejoTex=new T.CanvasTexture(reflejoCv);reflejoTex.colorSpace=T.SRGBColorSpace;
@@ -72,14 +71,15 @@ export function crearVista(cont,api){
  }
  // Encuadre inicial: tres cuartos desde detrás de la abertura, con la pared como protagonista.
  function encuadre(){
+  // Láser, abertura y pared a la vez; para ver el patrón de cerca está la vista Pared.
   const a=camera.aspect||1.6,estrecho=a<1.35;
-  if(estrecho){camera.position.set(-3.6,Y+2.5,9.0);controls.target.set(1.5,Y-.35,0)}
-  else{camera.position.set(-3.5,Y+2.0,7.2);controls.target.set(1.45,Y-.3,0)}
-  controls.update();
+  if(estrecho){camera.position.set(-13,3.5,7);controls.target.set(.55,1.9,0);camera.fov=29+Math.max(0,1.2-a)*30}
+  else{camera.position.set(-8,4.5,6);controls.target.set(.1,1.9,0);camera.fov=31+Math.max(0,1.6-a)*14}
+  camera.updateProjectionMatrix();controls.update();
  }
  function actualizar3d(){
   if(!renderer||!parts)return;const r=e.rendija,k=JSON.stringify([r.abertura,r.a,r.d,r.D,r.lambda]);if(k===apKey)return;apKey=k;
-  color=new T.Color().setRGB(...rgb(r.lambda),T.SRGBColorSpace);for(const m of [light,beam,halo,brilloLaser,brilloAbertura,marcoLuz])m.material.color.copy(color);
+  color=new T.Color().setRGB(...rgb(r.lambda),T.SRGBColorSpace);for(const m of [light,beam,halo,brilloLaser,brilloAbertura])m.material.color.copy(color);
   const {holder,black,mesh}=parts;for(const m of [...holder.children]){m.geometry.dispose();holder.remove(m)}
   const s=new T.Shape();s.moveTo(-.87,-.87);s.lineTo(.87,-.87);s.lineTo(.87,.87);s.lineTo(-.87,.87);s.closePath();
   const hole=(x,w,h)=>{const p=new T.Path();p.moveTo(x-w/2,-h/2);p.lineTo(x-w/2,h/2);p.lineTo(x+w/2,h/2);p.lineTo(x+w/2,-h/2);p.closePath();s.holes.push(p)};
@@ -104,14 +104,14 @@ P([x,sy,z-ab.ancho/2],c0);P([x,sy,z+ab.ancho/2],c0);P([end,sy,-extent],c1);P([x,
   }
   spread.geometry.dispose();spread.geometry=new T.BufferGeometry();spread.geometry.setAttribute('position',new T.Float32BufferAttribute(v,3));spread.geometry.setAttribute('color',new T.Float32BufferAttribute(col,3));
  }
- // Reflejo en la mesa y brillo del marco a partir de la imagen de la pared ya pintada.
+ // Reflejo en la mesa a partir de la imagen de la pared ya pintada.
  function actualizarReflejo(){
   if(!reflejo)return;const q=reflejoCv.getContext('2d'),n=reflejoCv.width,m=reflejoCv.height,I=f.patron.intensidad,P=f.pantalla,tipo=f.abertura.tipo;
   const perfil=new Float32Array(n);let total=0;for(let i=0;i<n;i++){let s=0;for(let j=0;j<4;j++){const x=(2*(i+(j+.5)/4)/n-1)*P;s+=Math.min(1,exposure*I(tipo==='circular'?Math.abs(x):x))}perfil[i]=s/4;total+=perfil[i]}
   const suave=new Float32Array(n);for(let i=0;i<n;i++){let s=0,c=0;for(let j=-6;j<=6;j++){const t=i+j;if(t>=0&&t<n){s+=perfil[t];c++}}suave[i]=s/c}
   const [R,G,B]=rgb(e.rendija.lambda).map(x=>x*255),im=q.createImageData(n,m);
   for(let y=0;y<m;y++){const fade=Math.pow(1-y/(m-1),1.6);for(let i=0;i<n;i++){const v=suave[i]*fade,p=4*(y*n+i);im.data[p]=R*v;im.data[p+1]=G*v;im.data[p+2]=B*v;im.data[p+3]=255}}
-  q.putImageData(im,0,0);reflejo.material.map.needsUpdate=true;marcoLuz.material.opacity=Math.min(.35,.9*total/n);
+  q.putImageData(im,0,0);reflejo.material.map.needsUpdate=true;
  }
  let parts;
  try{parts=make3d()}catch(err){console.warn('Difracción: WebGL no disponible; se conserva la pared y las ondas.',err);renderer?.domElement.remove();renderer?.dispose();renderer=null;vista='pared';}
@@ -128,7 +128,7 @@ P([x,sy,z-ab.ancho/2],c0);P([x,sy,z+ab.ancho/2],c0);P([end,sy,-extent],c1);P([x,
  }
  function draw(){if(dead)return;prepararPared();if(vista==='3d'&&renderer){actualizar3d();actualizarLupa();if(dirty){renderer.render(scene,camera);situarRotulos();dirty=false}}else if(vista==='ondas')ondas()}
  function frame(ms){if(!activo||dead)return;const dt=Math.min(.05,(ms-(ult||ms))/1000);ult=ms;t+=dt;if(vista==='ondas')ondas();else if(dirty)draw();raf=requestAnimationFrame(frame)}
- function redimensionar(){const b=stage.getBoundingClientRect();if(b.width<2||b.height<2)return;if(renderer){renderer.setSize(b.width,b.height,false);camera.aspect=b.width/b.height;camera.fov=36+Math.max(0,1.65-camera.aspect)*22;camera.updateProjectionMatrix();if(!usuarioMovio)encuadre();dirty=true}draw()}
+ function redimensionar(){const b=stage.getBoundingClientRect();if(b.width<2||b.height<2)return;if(renderer){renderer.setSize(b.width,b.height,false);camera.aspect=b.width/b.height;camera.updateProjectionMatrix();if(!usuarioMovio)encuadre();dirty=true}draw()}
  const avisoAnillos=()=>f.abertura.tipo==='circular'&&f.patron.radioPrimerAnillo<8?' · Los anillos se ven mejor en la vista Pared':'';
  function cambiar(v){if(v==='3d'&&!renderer)v='pared';vista=v;api.vistaCambiada?.(v,!!renderer);if(renderer)renderer.domElement.hidden=v!=='3d';wallWrap.hidden=v!=='pared';wave.hidden=v!=='ondas';rotulos.hidden=v!=='3d';lb.hidden=v!=='3d';lupa.hidden=v!=='3d'||!mostrarLupa;root.querySelector('.dif-vbar').hidden=v==='ondas';root.classList.toggle('sin-ajustes',v==='ondas');caption.textContent=v==='ondas'?'Vista cenital esquemática · aberturas reducidas en relación con λ; no a escala.':v==='pared'?'Pared frontal · 150 × 112,5 mm · exposición visual ×'+exposure:'Banco óptico · abertura y haz ampliados · patrón calculado · exposición visual ×'+exposure+avisoAnillos();dirty=true;redimensionar()}
  lb.onclick=()=>{mostrarLupa=!mostrarLupa;lb.setAttribute('aria-pressed',String(mostrarLupa));lupa.hidden=!mostrarLupa||vista!=='3d'};sel.onchange=()=>{exposure=+sel.value;wallKey='';cambiar(vista)};cambiar(vista);
