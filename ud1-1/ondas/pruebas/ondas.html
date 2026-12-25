@@ -1,0 +1,13 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><title>Prueba · onda electromagnética</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="../ondas.css">
+<style>:root{--bg:#0b1a24;--panel:#141f2e;--inset:#10131e;--line:#2c3548;--text:#f1f3fc;--muted:#b4bfd2;--dim:#a1acc3;--accent:#ff8a2a;--ui:Manrope,system-ui,sans-serif;--mono:'JetBrains Mono',monospace}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--ui);padding:16px}</style>
+<div id="montaje"></div>
+<script type="module">
+import {montar} from '../lab.js';
+const ctl=montar(document.getElementById('montaje'));window.ctl=ctl;
+const q=new URLSearchParams(location.search);
+if(q.get('estado'))ctl.setState(JSON.parse(q.get('estado')));
+await ctl.listo();document.title='ok';
+</script></html>
