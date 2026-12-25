@@ -30,4 +30,10 @@ for(let l=380;l<=780;l+=5){
  const d=O.dirDe(theta+16*(O.anguloDe(minus(t.b,t.a))-theta)),f=dot(minus(center,t.a),u)/dot(d,u),q=t.a.map((x,i)=>x+d[i]*f);
  assert.ok(Math.abs(dot(minus(q,center),v))<2.85/2-.06);checks++;
 }
+// El realce cenital no cambia la reflexión ni las longitudes de onda del trazado.
+const prismRef=O.trazar(O.MONTAJES.prisma(rot0),{...ray,lambda:589.3},{umbral:.005});
+const firstReflect=prismRef.find(t=>t.generacion===1&&t.tipo==='reflejado');
+assert.ok(firstReflect);near(firstReflect.brillo,O.brilloReflejado(1,O.nVidrio(589.3),prismRef[0].choque.theta_i));
+assert.ok(firstReflect.brillo<main(prismRef).brillo);checks++;
+near(O.anguloDe(minus(main(prismRef).b,main(prismRef).a)),theta);
 console.log(`maqueta: ${checks} comprobaciones de montajes correctas`);
