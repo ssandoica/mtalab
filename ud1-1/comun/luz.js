@@ -60,7 +60,7 @@ export const indice = (v, c = C_APUNTES) => c / pos(v, 'v');
 // Intensidad relativa a una amplitud de referencia, en el mismo medio: I ∝ E0², así que I/I_ref = (E0/E0_ref)².
 export const intensidadRelativa = (amplitud, referencia = 1) => (num(amplitud, 'amplitud') / pos(referencia, 'referencia')) ** 2;
 
-export const region = lambda0 => { pos(lambda0, 'λ'); return REGIONES.find(r => lambda0 >= r.min && lambda0 < r.max) };
+export const region = lambda0 => { pos(lambda0, 'λ'); return REGIONES.find(r => lambda0 >= r.min && (lambda0 < r.max || r.id === 'visible' && lambda0 === r.max)) };
 export const esVisible = lambda0 => lambda0 >= VISIBLE.min && lambda0 <= VISIBLE.max;
 export const nombreColor = lambda0 => esVisible(lambda0) ? (COLORES.find(c => lambda0 >= c.min && lambda0 < c.max) || COLORES[COLORES.length - 1]).nombre : null;
 // ¿Se puede usar el índice tabulado de este medio para esa longitud de onda?

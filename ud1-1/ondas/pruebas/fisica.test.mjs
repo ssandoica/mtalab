@@ -53,9 +53,11 @@ near(est({ f: 2.4e9 }).lambda, 0.125, 1e-15, 'f → λ');
 const N = est({ polarizacion: { tipo: 'natural' } }); let s2N = 0, s2L = 0, cuad = new Set(), maxE = 0; const M = 20000;
 for (let i = 0; i < M; i++) { const x = i * 0.0373; const a = O.campo(N, x % O.LARGO, i * 0.011), b = O.campo(E0, x % O.LARGO, i * 0.011);
   s2N += a.E[0] ** 2 + a.E[1] ** 2; s2L += b.E[0] ** 2 + b.E[1] ** 2; maxE = Math.max(maxE, Math.hypot(...a.E)); if (Math.hypot(...a.E) > 0.5) cuad.add(Math.floor(((Math.atan2(a.E[0], a.E[1]) + Math.PI) % Math.PI) / (Math.PI / 6))) }
-ok(maxE <= 1 + 1e-9, 'natural |E| ≤ A'); ok(cuad.size >= 5, 'natural vibra en muchas direcciones'); near(s2N / s2L, 1, 0.15, 'natural: misma intensidad media');
-// Sin relación de fase fija: el desfase δ toma valores muy distintos en ciclos separados.
-const ds = [0, 4, 8, 12, 16].map(u => O.orientacionNatural(u).delta % (2 * Math.PI)); ok(Math.max(...ds) - Math.min(...ds) > 1.5, 'desfase aleatorio');
+ok(maxE <= 1 + 1e-9, 'natural |E| ≤ A'); ok(cuad.size >= 5, 'natural vibra en muchas direcciones'); near(s2N / s2L, 1, 0.05, 'natural: misma intensidad media');
+// Giro ordenado del plano: GIRO_NATURAL grados por ciclo y recorre al menos 180° dentro de la escena (todos los planos).
+near(O.planoNatural(1) - O.planoNatural(0), O.GIRO_NATURAL * Math.PI / 180, 1e-12, 'giro por ciclo');
+ok(O.GIRO_NATURAL * O.CICLOS >= 180, 'recorre todos los planos en la escena');
+{ const a = O.campo(N, 0.75, 0).E, b = O.campo(N, 0.75 + O.LAMBDA_ESC, 0).E; near(Math.atan2(b[0], -b[1]) - Math.atan2(a[0], -a[1]), O.GIRO_NATURAL * Math.PI / 180, 1e-9, 'el plano avanza 45° en un ciclo') }
 // Límites del estado.
 ok(est({ amplitud: 9 }).amplitud === 2 && est({ amplitud: 0 }).amplitud === 0.25, 'amplitud acotada');
 ok(est({ lambda: -3 }).lambda === O.LAMBDA_MIN && est({ lambda: 1e9 }).lambda === O.LAMBDA_MAX, 'λ acotada');

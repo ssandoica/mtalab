@@ -6,16 +6,27 @@ Rama: `desarrollo-claude-ondas`. Archivos de Claude: `ud1-1/comun/luz.js`, `ud1-
 
 - **c.** c = 300.000 km/s en todo el laboratorio (`luz.C_APUNTES = 3e8`), como en sus ejercicios.
 - **c = λ·f.** Sí se calcula: ejercicios de λ ↔ f con unidades.
-- **Cambio de medio.** Se muestra que λ se acorta (λ = λ0/n) con la misma frecuencia y el mismo color.
+- **Cambio de medio.** Fuera del laboratorio 01: irá en un laboratorio aparte. La física sigue en `fisica.js` y el visor puede enseñarlo con `montar(host, { conMedio: true })`; sin esa opción, `setState({ medio })` se ignora y no hay controles de medio.
+- **Luz no polarizada.** Giro ordenado del plano de vibración (45° por ciclo; recorre todos los planos en la escena). Es una representación didáctica, y el desplegable debe decirlo.
 - **Polarización.** Solo lineal y no polarizada. La circular queda para el laboratorio de filtros (CPL, 1.4).
 - **Visible.** 380–780 nm, con límites aproximados (apuntes 1.1.4).
 - **Índices.** Los de los apuntes: agua 1,33 y vidrio 1,50. El aire, 1,0003.
+
+## Laboratorio 01 básico (decisión de Sergio, 25/12, 17:00)
+
+El 01 solo trabaja la luz como onda electromagnética transversal, la longitud de onda en nm, la frecuencia y la amplitud (brillo), con situaciones reales, espectro, cuatro vistas y gráficas E(x) y E(t) con λ y T señalados automáticamente. Por defecto no hay polarización, regla ni cronómetro, modo medición, entrada por frecuencia ni cambio de medio: `setState` ignora esas claves. Para otros laboratorios se activan con `montar(host, { conPolarizacion, conInstrumentos, conEntradaF, conMedio })`.
+
+## Práctica y ejercicios del 01 básico
+
+La práctica ofrece cinco retos: cambiar el brillo, localizar ambos extremos del visible, identificar 470 nm, localizar 2,4 GHz y comparar el láser rojo con el mando IR. Los dos últimos planteamientos sobre el mando IR se reúnen en un único reto. Los límites del visible son inclusivos (380 y 780 nm), coherentes en color y región.
+
+Ejercicios: λ → f, f → λ, conversión nm ↔ m y THz ↔ Hz, e interpretación. El periodo se conserva como lectura gráfica, sin ejercicio de cálculo hasta que Sergio decida. Se admite provisionalmente la respuesta exacta, redondeada o truncada a dos decimales en λ/f; las conversiones de unidades conservan su valor exacto. Los detalles de medio, instrumentos y polarización de este documento no se muestran en el desplegable del 01.
 
 ## Montaje
 
 ```js
 import { montar } from './ondas/lab.js';   // CSS: ondas/ondas.css (solo afecta a .on-lab)
-const ctl = montar(host, { estado: { ...cambiosIniciales } });
+const ctl = montar(host, { estado: { ...cambiosIniciales } });   // conMedio: false por defecto
 await ctl.listo();
 ```
 
@@ -72,7 +83,7 @@ Escena: 12 unidades a lo largo de x con 4 longitudes de onda (en el vacío), as�
 }
 ```
 
-Comprobaciones útiles para retos:
+Comprobaciones útiles para retos futuros (requieren conInstrumentos):
 - **Regla sobre un ciclo.** `|regla.dxReal − lambda| / lambda < 0,03` (en el medio, compárala con `lambdaMedio`).
 - **Cronómetro sobre un periodo.** `|crono.dtReal − T| / T < 0,03`.
 - **Velocidad medida.** `regla.dxReal / crono.dtReal ≈ v`.
@@ -102,13 +113,13 @@ Todas las funciones usan `c = C_APUNTES = 3e8 m/s` salvo que se pase `c`. Valore
 
 Constantes: `C` (exacta), `C_APUNTES`, `H`, `EV`, `VISIBLE`, `REGIONES`, `COLORES`, `MEDIOS`.
 
-## Modelo y límites (texto propuesto para el desplegable de hipótesis)
+## Modelo y límites del motor (para reutilizar en otros laboratorios)
 
 - Onda plana armónica que viaja en +x en un medio lineal e isótropo. E y B son perpendiculares entre sí y a la propagación, y van en fase. B se dibuja con la misma longitud que E para que se vea; en realidad B₀ = E₀/v, mucho menor en el SI.
 - La escena no está a escala ni en distancia ni en tiempo. Las lecturas de regla, cronómetro y sonda sí dan los valores reales de la λ y la f elegidas. La animación va unas 10¹⁵ veces más lenta en el visible.
-- Cambio de medio simplificado: dentro del medio la onda va a v = c/n, la frecuencia y el color no cambian, la fase es continua y λ = λ₀/n. No se dibujan la reflexión parcial en la interfaz ni el cambio de amplitud.
+- (Solo con conMedio, para el laboratorio de propagación) Cambio de medio simplificado: dentro del medio la onda va a v = c/n, la frecuencia y el color no cambian, la fase es continua y λ = λ₀/n. No se dibujan la reflexión parcial en la interfaz ni el cambio de amplitud.
 - Índices aproximados del rango visible (agua 1,33, vidrio 1,50, aire 1,0003), sin dispersión. No se aplican a radio, infrarrojo lejano ni rayos X.
-- Luz no polarizada: dos componentes perpendiculares cuya orientación y desfase cambian al azar cada pocos ciclos, sin relación de fase fija. Misma intensidad media que la lineal.
+- Luz no polarizada: representación didáctica. El plano de vibración de E gira de forma ordenada, 45° por ciclo, para que se vea que vibra en todas las direcciones perpendiculares a la propagación. En la luz real (Sol, tungsteno) el plano cambia al azar y muchísimo más deprisa. Misma intensidad media que la lineal.
 - Intensidad relativa ∝ A² dentro del mismo medio: doble amplitud, cuatro veces la intensidad.
 - Color en pantalla aproximado: ningún color monocromático cabe en la gama sRGB de una pantalla.
 - Ángulo de polarización: el que se ve en la vista De frente (mirando hacia la fuente; la onda viene hacia ti).

@@ -23,6 +23,7 @@ rechaza(() => L.frecuencia(0)); rechaza(() => L.frecuencia(-1)); rechaza(() => L
 // Regiones y colores.
 ok(L.region(1e-13).id === 'gamma' && L.region(1e-10).id === 'x' && L.region(254e-9).id === 'uv', 'regiones cortas');
 ok(L.region(532e-9).id === 'visible' && L.region(940e-9).id === 'ir' && L.region(0.12).id === 'micro' && L.region(3).id === 'radio', 'regiones largas');
+ok(L.region(380e-9).id === 'visible' && L.region(780e-9).id === 'visible' && L.region(781e-9).id === 'ir', 'coherencia intervalos visible e IR');
 ok(L.esVisible(380e-9) && L.esVisible(780e-9) && !L.esVisible(379e-9) && !L.esVisible(781e-9), 'límites del visible');
 ok(L.nombreColor(532e-9) === 'verde' && L.nombreColor(650e-9) === 'rojo' && L.nombreColor(470e-9) === 'azul' && L.nombreColor(400e-9) === 'violeta' && L.nombreColor(780e-9) === 'rojo', 'nombres de color');
 ok(L.nombreColor(940e-9) === null, 'IR sin color');
