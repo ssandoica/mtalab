@@ -1,4 +1,4 @@
-// VISTA PROVISIONAL de los dos filtros sobre la mesa de luz (Claude). La sustituye la vista definitiva de GPT.
+// Mesa de luz interactiva: transmisión por regiones en espacio lineal.
 // Misma API que vista-banco.js. El brillo de cada zona sale de fisica.superpuestos (luz lineal → sRGB).
 import { aSRGB } from './imagen.js';
 
@@ -25,10 +25,15 @@ export function crearVista(contenedor, api) {
     g.fillStyle = gris(s.soloA * .92); disco(A, r); g.fill();
     g.fillStyle = gris(s.soloB * .92); disco(B, r); g.fill();
     g.save(); disco(A, r); g.clip(); g.fillStyle = gris(s.ambos * .92); disco(B, r); g.fill(); g.restore();  // solape
-    for(const p of [A,B]){g.strokeStyle='#263743';g.lineWidth=7;disco(p,r+3);g.stroke();g.strokeStyle='#8194a1';g.lineWidth=1.5;disco(p,r+6);g.stroke();for(let i=0;i<36;i++){const a=i*Math.PI/18;g.strokeStyle=i%3===0?'#dce7ed':'#8194a1';g.lineWidth=1;g.beginPath();g.moveTo(p[0]+Math.sin(a)*(r+2),p[1]-Math.cos(a)*(r+2));g.lineTo(p[0]+Math.sin(a)*(r+(i%3===0?8:5)),p[1]-Math.cos(a)*(r+(i%3===0?8:5)));g.stroke()}}
+    // Motivo impreso: se atenúa en cada región antes de convertir a sRGB.
+    function motivo(f){g.fillStyle=gris(.92*f*.32);g.font='600 '+Math.max(14,r*.20)+'px Manrope,sans-serif';g.textAlign='center';g.fillText('POLARIZACIÓN',W/2,H/2+r*.35);g.lineWidth=1;g.strokeStyle=gris(.92*f*.45);g.beginPath();g.moveTo(W/2-r*1.35,H/2+r*.48);g.lineTo(W/2+r*1.35,H/2+r*.48);g.stroke()}
+    motivo(s.sinFiltro);
+    for(const [p,f] of [[A,s.soloA],[B,s.soloB]]){g.save();disco(p,r);g.clip();g.fillStyle=gris(f*.92);g.fillRect(0,0,W,H);motivo(f);g.restore()}
+    g.save();disco(A,r);g.clip();disco(B,r);g.clip();g.fillStyle=gris(s.ambos*.92);g.fillRect(0,0,W,H);motivo(s.ambos);g.restore();
+    for(const p of [A,B]){g.save();g.shadowColor='rgba(0,0,0,.32)';g.shadowBlur=6;g.shadowOffsetY=3;g.strokeStyle='#263743';g.lineWidth=7;disco(p,r+3);g.stroke();g.restore();g.strokeStyle='#263743';g.lineWidth=7;disco(p,r+3);g.stroke();const rim=g.createLinearGradient(p[0]-r,p[1]-r,p[0]+r,p[1]+r);rim.addColorStop(0,'#e0e9ed');rim.addColorStop(.38,'#71838e');rim.addColorStop(.72,'#253640');rim.addColorStop(1,'#a4b5bc');g.strokeStyle=rim;g.lineWidth=2;disco(p,r+6);g.stroke();for(let i=0;i<36;i++){const a=i*Math.PI/18;g.strokeStyle=i%3===0?'#dce7ed':'#8194a1';g.lineWidth=1;g.beginPath();g.moveTo(p[0]+Math.sin(a)*(r+2),p[1]-Math.cos(a)*(r+2));g.lineTo(p[0]+Math.sin(a)*(r+(i%3===0?8:5)),p[1]-Math.cos(a)*(r+(i%3===0?8:5)));g.stroke()}}
     ejes(A, r, e.ejeA, 'superpuestos.ejeA'); ejes(B, r, e.ejeB, 'superpuestos.ejeB');
     g.fillStyle = '#a1acc3'; g.font = '13px Manrope, sans-serif'; g.textAlign = 'left'; g.fillText('Mesa de luz · filtros polarizadores', 12, 16);
-    g.textAlign = 'center'; g.fillStyle = '#1b2430'; g.fillText('A · '+e.ejeA+'°', A[0], H / 2-r-14); g.fillText('B · '+e.ejeB+'°', B[0], H / 2-r-14); const items=[['Sin filtro',s.sinFiltro],['Un filtro',s.soloA],['Superposición',s.ambos]];items.forEach(([label,v],i)=>{const cx=W*(i+.5)/3;g.fillStyle='#c8d8e5';g.font='11px Manrope,sans-serif';g.fillText(label,cx,H*.92);g.fillStyle='#eef7ff';g.font='600 14px Manrope,sans-serif';g.fillText((Math.round(v*1000)/10).toLocaleString('es-ES')+' %',cx,H*.98)});
+    g.textAlign = 'center'; g.fillStyle = '#1b2430'; g.fillText('A · '+e.ejeA+'°', A[0], H / 2-r-14); g.fillText('B · '+e.ejeB+'°', B[0], H / 2-r-14); const items=[['Sin filtro',s.sinFiltro],['Un filtro',s.soloA],['Superposición',s.ambos]];items.forEach(([label,v],i)=>{const cx=W*(i+.5)/3;g.fillStyle='#c8d8e5';g.font='11px Manrope,sans-serif';g.fillText(label,cx,H*.92);g.fillStyle='#eef7ff';g.font='600 14px Manrope,sans-serif';g.fillText(Math.round(v*100).toLocaleString('es-ES')+' %',cx,H*.98)});
   }
   function redimensionar() { const b = contenedor.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); W = Math.max(1, b.width); H = Math.max(1, b.height); cv.width = Math.round(W * d); cv.height = Math.round(H * d); g.setTransform(d, 0, 0, d, 0, 0); dibujar() }
   const on = (n, f) => cv.addEventListener(n, f, { signal: corte.signal });
