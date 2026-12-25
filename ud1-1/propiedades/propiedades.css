@@ -141,3 +141,28 @@
 @media(max-width:600px){.dif .dif-view-tabs{padding:6px 5px;gap:4px}.dif .dif-view-tabs button{font-size:11px;padding:8px 2px}.dif .dif-visual .dif-vbar{padding:5px 6px}}
 
 .dif .dif-visual.sin-ajustes{grid-template-rows:minmax(0,1fr) auto}
+
+
+/* Interferencia: el patrón y su sonda ocupan la vista Pared existente. */
+.dif .dif-wall .dif-patron{position:relative;width:100%;height:100%;min-height:0;min-width:0}
+.dif .dif-wall.dif-doble{box-sizing:border-box;display:grid;grid-template-rows:minmax(65px,1fr) auto auto;gap:7px;padding:8px}
+.dif .dif-doble .dif-patron{position:relative;overflow:hidden;border:1px solid #42586a;border-radius:4px;background:#020507}
+.dif .dif-doble .dif-patron canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:fill}
+.dif .dif-sonda-activa{cursor:crosshair;touch-action:none;outline-offset:2px}
+.dif .dif-sonda-activa:focus-visible{outline:2px solid var(--accent)}
+.dif .dif-sonda-activa canvas{pointer-events:none}
+.dif .dif-sonda-marca{position:absolute;inset-block:0;left:50%;width:0;border-left:1px solid #ecf8ff;box-shadow:0 0 0 1px #0009;pointer-events:none}
+.dif .dif-sonda-marca span{position:absolute;top:50%;left:0;width:19px;height:19px;border:2px solid white;border-radius:50%;box-shadow:0 0 0 1px #000b;transform:translate(-50%,-50%)}
+.dif .dif-sonda-marca span:after{content:'';position:absolute;top:50%;left:50%;width:4px;height:4px;border-radius:50%;background:white;transform:translate(-50%,-50%);box-shadow:0 0 0 1px #000}
+.dif .dif-perfil,.dif .dif-sonda-info{min-width:0;border:1px solid #2f4658;border-radius:6px;overflow:hidden;background:#0a1520}
+.dif .dif-perfil-leyenda,.dif .dif-sonda-cab{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 8px;font-size:11px;color:#c6d6e4}
+.dif .dif-perfil-leyenda span:first-child{color:#4de2e8}
+.dif .dif-perfil-leyenda span:last-child{color:#a8b8c5}
+.dif .dif-perfil-leyenda span:before{content:'';display:inline-block;width:15px;margin-right:5px;border-top:2px solid currentColor;vertical-align:middle}
+.dif .dif-perfil-leyenda span:last-child:before{border-top-style:dashed}
+.dif .dif-sonda-cab strong{color:#eaf6ff;font-size:12px}
+.dif .dif-sonda-cab output{font:600 11px 'JetBrains Mono',monospace;color:#e4ecf1}
+.dif .dif-sonda-cab [data-sonda-tipo]{margin-left:auto;color:var(--accent);font-weight:650}
+.dif .dif-wall .dif-sonda-info canvas,.dif .dif-wall .dif-perfil canvas{position:static;inset:auto;display:block;width:100%;height:96px;max-width:100%;object-fit:fill;touch-action:auto}
+.dif .dif-wall .dif-perfil canvas{height:74px}
+@media(max-width:600px){.dif .dif-wall.dif-doble{padding:5px;gap:5px}.dif .dif-sonda-cab,.dif .dif-perfil-leyenda{padding:5px;gap:5px;font-size:10px}.dif .dif-sonda-cab strong{font-size:11px}.dif .dif-wall .dif-sonda-info canvas{height:86px}.dif .dif-wall .dif-perfil canvas{height:60px}}
