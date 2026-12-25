@@ -5,19 +5,23 @@
 import * as P from '../polarizacion.js';
 import { crearVista as crearVistaBanco } from './vista-banco.js';
 import { crearVista as crearVistaCamara } from './vista-camara.js';
+import { crearVista as crearVistaSuperpuestos } from './vista-superpuestos.js';
 
 export const ESTADO_INICIAL = Object.freeze({
   montaje: 'banco', pausa: false,
   banco: Object.freeze({ polarizador: 0, analizador: 90, conPolarizador: true, conAnalizador: true }),
   camara: Object.freeze({ medio: 'agua', theta: 30, conFiltro: true, filtro: 0 }),
+  superpuestos: Object.freeze({ ejeA: 0, ejeB: 30 }),
 });
+export const MONTAJES = Object.freeze(['superpuestos', 'banco', 'camara']);
 // Rango de cada control numérico.
 export const RANGOS = Object.freeze({
   'banco.polarizador': [0, 180, 1], 'banco.analizador': [0, 180, 1],
-  'camara.theta': [0, 85, 0.5], 'camara.filtro': [0, 180, 1],
+  'camara.theta': [0, 75, 0.5], 'camara.filtro': [0, 180, 1],
+  'superpuestos.ejeA': [0, 180, 1], 'superpuestos.ejeB': [0, 180, 1],
 });
 const BOOLEANOS = ['banco.conPolarizador', 'banco.conAnalizador', 'camara.conFiltro', 'pausa'];
-const copia = e => ({ montaje: e.montaje, pausa: e.pausa, banco: { ...e.banco }, camara: { ...e.camara } });
+const copia = e => ({ montaje: e.montaje, pausa: e.pausa, banco: { ...e.banco }, camara: { ...e.camara }, superpuestos: { ...e.superpuestos } });
 
 export function calcular(e) {
   const c = e.camara;
@@ -25,17 +29,18 @@ export function calcular(e) {
     banco: P.banco(e.banco),
     camara: P.camara({ medio: c.medio, theta: c.theta, filtro: c.conFiltro ? c.filtro : null }),
     camaraSinFiltro: P.camara({ medio: c.medio, theta: c.theta, filtro: null }),
+    superpuestos: P.superpuestos(e.superpuestos),
   };
 }
 
 // Normaliza un valor para un control; lanza RangeError si no tiene sentido.
 export function valorValido(control, v) {
-  if (control === 'montaje') { if (v !== 'banco' && v !== 'camara') throw new RangeError('montaje: banco o camara'); return v }
+  if (control === 'montaje') { if (!MONTAJES.includes(v)) throw new RangeError('montaje: ' + MONTAJES.join(', ')); return v }
   if (control === 'camara.medio') { if (v !== 'agua' && v !== 'vidrio') throw new RangeError('medio: agua o vidrio'); return v }
   if (BOOLEANOS.includes(control)) return !!v;
   const r = RANGOS[control]; if (!r) throw new RangeError('Control desconocido: ' + control);
   const x = Number(v); if (!Number.isFinite(x)) throw new RangeError(control + ': número');
-  if (control === 'banco.polarizador' || control === 'banco.analizador' || control === 'camara.filtro') return x >= 0 && x <= 180 ? x : P.normalizarEje(x); // 200° = 20°
+  if (['banco.polarizador', 'banco.analizador', 'camara.filtro', 'superpuestos.ejeA', 'superpuestos.ejeB'].includes(control)) return x >= 0 && x <= 180 ? x : P.normalizarEje(x); // 200° = 20°
   return Math.min(r[1], Math.max(r[0], x));
 }
 const leer = (e, control) => { const [g, k] = control.split('.'); return k ? e[g][k] : e[g] };
@@ -43,9 +48,10 @@ const escribir = (e, control, v) => { const [g, k] = control.split('.'); if (k) 
 
 const PLANTILLA = `
 <nav class="prop-tabs" aria-label="Experimento"><a class="prop-tab" href="#propiedades/reflexion">Reflexión</a><a class="prop-tab" href="#propiedades/refraccion">Refracción</a><a class="prop-tab" href="#propiedades/dispersion">Dispersión</a><button type="button" aria-pressed="true" aria-current="page">Polarización</button></nav>
-<div class="pol-montajes" role="group" aria-label="Montaje"><button type="button" data-k="mBanco" aria-pressed="true">Banco óptico</button><button type="button" data-k="mCamara" aria-pressed="false">Cámara y reflejos</button></div>
+<div class="pol-montajes" role="group" aria-label="Montaje"><button type="button" data-m="superpuestos" aria-pressed="false">Dos filtros sobre la mesa de luz</button><button type="button" data-m="banco" aria-pressed="true">Banco óptico</button><button type="button" data-m="camara" aria-pressed="false">Cámara y reflejos</button></div>
 <div class="layout">
  <section class="panel"><div class="toolbar"><strong data-k="titulo">Polarización · Banco óptico</strong><button type="button" data-k="pausa" aria-pressed="false">Pausar</button></div>
+  <div class="view pol-view" data-k="vistaSuperpuestos" hidden></div>
   <div class="view pol-view" data-k="vistaBanco"></div>
   <div class="view pol-view pol-camara" data-k="vistaCamara" hidden></div>
   <p class="hint" data-k="pista">Gira los filtros arrastrándolos o con los controles.</p></section>
@@ -58,6 +64,12 @@ const PLANTILLA = `
    <hr><h2>Luz que pasa</h2>
    <div class="reading"><div>Por el analizador<b data-r="analizador">—</b><small>de la luz que le llega</small></div><div>Sale del banco<b data-r="total">—</b><small>de la luz de la fuente</small></div></div>
   </div>
+  <div data-k="ctlSuperpuestos" hidden><h2>Filtros</h2>
+   <label for="pol-sa">Eje del filtro A <output data-o="superpuestos.ejeA"></output></label><input id="pol-sa" type="range" data-c="superpuestos.ejeA">
+   <label for="pol-sb">Eje del filtro B <output data-o="superpuestos.ejeB"></output></label><input id="pol-sb" type="range" data-c="superpuestos.ejeB">
+   <hr><h2>Luz que pasa</h2>
+   <div class="reading"><div>Un solo filtro<b data-r="solo">50 %</b><small>de la luz de la mesa</small></div><div>Los dos filtros<b data-r="ambos">—</b><small>de la luz de la mesa</small></div></div>
+  </div>
   <div data-k="ctlCamara" hidden><h2>Cámara</h2>
    <label for="pol-m">Superficie</label><select id="pol-m" data-c="camara.medio"><option value="agua">Agua</option><option value="vidrio">Cristal</option></select>
    <label for="pol-t">Ángulo de la cámara respecto a la normal <output data-o="camara.theta"></output></label><input id="pol-t" type="range" data-c="camara.theta">
@@ -69,14 +81,16 @@ const PLANTILLA = `
  </aside>
 </div>
 <details class="panel onda-modelo pol-hipotesis"><summary>Modelo e hipótesis</summary><ul>
- <li>La luz de la fuente, del cielo y del fondo no está polarizada: su campo eléctrico vibra en cualquier dirección perpendicular a la propagación.</li>
+ <li>La luz de la mesa, de la fuente, del cielo y del fondo no está polarizada: su campo eléctrico vibra en cualquier dirección perpendicular a la propagación.</li>
  <li>Filtros ideales: dejan pasar entera la vibración alineada con su eje y nada de la perpendicular. Un filtro real deja pasar algo menos.</li>
+ <li>En la foto, cada fila (agua) o columna (cristal) se mira con un ángulo distinto, según el campo de visión de un objetivo normal; por eso el filtro no quita el reflejo igual en toda la imagen.</li>
  <li>El agua o el cristal se tratan como una sola superficie lisa. Un cristal real tiene dos caras y refleja algo más.</li>
  <li>En la foto, lo que hay bajo el agua o tras el cristal es diez veces menos luminoso que el cielo. Es una elección de la escena, no una medida.</li>
  <li>El filtro de la cámara se trata como un polarizador lineal; el polarizador circular de fotografía se comporta igual para lo que se ve aquí.</li>
  <li>Los porcentajes salen de un cálculo, no de una medida real.</li></ul></details>`;
 
-export function montar(host) {
+// opciones.vistaSuperpuestos / vistaBanco / vistaCamara: otra función crearVista (para comparar prototipos).
+export function montar(host, opciones = {}) {
   host.classList.add('prop-lab', 'pol');
   host.innerHTML = PLANTILLA;
   const $ = k => host.querySelector(`[data-k="${k}"]`), ctrl = c => host.querySelector(`[data-c="${c}"]`);
@@ -89,15 +103,18 @@ export function montar(host) {
     getEstado: () => copia(estado), getFisica: () => fisica,
     bloqueado: control => bloqueados.has(control),
   };
-  const vistas = { banco: crearVistaBanco($('vistaBanco'), api), camara: crearVistaCamara($('vistaCamara'), api) };
+  const vistas = {
+    superpuestos: (opciones.vistaSuperpuestos || crearVistaSuperpuestos)($('vistaSuperpuestos'), api),
+    banco: (opciones.vistaBanco || crearVistaBanco)($('vistaBanco'), api),
+    camara: (opciones.vistaCamara || crearVistaCamara)($('vistaCamara'), api),
+  };
 
   function pintar() {
     const m = estado.montaje;
-    $('mBanco').setAttribute('aria-pressed', String(m === 'banco')); $('mCamara').setAttribute('aria-pressed', String(m === 'camara'));
-    $('vistaBanco').hidden = m !== 'banco'; $('vistaCamara').hidden = m !== 'camara';
-    $('ctlBanco').hidden = m !== 'banco'; $('ctlCamara').hidden = m !== 'camara';
-    $('titulo').textContent = 'Polarización · ' + (m === 'banco' ? 'Banco óptico' : 'Cámara y reflejos');
-    $('pista').textContent = m === 'banco' ? 'Gira los filtros arrastrándolos o con los controles.' : 'Mueve la cámara y gira el filtro. Mira cómo cambia el reflejo en la foto.';
+    for (const b of host.querySelectorAll('[data-m]')) { b.setAttribute('aria-pressed', String(b.dataset.m === m)); b.disabled = bloqueados.has('montaje') }
+    for (const k of MONTAJES) { const K = k[0].toUpperCase() + k.slice(1); $('vista' + K).hidden = m !== k; $('ctl' + K).hidden = m !== k }
+    $('titulo').textContent = 'Polarización · ' + ({ superpuestos: 'Dos filtros sobre la mesa de luz', banco: 'Banco óptico', camara: 'Cámara y reflejos' })[m];
+    $('pista').textContent = ({ superpuestos: 'Gira uno de los filtros y mira la zona donde se solapan.', banco: 'Gira los filtros arrastrándolos o con los controles.', camara: 'Mueve la cámara y gira el filtro. Mira cómo cambia el reflejo en la foto.' })[m];
     $('pausa').setAttribute('aria-pressed', String(estado.pausa)); $('pausa').textContent = estado.pausa ? 'Continuar' : 'Pausar';
     for (const el of host.querySelectorAll('[data-c]')) {
       const c = el.dataset.c, v = leer(estado, c);
@@ -107,14 +124,14 @@ export function montar(host) {
     ctrl('banco.polarizador').disabled ||= !estado.banco.conPolarizador;
     ctrl('banco.analizador').disabled ||= !estado.banco.conAnalizador;
     ctrl('camara.filtro').disabled ||= !estado.camara.conFiltro;
-    $('mBanco').disabled = $('mCamara').disabled = bloqueados.has('montaje');
     for (const o of host.querySelectorAll('[data-o]')) o.textContent = String(leer(estado, o.dataset.o)).replace('.', ',') + '°';
     const b = fisica.banco;
     host.querySelector('[data-r="analizador"]').textContent = b.porcentajeAnalizador === null ? '—' : b.porcentajeAnalizador + ' %';
     host.querySelector('[data-r="total"]').textContent = b.porcentajeTotal + ' %';
+    host.querySelector('[data-r="ambos"]').textContent = fisica.superpuestos.porcentajes.ambos + ' %';
     host.querySelector('[data-r="reflejo"]').textContent = estado.camara.conFiltro ? P.porcentaje(fisica.camara.reflejoRestante) + ' %' : '100 %';
     if (m !== mostrado) { mostrado = m; vistas[m].redimensionar() } // al hacerse visible ya tiene tamaño
-    vistas.banco.activar(m === 'banco' && !estado.pausa); vistas.camara.activar(m === 'camara' && !estado.pausa);
+    for (const k of MONTAJES) vistas[k].activar(m === k && !estado.pausa);
     vistas[m].actualizar(copia(estado), fisica);
   }
   function emitir(origen, control, anterior) { const e = { origen, control, anterior, estado: copia(estado), fisica }; for (const f of oyentes) f(e) }
@@ -125,9 +142,9 @@ export function montar(host) {
   }
 
   for (const el of host.querySelectorAll('[data-c]')) el.addEventListener(el.type === 'checkbox' || el.tagName === 'SELECT' ? 'change' : 'input', () => cambiar(el.dataset.c, el.type === 'checkbox' ? el.checked : el.value, 'usuario'));
-  $('mBanco').onclick = () => cambiar('montaje', 'banco', 'usuario'); $('mCamara').onclick = () => cambiar('montaje', 'camara', 'usuario');
+  for (const b of host.querySelectorAll('[data-m]')) b.onclick = () => cambiar('montaje', b.dataset.m, 'usuario');
   $('pausa').onclick = () => cambiar('pausa', !estado.pausa, 'usuario');
-  const ro = new ResizeObserver(() => { vistas.banco.redimensionar(); vistas.camara.redimensionar() }); ro.observe(host);
+  const ro = new ResizeObserver(() => { for (const k of MONTAJES) vistas[k].redimensionar() }); ro.observe(host);
   pintar();
 
   return {
@@ -145,6 +162,6 @@ export function montar(host) {
     // bloquear: lista de controles ('montaje', 'banco.analizador', 'camara.conFiltro'…) que el alumno no puede tocar.
     configurar({ bloquear = [] } = {}) { bloqueados = new Set(bloquear); pintar() },
     on: (t, f) => { if (t === 'change') oyentes.add(f) }, off: (t, f) => oyentes.delete(f),
-    desmontar() { ro.disconnect(); oyentes.clear(); vistas.banco.desmontar(); vistas.camara.desmontar(); host.replaceChildren(); host.classList.remove('pol') },
+    desmontar() { ro.disconnect(); oyentes.clear(); for (const k of MONTAJES) vistas[k].desmontar(); host.replaceChildren(); host.classList.remove('pol') },
   };
 }

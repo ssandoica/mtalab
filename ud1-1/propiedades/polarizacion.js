@@ -115,3 +115,38 @@ export function camara({ medio = 'agua', theta = 53, filtro = null } = {}) {
     Rs: f.Rs, Rp: f.Rp,
   };
 }
+
+// ---------- ángulo de mirada en cada fila o columna de la foto ----------
+// Cámara de agujero (sin distorsión). «theta» es el ángulo del centro de la imagen respecto a la normal.
+// Agua (superficie horizontal): el ángulo cambia de fila en fila; arriba se mira más rasante.
+// Cristal (superficie vertical, cámara girada hacia un lado): cambia de columna en columna.
+// fov: campo de visión en grados en esa dirección (27° vertical ≈ objetivo normal de 50 mm en formato completo).
+// Devuelve un ángulo por línea (primera = fila de arriba o columna de la izquierda), entre 0° y THETA_MAX.
+export const FOV_VERTICAL = 27, FOV_HORIZONTAL = 39.6, THETA_MAX = 89;
+export function angulosPorLinea(thetaCentro, lineas, fov) {
+  num(thetaCentro, 'theta'); num(fov, 'fov'); if (!(lineas >= 1) || lineas % 1) throw new RangeError('lineas: entero ≥ 1');
+  if (fov <= 0 || fov >= 150) throw new RangeError('fov entre 0° y 150°');
+  const out = new Float64Array(lineas), t = Math.tan(rad(fov / 2));
+  for (let i = 0; i < lineas; i++) {
+    const u = 1 - 2 * (i + .5) / lineas;            // +1 arriba / izquierda … −1 abajo / derecha
+    const d = grad(Math.atan(u * t));               // desvío respecto al eje de la cámara
+    out[i] = Math.min(THETA_MAX, Math.abs(thetaCentro + d));
+  }
+  return out;
+}
+// Fracciones de reflejo y fondo para cada línea (ver camara()).
+export function camaraPorLinea({ medio = 'agua', theta = 53, filtro = null, lineas, fov } = {}) {
+  const n = nDe(medio), th = angulosPorLinea(theta, lineas, fov ?? (medio === 'agua' ? FOV_VERTICAL : FOV_HORIZONTAL));
+  const reflejo = new Float64Array(lineas), fondo = new Float64Array(lineas);
+  for (let i = 0; i < lineas; i++) { const c = camara({ medio: n, theta: th[i], filtro }); reflejo[i] = c.reflejo; fondo[i] = c.fondo }
+  return { theta: th, reflejo, fondo, exposicion: filtro === null ? 1 : 2, eje: medio === 'vidrio' ? 'columnas' : 'filas' };
+}
+
+// ---------- dos polarizadores superpuestos sobre una mesa de luz ----------
+// Luz de la mesa no polarizada (1). Fracción que se ve en cada zona.
+export function superpuestos({ ejeA = 0, ejeB = 0 } = {}) {
+  num(ejeA, 'eje A'); num(ejeB, 'eje B');
+  const ambos = 0.5 * transmisionFiltro(normalizarEje(ejeA), ejeB);
+  return { sinFiltro: 1, soloA: 0.5, soloB: 0.5, ambos, anguloEntre: anguloEntre(ejeA, ejeB),
+    porcentajes: { sinFiltro: 100, soloA: 50, soloB: 50, ambos: porcentaje(ambos) } };
+}

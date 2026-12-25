@@ -13,6 +13,8 @@
 // - Compensación de exposición (opcional, activada por defecto): multiplica por fisica.exposicion
 //   (×2 con el filtro), como haría la exposición automática de la cámara.
 // - Lo que pasa de 1 en luz lineal se recorta (la cámara se satura).
+import { camaraPorLinea } from '../polarizacion.js';
+
 export const RELACION_FONDO = 0.1;
 export const GANANCIA = 1 / RELACION_FONDO;
 
@@ -40,6 +42,28 @@ export function componerImagen(cielo, fondo, fisicaCamara, { compensar = true, d
       const l = kCielo * LUT[cielo[i + c]] + kFondo * LUT[fondo[i + c]];
       out[i + c] = INV[l >= 1 ? SALIDA : Math.round(l * SALIDA)];
     }
+    out[i + 3] = 255;
+  }
+  return out;
+}
+
+// ---------- foto con el ángulo real de cada fila (agua) o columna (cristal) ----------
+// Igual que componerImagen, pero cada línea de la imagen tiene su propio ángulo de mirada (ver
+// camaraPorLinea en ../polarizacion.js). Así el filtro quita el reflejo más en unas zonas que en otras,
+// como en una foto real. camara: { medio, theta, filtro (null o giro), fov? } — theta es el del centro.
+export function pesosPorLinea(ancho, alto, camara, { compensar = true } = {}) {
+  const eje = camara.medio === 'vidrio' ? 'columnas' : 'filas';
+  const c = camaraPorLinea({ ...camara, lineas: eje === 'filas' ? alto : ancho });
+  const e = compensar ? c.exposicion : 1, kCielo = new Float32Array(c.reflejo.length), kFondo = new Float32Array(c.reflejo.length);
+  for (let i = 0; i < kCielo.length; i++) { kCielo[i] = c.reflejo[i] * GANANCIA * e; kFondo[i] = c.fondo[i] * RELACION_FONDO * GANANCIA * e }
+  return { eje, kCielo, kFondo, theta: c.theta };
+}
+export function componerFoto(cielo, fondo, ancho, alto, camara, { compensar = true, destino = null } = {}) {
+  if (!cielo || !fondo || cielo.length !== fondo.length || cielo.length !== ancho * alto * 4) throw new RangeError('Las capas deben ser RGBA de ancho × alto');
+  const p = pesosPorLinea(ancho, alto, camara, { compensar }), out = destino || new Uint8ClampedArray(cielo.length), filas = p.eje === 'filas';
+  for (let y = 0, i = 0; y < alto; y++) for (let x = 0; x < ancho; x++, i += 4) {
+    const k = filas ? y : x, kc = p.kCielo[k], kf = p.kFondo[k];
+    for (let c = 0; c < 3; c++) { const l = kc * LUT[cielo[i + c]] + kf * LUT[fondo[i + c]]; out[i + c] = INV[l >= 1 ? SALIDA : Math.round(l * SALIDA)] }
     out[i + 3] = 255;
   }
   return out;
