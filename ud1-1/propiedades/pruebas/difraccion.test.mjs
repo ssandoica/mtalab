@@ -1,0 +1,50 @@
+// Ejecutar: node ud1-1/propiedades/pruebas/difraccion.test.mjs
+import * as D from '../difraccion.js';
+let n = 0; const ok = (c, m) => { n++; if (!c) throw Error('Falla: ' + m) };
+const cerca = (a, b, tol, m) => ok(Math.abs(a - b) <= tol, `${m}: ${a} frente a ${b}`);
+const rechaza = fn => { n++; try { fn() } catch (e) { if (e instanceof RangeError) return; throw e } throw Error('Debía rechazar') };
+
+// Rendija: máximo central, ceros y anchura.
+for (const a of [10, 20, 50, 100, 200]) for (const l of [450, 550, 650]) for (const L of [0.5, 1, 2]) {
+  const r = D.rendija({ a, lambda: l, L });
+  ok(r.intensidad(0) === 1, 'centro');
+  cerca(r.intensidad(r.primerMinimo), 0, 1e-12, `primer mínimo a=${a} λ=${l}`);
+  ok(r.intensidad(r.primerMinimo * 0.5) > 0.3 && r.intensidad(r.primerMinimo * 0.5) < 0.5, 'a medio camino ~0,41');
+  for (let x = -r.primerMinimo * 3; x <= r.primerMinimo * 3; x += r.primerMinimo / 7) { const v = r.intensidad(x); ok(v >= 0 && v <= 1 + 1e-12, 'rango'); cerca(v, r.intensidad(-x), 1e-12, 'simetría') }
+  cerca(r.primerMinimo, L * Math.tan(Math.asin(l * 1e-9 / (a * 1e-6))) * 1e3, 1e-9, 'L · tan θ');
+}
+// Lo que el alumno debe ver: rendija más estrecha → la luz se abre más; rojo más que azul.
+for (let a = 10; a < 200; a += 10) ok(D.rendija({ a }).anchoCentral > D.rendija({ a: a + 10 }).anchoCentral, 'más estrecha, más ancha la mancha');
+ok(D.rendija({ a: 30, lambda: 650 }).anchoCentral > D.rendija({ a: 30, lambda: 450 }).anchoCentral, 'λ larga se abre más');
+cerca(D.rendija({ a: 0.5, lambda: 600 }).apertura, 90, 1e-9, 'rendija menor que λ: se abre del todo');
+ok(D.rendija({ a: 0.5, lambda: 600 }).primerMinimo === Infinity, 'sin mínimo');
+// Máximo secundario ~4,7 % (dato conocido del patrón sinc²).
+{ const r = D.rendija({ a: 50 }); let m = 0; for (let x = r.primerMinimo; x < 2 * r.primerMinimo; x += r.primerMinimo / 2000) m = Math.max(m, r.intensidad(x)); cerca(m, 0.0472, 0.0005, 'primer máximo lateral') }
+ok(D.fuentesHuygens(40, 5).join() === '-20,-10,0,10,20' && D.fuentesHuygens(40, 1)[0] === 0, 'fuentes de Huygens');
+rechaza(() => D.rendija({ a: 0 })); rechaza(() => D.rendija({ lambda: NaN })); rechaza(() => D.fuentesHuygens(10, 0));
+
+// Bessel J1 frente a valores de tabla.
+for (const [x, v] of [[0, 0], [1, 0.4400505857], [2, 0.5767248078], [3, 0.3390589585], [3.8317059702, 0], [5, -0.3275791376], [7.0155866698, 0], [10, 0.0434727462]]) cerca(D.besselJ1(x), v, 2e-7, 'J1(' + x + ')');
+cerca(D.besselJ1(-2), -D.besselJ1(2), 1e-15, 'impar');
+// Airy: centro, primer cero y diámetro 2,44 λN.
+for (const N of D.DIAFRAGMAS) {
+  const d = D.diametroAiry(N); cerca(d, 2.43934 * 0.55 * N, 1e-3, 'diámetro f/' + N);
+  cerca(D.airy(d / 2, { N }), 0, 1e-12, 'primer anillo oscuro f/' + N); ok(D.airy(0, { N }) === 1, 'centro');
+  let prev = 1; for (let r = 0; r <= d / 2; r += d / 200) { const v = D.airy(r, { N }); ok(v <= prev + 1e-12, 'baja hacia el anillo'); prev = v }
+}
+cerca(D.diametroAiry(16), 21.47, 0.01, 'f/16 con 550 nm ≈ 21,5 µm');
+ok(D.diametroAiry(16) > D.diametroAiry(2.8) * 5, 'cerrar el diafragma agranda el disco');
+// Núcleo de convolución: suma 1, simétrico, crece con N.
+for (const N of [2.8, 8, 16, 22]) { const k = D.nucleoAiry(N); let s = 0; k.datos.forEach(v => s += v); cerca(s, 1, 1e-6, 'suma 1');
+  for (let j = 0; j < k.lado; j++) for (let i = 0; i < k.lado; i++) cerca(k.datos[j * k.lado + i], k.datos[(k.lado - 1 - j) * k.lado + (k.lado - 1 - i)], 1e-7, 'simetría') }
+ok(D.nucleoAiry(22).radio > D.nucleoAiry(4).radio, 'f/22 más ancho');
+// Desenfoque: imagen uniforme queda igual; un borde nítido se suaviza más con f/22 que con f/4.
+{ const w = 24, h = 8, uni = new Uint8ClampedArray(w * h * 4).fill(140); const o = D.desenfocarDifraccion(uni, w, h, 16, { tamPixel: 2 });
+  ok(o.every((v, i) => i % 4 === 3 ? v === 255 : Math.abs(v - 140) <= 1), 'uniforme intacta');
+  const borde = new Uint8ClampedArray(w * h * 4); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; borde[i] = borde[i + 1] = borde[i + 2] = x < w / 2 ? 20 : 235; borde[i + 3] = 255 }
+  const ancho = img => { let t = 0; for (let x = 0; x < w; x++) { const v = img[(4 * w + x) * 4 + 1]; if (v > 40 && v < 215) t++ } return t };
+  ok(ancho(D.desenfocarDifraccion(borde, w, h, 22, { tamPixel: 2 })) > ancho(D.desenfocarDifraccion(borde, w, h, 4, { tamPixel: 2 })), 'f/22 suaviza más el borde que f/4');
+  rechaza(() => D.desenfocarDifraccion(borde, w + 1, h, 8)); }
+cerca(D.pixelesDisco(16, 4), 5.37, 0.01, 'píxeles que cubre el disco');
+
+console.log(`propiedades/difraccion.js: ${n} comprobaciones correctas`);
