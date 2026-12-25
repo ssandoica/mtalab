@@ -4,7 +4,7 @@ import { ESTADO_INICIAL, MONTAJES, RANGOS, calcular, valorValido } from '../pola
 import { componerTomas } from '../polarizacion/imagen.js';
 let n=0; const ok=(x,m)=>{assert.ok(x,m);n++};const eq=(a,b)=>{assert.deepEqual(a,b);n++};
 ok(MONTAJES.includes('fotografia'));
-eq(ESTADO_INICIAL.fotografia,{escena:'objetos',filtro:0,conFiltro:true});
+eq(ESTADO_INICIAL.fotografia,{escena:'agua',filtro:0,conFiltro:true});
 eq(RANGOS['fotografia.filtro'],[0,180,1]);
 for (const escena of ['objetos','agua']) eq(valorValido('fotografia.escena',escena),escena);
 assert.throws(()=>valorValido('fotografia.escena','vidrio'),RangeError);n++;

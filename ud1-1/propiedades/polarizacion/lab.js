@@ -13,7 +13,7 @@ export const ESTADO_INICIAL = Object.freeze({
   banco: Object.freeze({ polarizador: 0, analizador: 90, conPolarizador: true, conAnalizador: true }),
   camara: Object.freeze({ medio: 'agua', theta: 30, conFiltro: true, filtro: 0 }),
   superpuestos: Object.freeze({ ejeA: 0, ejeB: 30 }),
-  fotografia: Object.freeze({ escena: 'objetos', filtro: 0, conFiltro: true }),
+  fotografia: Object.freeze({ escena: 'agua', filtro: 0, conFiltro: true }),
 });
 export const MONTAJES = Object.freeze(['superpuestos', 'banco', 'camara', 'fotografia']);
 // Rango de cada control numérico.
@@ -83,7 +83,7 @@ const PLANTILLA = `
    <div class="reading"><div class="pol-ancho">Reflejo que deja pasar el filtro<b data-r="reflejo">—</b><small>comparado con la foto sin filtro</small></div></div>
   </div>
   <div data-k="ctlFotografia" hidden><h2>Fotografía</h2>
-   <label for="pol-foto-escena">Escena</label><select id="pol-foto-escena" data-c="fotografia.escena"><option value="objetos">Reflejos sobre objetos</option><option value="agua">Agua y superficies húmedas</option></select>
+   <label for="pol-foto-escena">Escena</label><select id="pol-foto-escena" data-c="fotografia.escena"><option value="agua">Agua y superficies húmedas</option><option value="objetos">Reflejos sobre objetos</option></select>
    <label><input type="checkbox" data-c="fotografia.conFiltro"> Filtro polarizador</label>
    <label for="pol-foto-giro">Giro del filtro <output data-o="fotografia.filtro"></output></label><input id="pol-foto-giro" type="range" data-c="fotografia.filtro">
    <p class="pol-foto-ayuda">Gira el filtro para reducir los reflejos. El encuadre y el ángulo de la cámara permanecen fijos.</p>
