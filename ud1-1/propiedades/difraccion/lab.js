@@ -7,12 +7,14 @@ import { crearVista as crearVistaFotones } from './vista-fotones.js';
 export const MONTAJES = Object.freeze(['ondas', 'fotones']);
 export const ESTADO_INICIAL = Object.freeze({
   montaje: 'ondas', pausa: false,
-  rendija: Object.freeze({ numero: 1, a: 60, d: 150, lambda: 550, huygens: false }),
+  rendija: Object.freeze({ abertura: 'una', a: 60, d: 150, D: 60, lambda: 550, huygens: false }),
 });
-// a: anchura de cada rendija (µm); d: separación entre centros (µm); lambda (nm).
-export const RANGOS = Object.freeze({ 'rendija.a': [10, 150, 1], 'rendija.d': [60, 400, 5], 'rendija.lambda': [400, 700, 5] });
+// abertura: 'una' | 'dos' (rendijas verticales → franjas verticales) | 'circular' (agujero → anillos de Airy).
+// a: anchura de cada rendija (µm); d: separación entre centros (µm); D: diámetro del agujero (µm); lambda (nm).
+export const ABERTURAS = Object.freeze(['una', 'dos', 'circular']);
+export const RANGOS = Object.freeze({ 'rendija.a': [10, 150, 1], 'rendija.d': [60, 400, 5], 'rendija.D': [20, 200, 1], 'rendija.lambda': [400, 700, 5] });
 // Pantalla fija para comparar: ±PANTALLA mm a L = 1 m. Con a ≥ 10 µm y λ ≤ 700 nm, el primer mínimo cae a ≤ 70,2 mm,
-// así que la mancha central nunca se recorta.
+// y con un agujero de D ≥ 20 µm el primer anillo oscuro cae a ≤ 42,8 mm: la mancha central nunca se recorta.
 export const L = 1, PANTALLA = 75;
 const copia = e => ({ montaje: e.montaje, pausa: e.pausa, rendija: { ...e.rendija } });
 const leer = (e, c) => { const [g, k] = c.split('.'); return k ? e[g][k] : e[g] };
@@ -21,26 +23,32 @@ const escribir = (e, c, v) => { const [g, k] = c.split('.'); if (k) e[g][k] = v;
 export function valorValido(control, v) {
   if (control === 'montaje') { if (!MONTAJES.includes(v)) throw new RangeError('montaje: ' + MONTAJES.join(', ')); return v }
   if (control === 'pausa' || control === 'rendija.huygens') return !!v;
-  if (control === 'rendija.numero') { const n = Number(v); if (n !== 1 && n !== 2) throw new RangeError('una o dos rendijas'); return n }
+  if (control === 'rendija.abertura') { if (!ABERTURAS.includes(v)) throw new RangeError('abertura: ' + ABERTURAS.join(', ')); return v }
   const r = RANGOS[control]; if (!r) throw new RangeError('Control desconocido: ' + control);
   const x = Number(v); if (!Number.isFinite(x)) throw new RangeError(control + ': número');
   return Math.min(r[1], Math.max(r[0], Math.round(x / r[2]) * r[2]));
 }
 // Corrige la combinación: con dos rendijas, la separación es al menos la anchura más 20 µm.
-function coherente(e) { if (e.rendija.d < e.rendija.a + 20) e.rendija.d = Math.min(RANGOS['rendija.d'][1], Math.ceil((e.rendija.a + 20) / 5) * 5); return e }
+function coherente(e) { if (e.rendija.abertura === 'dos' && e.rendija.d < e.rendija.a + 20) e.rendija.d = Math.min(RANGOS['rendija.d'][1], Math.ceil((e.rendija.a + 20) / 5) * 5); return e }
 
 // Escala de la cubeta de ondas (dibujo, no a escala): λ dibujada entre 10 y 18 px según el color, y las
 // rendijas 12 veces más estrechas en relación con λ, para que la apertura se vea en una cubeta pequeña.
 export const REDUCCION_CUBETA = 12;
 export function cubeta(r) {
   const lambdaPx = 10 + (r.lambda - 400) / 300 * 8, k = lambdaPx / (r.lambda * 1e-3) / REDUCCION_CUBETA;
-  const aPx = Math.max(2, r.a * k), dPx = r.d * k;
-  return { lambdaPx, aberturas: r.numero === 1 ? [{ centro: 0, ancho: aPx }] : [{ centro: -dPx / 2, ancho: aPx }, { centro: dPx / 2, ancho: aPx }] };
+  // El agujero circular se dibuja en la cubeta por su corte central (una abertura de anchura D).
+  const aPx = Math.max(2, (r.abertura === 'circular' ? r.D : r.a) * k), dPx = r.d * k;
+  return { lambdaPx, aberturas: r.abertura === 'dos' ? [{ centro: -dPx / 2, ancho: aPx }, { centro: dPx / 2, ancho: aPx }] : [{ centro: 0, ancho: aPx }] };
 }
 export function calcular(e) {
   const r = e.rendija, una = D.rendija({ a: r.a, lambda: r.lambda, L });
-  const patron = r.numero === 1 ? { ...una, envolvente: una.intensidad, interfranja: null } : D.dobleRendija({ a: r.a, d: r.d, lambda: r.lambda, L });
-  return { patron, unaRendija: una, pantalla: PANTALLA, cubeta: cubeta(r) };
+  let patron;
+  if (r.abertura === 'circular') { const c = D.circular({ D: r.D, lambda: r.lambda, L }); patron = { ...c, envolvente: c.intensidad, interfranja: null, anchoCentral: c.diametroCentral } }
+  else if (r.abertura === 'dos') patron = D.dobleRendija({ a: r.a, d: r.d, lambda: r.lambda, L });
+  else patron = { ...una, envolvente: una.intensidad, interfranja: null };
+  // Para la pared en 3D: D.imagenPared(fisica.abertura, ancho, alto, fisica.pantalla) → intensidades 0–1 en luz lineal.
+  const abertura = { tipo: r.abertura, a: r.a, d: r.d, D: r.D, lambda: r.lambda, L };
+  return { patron, unaRendija: una, abertura, pantalla: PANTALLA, cubeta: cubeta(r) };
 }
 
 const PLANTILLA = `
@@ -52,19 +60,22 @@ const PLANTILLA = `
   <div class="view pol-view" data-k="vistaFotones" hidden></div>
   <p class="hint" data-k="pista">Cambia la anchura de la rendija y la longitud de onda.</p></section>
  <aside class="panel side"><h2>Rendija</h2>
-  <div class="dif-numero" role="group" aria-label="Número de rendijas"><button type="button" data-n="1" aria-pressed="true">Una rendija</button><button type="button" data-n="2" aria-pressed="false">Dos rendijas</button></div>
-  <label for="dif-a">Anchura de la rendija <output data-o="rendija.a"></output></label><input id="dif-a" type="range" data-c="rendija.a">
+  <div class="dif-numero" role="group" aria-label="Abertura"><button type="button" data-ab="una" aria-pressed="true">Una rendija</button><button type="button" data-ab="dos" aria-pressed="false">Dos rendijas</button><button type="button" data-ab="circular" aria-pressed="false">Agujero circular</button></div>
+  <div data-k="ctlA"><label for="dif-a">Anchura de la rendija <output data-o="rendija.a"></output></label><input id="dif-a" type="range" data-c="rendija.a"></div>
+  <div data-k="ctlDiam" hidden><label for="dif-D">Diámetro del agujero <output data-o="rendija.D"></output></label><input id="dif-D" type="range" data-c="rendija.D"></div>
   <div data-k="ctlD" hidden><label for="dif-d">Separación entre rendijas <output data-o="rendija.d"></output></label><input id="dif-d" type="range" data-c="rendija.d"></div>
   <label for="dif-l">Longitud de onda <output data-o="rendija.lambda"></output></label><input id="dif-l" type="range" data-c="rendija.lambda">
   <label><input type="checkbox" data-c="rendija.huygens"> Ver los emisores de Huygens</label>
   <hr><h2>En la pantalla</h2>
-  <div class="reading"><div class="pol-ancho">Anchura de la mancha central<b data-r="central">—</b><small>pantalla a 1 m</small></div><div class="pol-ancho" data-k="lecFranjas" hidden>Distancia entre franjas brillantes<b data-r="franjas">—</b><small>cerca del centro</small></div></div>
+  <div class="reading"><div class="pol-ancho"><span data-k="lecCentral">Anchura de la mancha central</span><b data-r="central">—</b><small>pantalla a 1 m</small></div><div class="pol-ancho" data-k="lecFranjas" hidden>Distancia entre franjas brillantes<b data-r="franjas">—</b><small>cerca del centro</small></div></div>
  </aside>
 </div>
 <details class="panel onda-modelo pol-hipotesis"><summary>Modelo e hipótesis</summary><ul>
  <li>La luz llega como una onda plana de una sola longitud de onda. Al pasar por la rendija, cada punto de la abertura se comporta como un nuevo emisor (principio de Huygens) y la onda se abre.</li>
+ <li>Con rendijas verticales, en la pared aparecen franjas verticales; con un agujero circular, un disco brillante rodeado de anillos (disco de Airy).</li>
  <li>Con dos rendijas, las ondas que salen de cada una se suman donde llegan en fase (franjas claras) y se anulan donde llegan en contrafase (franjas oscuras).</li>
  <li>La pantalla está a 1 m y lejos de la rendija comparada con su anchura. Las medidas de la pantalla salen del cálculo, no de una medida real.</li>
+ <li>Con el agujero circular, la cubeta de ondas muestra un corte por su centro.</li>
  <li>La cubeta de ondas no está a escala: las rendijas reales miden micras y en el dibujo se ven ${REDUCCION_CUBETA} veces más estrechas respecto a la longitud de onda para que la apertura se vea en poco espacio.</li>
  <li>En «Luz que llega poco a poco», cada punto es la llegada de un fotón. La posición de cada uno es aleatoria, pero muchos juntos dibujan el mismo patrón que la onda.</li></ul></details>`;
 
@@ -79,15 +90,16 @@ export function montar(host, opciones = {}) {
   function pintar() {
     const m = estado.montaje, r = estado.rendija;
     for (const b of host.querySelectorAll('[data-m]')) { b.setAttribute('aria-pressed', String(b.dataset.m === m)); b.disabled = bloqueados.has('montaje') }
-    for (const b of host.querySelectorAll('[data-n]')) { b.setAttribute('aria-pressed', String(+b.dataset.n === r.numero)); b.disabled = bloqueados.has('rendija.numero') }
+    for (const b of host.querySelectorAll('[data-ab]')) { b.setAttribute('aria-pressed', String(b.dataset.ab === r.abertura)); b.disabled = bloqueados.has('rendija.abertura') }
     $('vistaOndas').hidden = m !== 'ondas'; $('vistaFotones').hidden = m !== 'fotones';
     $('titulo').textContent = 'Difracción · ' + (m === 'ondas' ? 'Ondas y pantalla' : 'Luz que llega poco a poco');
-    $('pista').textContent = m === 'ondas' ? (r.numero === 1 ? 'Cambia la anchura de la rendija y la longitud de onda.' : 'Cambia la separación entre rendijas y observa las franjas.') : 'Mira dónde caen los puntos de luz. Al principio parecen al azar.';
+    $('pista').textContent = m === 'ondas' ? ({ una: 'Cambia la anchura de la rendija y la longitud de onda.', dos: 'Cambia la separación entre rendijas y observa las franjas.', circular: 'Cambia el tamaño del agujero y mira los anillos.' })[r.abertura] : 'Mira dónde caen los puntos de luz. Al principio parecen al azar.';
     $('pausa').setAttribute('aria-pressed', String(estado.pausa)); $('pausa').textContent = estado.pausa ? 'Continuar' : 'Pausar';
-    $('ctlD').hidden = r.numero !== 2; $('lecFranjas').hidden = r.numero !== 2;
+    $('ctlD').hidden = r.abertura !== 'dos'; $('lecFranjas').hidden = r.abertura !== 'dos'; $('ctlA').hidden = r.abertura === 'circular'; $('ctlDiam').hidden = r.abertura !== 'circular';
+    $('lecCentral').textContent = r.abertura === 'circular' ? 'Diámetro del disco central' : 'Anchura de la mancha central';
     for (const el of host.querySelectorAll('[data-c]')) { const v = leer(estado, el.dataset.c); if (el.type === 'checkbox') el.checked = v; else el.value = v; el.disabled = bloqueados.has(el.dataset.c) }
     for (const o of host.querySelectorAll('[data-o]')) { const c = o.dataset.o, v = leer(estado, c); o.textContent = v + (c === 'rendija.lambda' ? ' nm' : ' µm') }
-    const p = fisica.patron; host.querySelector('[data-r="central"]').textContent = mm(fisica.unaRendija.anchoCentral);
+    const p = fisica.patron; host.querySelector('[data-r="central"]').textContent = mm(r.abertura === 'circular' ? p.diametroCentral : fisica.unaRendija.anchoCentral);
     host.querySelector('[data-r="franjas"]').textContent = p.interfranja ? mm(p.interfranja) : '—';
     if (m !== mostrado) { mostrado = m; vistas[m].redimensionar() }
     for (const k of MONTAJES) vistas[k].activar(m === k && !estado.pausa);
@@ -101,7 +113,7 @@ export function montar(host, opciones = {}) {
   }
   for (const el of host.querySelectorAll('[data-c]')) el.addEventListener(el.type === 'checkbox' ? 'change' : 'input', () => cambiar(el.dataset.c, el.type === 'checkbox' ? el.checked : el.value, 'usuario'));
   for (const b of host.querySelectorAll('[data-m]')) b.onclick = () => cambiar('montaje', b.dataset.m, 'usuario');
-  for (const b of host.querySelectorAll('[data-n]')) b.onclick = () => cambiar('rendija.numero', b.dataset.n, 'usuario');
+  for (const b of host.querySelectorAll('[data-ab]')) b.onclick = () => cambiar('rendija.abertura', b.dataset.ab, 'usuario');
   $('pausa').onclick = () => cambiar('pausa', !estado.pausa, 'usuario');
   const ro = new ResizeObserver(() => { for (const k of MONTAJES) vistas[k].redimensionar() }); ro.observe(host);
   pintar();

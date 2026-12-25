@@ -75,4 +75,18 @@ rechaza(() => D.dobleRendija({ a: 50, d: 20 }));
 { const r = D.dobleRendija({ a: 20, d: 100 }), m = D.muestreadorPantalla(r.intensidad, -20, 20); let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
   const cajas = new Array(80).fill(0), N = 200000; for (let i = 0; i < N; i++) { const x = m(rnd()); ok(x >= -20 && x <= 20, 'rango'); cajas[Math.min(79, Math.floor((x + 20) / 0.5))]++ }
   let tot = 0; const esp = cajas.map((_, i) => { const v = r.intensidad(-20 + 0.5 * i + 0.25); tot += v; return v }); let err = 0; cajas.forEach((c, i) => err += Math.abs(c / N - esp[i] / tot)); ok(err < 0.05, 'histograma ≈ intensidad (' + err.toFixed(3) + ')') }
+
+// Agujero circular: anillos de Airy en la pared (1,22 λL/D) e imagen de la pared.
+for (const Dm of [20, 60, 200]) for (const l of [450, 650]) {
+  const c = D.circular({ D: Dm, lambda: l }); cerca(c.intensidad(0), 1, 1e-12, 'centro');
+  cerca(c.intensidad(c.radioPrimerAnillo), 0, 1e-12, 'primer anillo oscuro'); cerca(c.radioPrimerAnillo, Math.tan(Math.asin(1.21967 * l * 1e-9 / (Dm * 1e-6))) * 1e3, 1e-3, '1,22 λ L / D');
+  ok(c.intensidad(c.radioPrimerAnillo * 1.6) > 0.005 && c.intensidad(c.radioPrimerAnillo * 1.6) < 0.03, 'primer anillo brillante ~1,7 %');
+}
+ok(D.circular({ D: 20, lambda: 700 }).radioPrimerAnillo < 75, 'cabe en la pared con el agujero más pequeño');
+ok(D.circular({ D: 30 }).diametroCentral > D.circular({ D: 120 }).diametroCentral, 'agujero más pequeño, disco más grande');
+{ const W = 64, H = 32, una = D.imagenPared({ tipo: 'una', a: 40 }, W, H), cir = D.imagenPared({ tipo: 'circular', D: 40 }, W, H), dos = D.imagenPared({ tipo: 'dos', a: 20, d: 120 }, W, H);
+  for (let j = 1; j < H; j++) for (let i = 0; i < W; i++) { ok(una[j * W + i] === una[i] && dos[j * W + i] === dos[i], 'rendijas: franjas verticales') }
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { cerca(cir[j * W + i], cir[(H - 1 - j) * W + (W - 1 - i)], 1e-6, 'anillos simétricos') }
+  ok(cir[(H / 2) * W + W / 2] > 0.9 && cir[0] < cir[(H / 2) * W + W / 2], 'brillo en el centro');
+  ok(D.imagenPared({ tipo: 'una' }).length === 512 * 256 && D.imagenPared({ tipo: 'una' }).every(v => v >= 0 && v <= 1 + 1e-6), 'tamaño y rango'); }
 console.log(`propiedades/difraccion.js: ${n} comprobaciones correctas`);

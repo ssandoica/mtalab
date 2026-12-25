@@ -148,3 +148,28 @@ export function muestreadorPantalla(intensidad, xmin, xmax, n = 4000) {
   const tot = F[n];
   return u => { const t = Math.min(.999999, Math.max(0, u)) * tot; let lo = 0, hi = n; while (hi - lo > 1) { const m = (lo + hi) >> 1; F[m] < t ? lo = m : hi = m } const f = (t - F[lo]) / Math.max(1e-300, F[hi] - F[lo]); return xs[lo] + (xs[hi] - xs[lo]) * f };
 }
+
+// ---------- agujero circular sobre una pared: anillos de Airy ----------
+// Agujero de diámetro D (µm), luz λ (nm), pared a L (m). Intensidad relativa a r mm del centro de la pared.
+export function circular({ D = 60, lambda = 550, L = 1 } = {}) {
+  pos(D, 'diámetro'); pos(lambda, 'λ'); pos(L, 'L');
+  const k = Math.PI * (D * 1e-6) / (lambda * 1e-9);
+  const intensidad = r => { num(r, 'r'); const s = Math.abs(r * 1e-3) / Math.hypot(r * 1e-3, L), v = k * s; return v < 1e-9 ? 1 : (2 * besselJ1(v) / v) ** 2 };
+  const s1 = 3.8317059702 / k;                                   // sen θ del primer anillo oscuro (≈ 1,22 λ / D)
+  const radioPrimerAnillo = s1 < 1 ? L * Math.tan(Math.asin(s1)) * 1e3 : Infinity;
+  return { intensidad, radioPrimerAnillo, diametroCentral: 2 * radioPrimerAnillo };
+}
+
+// ---------- imagen de la pared (para la textura 3D) ----------
+// Devuelve la intensidad relativa (0–1, luz lineal) en una rejilla ancho×alto que cubre ±semi mm en
+// horizontal y la parte proporcional en vertical. Rendijas verticales → franjas verticales (la intensidad
+// solo depende de x); agujero circular → anillos (depende de la distancia al centro).
+//   abertura: { tipo: 'una' | 'dos' | 'circular', a, d, D, lambda, L }
+export function imagenPared(abertura, ancho = 512, alto = 256, semi = 75) {
+  const { tipo = 'una', a = 60, d = 150, D = 60, lambda = 550, L = 1 } = abertura || {};
+  const f = tipo === 'circular' ? circular({ D, lambda, L }).intensidad : tipo === 'dos' ? dobleRendija({ a, d, lambda, L }).intensidad : rendija({ a, lambda, L }).intensidad;
+  const out = new Float32Array(ancho * alto), mmPorPx = 2 * semi / ancho;
+  if (tipo === 'circular') { for (let j = 0; j < alto; j++) for (let i = 0; i < ancho; i++) out[j * ancho + i] = f(Math.hypot((i + .5 - ancho / 2) * mmPorPx, (j + .5 - alto / 2) * mmPorPx)) }
+  else { const fila = new Float32Array(ancho); for (let i = 0; i < ancho; i++) fila[i] = f((i + .5 - ancho / 2) * mmPorPx); for (let j = 0; j < alto; j++) out.set(fila, j * ancho) }
+  return out;
+}

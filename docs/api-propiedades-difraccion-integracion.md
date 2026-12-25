@@ -11,9 +11,16 @@ Petición de Sergio: muy visual; es el momento en que entienden la doble rendija
 | Física y pruebas | Claude | `propiedades/difraccion.js`, `pruebas/difraccion.test.mjs` |
 | Estructura, estado, controles, lecturas, hipótesis y enrutado | Claude | `propiedades/difraccion/lab.js`, `index.html`, enlaces en las pestañas, `.dif` en `propiedades.css` |
 | Validación de retos y pruebas | Claude | `propiedades/difraccion/retos.js`, `pruebas/difraccion-lab.test.mjs` |
-| Cubeta de ondas y pantalla | GPT | `propiedades/difraccion/vista-ondas.js` (sustituye a la provisional) |
+| Escena 3D: cubeta de ondas y pared con el patrón | GPT | `propiedades/difraccion/vista-ondas.js` (sustituye a la provisional) |
 | Llegada de fotones uno a uno | GPT | `propiedades/difraccion/vista-fotones.js` (sustituye a la provisional) |
 | Interfaz de los retos y acabado | GPT | `propiedades/difraccion/retos-ui.js` (nuevo) |
+
+## Petición de Sergio (23:32): pared en 3D
+
+«Que en 3D se vean las franjas en una pared… claroscuras… y que se puedan hacer franjas verticales o circulares para ver el patrón de Airy». Por eso la abertura puede ser una rendija, dos rendijas (rendijas verticales → franjas verticales en la pared) o un agujero circular (→ disco central y anillos de Airy). La pared con el patrón es la pieza central del montaje «ondas» en 3D.
+
+- `imagenPared(fisica.abertura, ancho, alto, fisica.pantalla)` (en `difraccion.js`) → Float32Array de intensidades 0–1 en luz LINEAL que cubre ±75 mm en horizontal. Úsala como textura de la pared (convertir a sRGB y teñir con el color de λ; en three.js, DataTexture con `colorSpace` adecuado o conversión en el shader). Rendijas: la intensidad solo depende de x (franjas verticales); agujero: de la distancia al centro.
+- Las bandas laterales y los anillos son débiles (el primer anillo ≈ 1,7 % del centro; la primera banda lateral ≈ 4,7 %). Si para verlos hace falta un realce, que sea una «exposición» indicada en pantalla (multiplicar la intensidad y saturar el centro), como el contraste realzado del Espectro, sin cambiar el cálculo.
 
 ## Montajes
 
@@ -28,13 +35,15 @@ Estado:
 
 ```js
 { montaje: 'ondas' | 'fotones', pausa: false,
-  rendija: { numero: 1 | 2, a: 60 /* µm, 10–150 */, d: 150 /* µm, 60–400; d ≥ a + 20 */, lambda: 550 /* nm, 400–700 */, huygens: false } }
+  rendija: { abertura: 'una' | 'dos' | 'circular', a: 60 /* µm, 10–150 */, d: 150 /* µm, 60–400; d ≥ a + 20 con dos rendijas */,
+             D: 60 /* µm, 20–200, diámetro del agujero */, lambda: 550 /* nm, 400–700 */, huygens: false } }
 ```
 
 `fisica`:
 
 ```js
-{ patron,        // rendija() o dobleRendija(): intensidad(x mm), envolvente(x mm), interfranja (mm o null), primerMinimo…
+{ patron,        // rendija(), dobleRendija() o circular(): intensidad(x mm; con agujero, r mm), envolvente, interfranja (mm o null), anchoCentral / diametroCentral…
+  abertura,      // { tipo, a, d, D, lambda, L } para imagenPared()
   unaRendija,    // rendija() de una sola rendija con esa anchura (anchoCentral, apertura)
   pantalla: 75,  // semialtura FIJA de la pantalla en mm (L = 1 m). Con a ≥ 10 µm y λ ≤ 700 nm el primer mínimo cae a ≤ 70,2 mm: nunca se recorta la mancha central
   cubeta: { lambdaPx, aberturas: [{ centro, ancho }] } }  // para campoHuygens(): dibujo NO a escala (λ de 10 a 18 px según el color; rendijas 12 veces más estrechas respecto a λ)
@@ -52,14 +61,15 @@ Evento `change`: `{ origen, control, anterior, estado, fisica }`.
 
 ## Retos (validación de Claude, `difraccion/retos.js`)
 
-`RETOS` (5: estrechar, color, dos, separar —título «Acercar las rendijas»—, fotones), `crearSeguimiento()` (`registrar(evento)`, `fijarInicio(estado, fisica)` al empezar el reto), `evaluar(id, estado, fisica, seg, { fotonesVistos })`. De observación, sin cálculos:
+`RETOS` (6: estrechar, color, dos, separar —título «Acercar las rendijas»—, agujero, fotones), `crearSeguimiento()` (`registrar(evento)`, `fijarInicio(estado, fisica)` al empezar el reto), `evaluar(id, estado, fisica, seg, { fotonesVistos })`. De observación, sin cálculos:
 
 - Estrechar: la mancha central llega al doble de anchura.
 - Color: λ cambia al menos 150 nm.
 - Dos: se abre la segunda rendija.
 - Acercar: la distancia entre franjas crece al menos 1,5 veces.
+- Agujero: cambiar a agujero circular y hacerlo más pequeño hasta que el disco central sea 1,5 veces mayor.
 - Fotones: al menos 2000 fotones vistos.
 
 ## Comprobaciones
 
-`node ud1-1/propiedades/pruebas/difraccion.test.mjs` (206 642) y `difraccion-lab.test.mjs` (8618). Chromium: navegación Polarización ↔ Difracción ↔ Reflexión con liberación de recursos, escritorio y móvil, sin errores.
+`node ud1-1/propiedades/pruebas/difraccion.test.mjs` (210 702) y `difraccion-lab.test.mjs` (14 233). Chromium: navegación Polarización ↔ Difracción ↔ Reflexión con liberación de recursos, escritorio y móvil, sin errores.
