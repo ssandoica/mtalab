@@ -53,9 +53,9 @@ export function calcular(e) {
 
 const PLANTILLA = `
 <nav class="prop-tabs" aria-label="Experimento"><a class="prop-tab" href="#propiedades/reflexion">Reflexión</a><a class="prop-tab" href="#propiedades/refraccion">Refracción</a><a class="prop-tab" href="#propiedades/dispersion">Dispersión</a><a class="prop-tab" href="#propiedades/polarizacion">Polarización</a><button type="button" aria-pressed="true" aria-current="page">Difracción</button></nav>
-<div class="pol-montajes" role="group" aria-label="Montaje"><button type="button" data-m="ondas" aria-pressed="true">Ondas y pantalla</button><button type="button" data-m="fotones" aria-pressed="false">Luz que llega poco a poco</button></div>
 <div class="layout">
- <section class="panel"><div class="toolbar"><strong data-k="titulo">Difracción · Ondas y pantalla</strong><button type="button" data-k="pausa" aria-pressed="false">Pausar</button></div>
+ <section class="panel"><div class="toolbar"><strong data-k="titulo">Difracción</strong><button type="button" data-k="pausa" aria-pressed="false">Pausar</button></div>
+  <div class="dif-vbar dif-view-tabs" role="group" aria-label="Vista de difracción"><button type="button" data-v="3d" data-m="ondas" aria-pressed="true">Banco 3D</button><button type="button" data-v="pared" aria-pressed="false">Pared</button><button type="button" data-v="ondas" aria-pressed="false">Ondas</button><button type="button" data-v="fotones" data-m="fotones" aria-pressed="false" title="Luz que llega poco a poco">Fotones</button></div>
   <div class="view pol-view" data-k="vistaOndas"></div>
   <div class="view pol-view" data-k="vistaFotones" hidden></div>
   <p class="hint" data-k="pista">Cambia la anchura de la rendija y la longitud de onda.</p></section>
@@ -77,22 +77,33 @@ const PLANTILLA = `
  <li>La pantalla está a 1 m y lejos de la rendija comparada con su anchura. Las medidas de la pantalla salen del cálculo, no de una medida real.</li>
  <li>Con el agujero circular, la cubeta de ondas muestra un corte por su centro.</li>
  <li>En la pared, la exposición visual puede aumentarse para distinguir las franjas y anillos débiles; no cambia el patrón calculado.</li><li>La cubeta de ondas no está a escala: las rendijas reales miden micras y en el dibujo se ven ${REDUCCION_CUBETA} veces más estrechas respecto a la longitud de onda para que la apertura se vea en poco espacio.</li>
- <li>En «Luz que llega poco a poco», cada punto es la llegada de un fotón. La posición de cada uno es aleatoria, pero muchos juntos dibujan el mismo patrón que la onda.</li></ul></details>`;
+ <li>En la vista «Fotones», cada punto es la llegada de un fotón. La posición de cada uno es aleatoria, pero muchos juntos dibujan el mismo patrón que la onda.</li></ul></details>`;
 
 const mm = x => (x >= 10 ? Math.round(x) : Math.round(x * 10) / 10).toString().replace('.', ',') + ' mm';
+// La navegación visual es independiente de la configuración física del experimento.
+export function estadoVista(v,montaje,vistaOndas,bloqueado,bancoDisponible=true){
+  const m=v==='fotones'?'fotones':'ondas';
+  return { pulsado:montaje===m&&(m==='fotones'||v===vistaOndas), desactivado:(v==='3d'&&!bancoDisponible)||(bloqueado&&montaje!==m) };
+}
 export function montar(host, opciones = {}) {
   host.classList.add('prop-lab', 'pol', 'dif'); host.innerHTML = PLANTILLA;
   const $ = k => host.querySelector(`[data-k="${k}"]`), ctrl = c => host.querySelector(`[data-c="${c}"]`);
-  let estado = copia(ESTADO_INICIAL), fisica = calcular(estado), bloqueados = new Set(), mostrado = null; const oyentes = new Set();
+  let estado = copia(ESTADO_INICIAL), fisica = calcular(estado), bloqueados = new Set(), mostrado = null, vistaOndas = '3d', bancoDisponible = true; const oyentes = new Set();
   for (const [c, [a, b, s]] of Object.entries(RANGOS)) Object.assign(ctrl(c), { min: a, max: b, step: s });
-  const api = { emitir: (c, v) => cambiar(c, v, 'usuario'), getEstado: () => copia(estado), getFisica: () => fisica, bloqueado: c => bloqueados.has(c) };
+  const api = { emitir: (c, v) => cambiar(c, v, 'usuario'), getEstado: () => copia(estado), getFisica: () => fisica, bloqueado: c => bloqueados.has(c), vistaCambiada(v,webgl=true){vistaOndas=v;bancoDisponible=webgl;pintarVistas()} };
   const vistas = { ondas: (opciones.vistaOndas || crearVistaOndas)($('vistaOndas'), api), fotones: (opciones.vistaFotones || crearVistaFotones)($('vistaFotones'), api) };
+  function pintarVistas() {
+    for(const b of host.querySelectorAll('[data-v]')){
+      const {pulsado,desactivado}=estadoVista(b.dataset.v,estado.montaje,vistaOndas,bloqueados.has('montaje'),bancoDisponible);
+      b.setAttribute('aria-pressed',String(pulsado));b.disabled=desactivado;
+    }
+  }
   function pintar() {
     const m = estado.montaje, r = estado.rendija;
-    for (const b of host.querySelectorAll('[data-m]')) { b.setAttribute('aria-pressed', String(b.dataset.m === m)); b.disabled = bloqueados.has('montaje') }
+    pintarVistas();
     for (const b of host.querySelectorAll('[data-ab]')) { b.setAttribute('aria-pressed', String(b.dataset.ab === r.abertura)); b.disabled = bloqueados.has('rendija.abertura') }
     $('vistaOndas').hidden = m !== 'ondas'; $('vistaFotones').hidden = m !== 'fotones';
-    $('titulo').textContent = 'Difracción · ' + (m === 'ondas' ? 'Ondas y pantalla' : 'Luz que llega poco a poco');
+    $('titulo').textContent = 'Difracción';
     $('pista').textContent = m === 'ondas' ? ({ una: 'Cambia la anchura de la rendija y la longitud de onda.', dos: 'Cambia la separación entre rendijas y observa las franjas.', circular: 'Cambia el tamaño del agujero y mira los anillos.' })[r.abertura] : 'Mira dónde caen los puntos de luz. Al principio parecen al azar.';
     $('pausa').setAttribute('aria-pressed', String(estado.pausa)); $('pausa').textContent = estado.pausa ? 'Continuar' : 'Pausar';
     $('ctlHuygens').hidden = m !== 'ondas'; $('ctlD').hidden = r.abertura !== 'dos'; $('lecFranjas').hidden = r.abertura !== 'dos'; $('ctlA').hidden = r.abertura === 'circular'; $('ctlDiam').hidden = r.abertura !== 'circular';
@@ -112,7 +123,12 @@ export function montar(host, opciones = {}) {
     const anterior = copia(estado); escribir(estado, control, v); coherente(estado); fisica = calcular(estado); pintar(); emitir(origen, control, anterior); return true;
   }
   for (const el of host.querySelectorAll('[data-c]')) el.addEventListener(el.type === 'checkbox' ? 'change' : 'input', () => cambiar(el.dataset.c, el.type === 'checkbox' ? el.checked : el.value, 'usuario'));
-  for (const b of host.querySelectorAll('[data-m]')) b.onclick = () => cambiar('montaje', b.dataset.m, 'usuario');
+  for (const b of host.querySelectorAll('[data-v]')) b.onclick = () => {
+    const v=b.dataset.v,m=v==='fotones'?'fotones':'ondas';
+    if(bloqueados.has('montaje')&&estado.montaje!==m)return;
+    if(estado.montaje!==m)cambiar('montaje',m,'usuario');
+    if(m==='ondas'){vistas.ondas.seleccionar?.(v);pintarVistas()}
+  };
   for (const b of host.querySelectorAll('[data-ab]')) b.onclick = () => cambiar('rendija.abertura', b.dataset.ab, 'usuario');
   $('pausa').onclick = () => cambiar('pausa', !estado.pausa, 'usuario');
   const ro = new ResizeObserver(() => { for (const k of MONTAJES) vistas[k].redimensionar() }); ro.observe(host);
