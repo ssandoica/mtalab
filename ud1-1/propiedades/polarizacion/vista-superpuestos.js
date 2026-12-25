@@ -3,13 +3,13 @@
 import { aSRGB } from './imagen.js';
 
 export function crearVista(contenedor, api) {
-  const cv = document.createElement('canvas'); cv.style.touchAction = 'none';
-  cv.setAttribute('aria-label', 'Dos filtros polarizadores sobre una mesa de luz (vista provisional)');
+  const cv = document.createElement('canvas'); cv.style.cssText='display:block;width:100%;height:100%;touch-action:none';
+  cv.setAttribute('aria-label', 'Dos filtros polarizadores sobre una mesa de luz');
   contenedor.append(cv);
   const g = cv.getContext('2d'), corte = new AbortController();
   let estado = api.getEstado(), fisica = api.getFisica(), W = 1, H = 1, arrastre = null;
   const gris = l => { const v = Math.round(aSRGB(Math.min(1, l)) * 255); return `rgb(${v},${v},${Math.min(255, v + 6)})` };
-  const geo = () => { const r = Math.min(W * .26, H * .38); return { r, A: [W / 2 - r * .55, H / 2], B: [W / 2 + r * .55, H / 2] } };
+  const geo = () => { const r = Math.min(W * .26, H * .30); return { r, A: [W / 2 - r * .55, H / 2], B: [W / 2 + r * .55, H / 2] } };
 
   function disco([x, y], r) { g.beginPath(); g.arc(x, y, r, 0, 7) }
   function ejes([x, y], r, eje, control) {
@@ -21,14 +21,14 @@ export function crearVista(contenedor, api) {
   function dibujar() {
     const s = fisica.superpuestos, { r, A, B } = geo(), e = estado.superpuestos;
     g.fillStyle = '#07101a'; g.fillRect(0, 0, W, H);
-    g.fillStyle = gris(s.sinFiltro * .92); g.fillRect(W * .06, H * .08, W * .88, H * .84);          // mesa de luz
+    const frame=g.createLinearGradient(0,0,W,H);frame.addColorStop(0,'#8194a1');frame.addColorStop(.4,'#283947');frame.addColorStop(1,'#667988');g.fillStyle=frame;g.beginPath();g.roundRect(W*.035,H*.055,W*.93,H*.82,14);g.fill();g.fillStyle='#101b24';g.beginPath();g.roundRect(W*.045,H*.065,W*.91,H*.80,10);g.fill();g.fillStyle = gris(s.sinFiltro * .92); g.beginPath();g.roundRect(W*.06,H*.08,W*.88,H*.77,7);g.fill();          // mesa de luz
     g.fillStyle = gris(s.soloA * .92); disco(A, r); g.fill();
     g.fillStyle = gris(s.soloB * .92); disco(B, r); g.fill();
     g.save(); disco(A, r); g.clip(); g.fillStyle = gris(s.ambos * .92); disco(B, r); g.fill(); g.restore();  // solape
-    g.strokeStyle = 'rgba(20,30,40,.6)'; g.lineWidth = 2; disco(A, r); g.stroke(); disco(B, r); g.stroke();
+    for(const p of [A,B]){g.strokeStyle='#263743';g.lineWidth=7;disco(p,r+3);g.stroke();g.strokeStyle='#8194a1';g.lineWidth=1.5;disco(p,r+6);g.stroke();for(let i=0;i<36;i++){const a=i*Math.PI/18;g.strokeStyle=i%3===0?'#dce7ed':'#8194a1';g.lineWidth=1;g.beginPath();g.moveTo(p[0]+Math.sin(a)*(r+2),p[1]-Math.cos(a)*(r+2));g.lineTo(p[0]+Math.sin(a)*(r+(i%3===0?8:5)),p[1]-Math.cos(a)*(r+(i%3===0?8:5)));g.stroke()}}
     ejes(A, r, e.ejeA, 'superpuestos.ejeA'); ejes(B, r, e.ejeB, 'superpuestos.ejeB');
-    g.fillStyle = '#a1acc3'; g.font = '13px Manrope, sans-serif'; g.textAlign = 'left'; g.fillText('Vista provisional', 12, 20);
-    g.textAlign = 'center'; g.fillStyle = '#1b2430'; g.fillText('A', A[0] - r * .6, H / 2 + 5); g.fillText('B', B[0] + r * .6, H / 2 + 5);
+    g.fillStyle = '#a1acc3'; g.font = '13px Manrope, sans-serif'; g.textAlign = 'left'; g.fillText('Mesa de luz · filtros polarizadores', 12, 16);
+    g.textAlign = 'center'; g.fillStyle = '#1b2430'; g.fillText('A · '+e.ejeA+'°', A[0], H / 2-r-14); g.fillText('B · '+e.ejeB+'°', B[0], H / 2-r-14); const items=[['Sin filtro',s.sinFiltro],['Un filtro',s.soloA],['Superposición',s.ambos]];items.forEach(([label,v],i)=>{const cx=W*(i+.5)/3;g.fillStyle='#c8d8e5';g.font='11px Manrope,sans-serif';g.fillText(label,cx,H*.92);g.fillStyle='#eef7ff';g.font='600 14px Manrope,sans-serif';g.fillText((Math.round(v*1000)/10).toLocaleString('es-ES')+' %',cx,H*.98)});
   }
   function redimensionar() { const b = contenedor.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); W = Math.max(1, b.width); H = Math.max(1, b.height); cv.width = Math.round(W * d); cv.height = Math.round(H * d); g.setTransform(d, 0, 0, d, 0, 0); dibujar() }
   const on = (n, f) => cv.addEventListener(n, f, { signal: corte.signal });
