@@ -32,6 +32,12 @@ Rendimiento medido en Node en este entorno: 300×200 px tarda 52 ms a f/4, 89 ms
 
 El tamaño de píxel (4 µm) es una elección del modelo, no un dato de una cámara concreta. Va en hipótesis.
 
+## Doble rendija y cubeta de ondas (petición de Sergio: aquí entienden la doble rendija y la naturaleza ondulatoria)
+
+- `dobleRendija({ a, d, lambda, L })` → `{ intensidad(x_mm), envolvente(x_mm), interfranja, unaRendija }`. Franjas de interferencia (cos²) dentro de la envolvente de una rendija (sinc²). Máximos en m·λ·L/d, franjas oscuras a medio camino; con d = 5a falta el quinto orden. Más separación → franjas más juntas; más λ → más separadas.
+- `campoHuygens({ aberturas: [{ centro, ancho }], lambda, ancho, alto, x0, emisoresPorLambda })` → `{ re, im }` (Float32Array ancho×alto) en unidades de dibujo (px, no a escala). Pared en x = x0; a la izquierda, onda plana. Animación sin recalcular: valor = re·cos ωt + im·sen ωt. La intensidad media (para la pantalla o para un mapa de franjas) es re² + im². Medido: 480×320 con dos rendijas, 58 ms; recalcular solo al cambiar anchura, separación o λ.
+- `muestreadorPantalla(intensidad, xmin, xmax)` → función u ∈ [0,1) ↦ x (mm), para dibujar los fotones llegando uno a uno y ver cómo forman las franjas (diapositiva 18: la luz se comporta como onda y como partícula).
+
 ## Hipótesis para la página (borrador)
 
 - Rendija: luz monocromática y pantalla lejana (aproximación de Fraunhofer). El dibujo está ampliado; las rendijas reales miden micras.

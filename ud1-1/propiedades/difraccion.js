@@ -100,3 +100,51 @@ export function desenfocarDifraccion(rgba, ancho, alto, N, { tamPixel = 4, desti
 }
 // Cuántos píxeles mide el disco central para un tamaño de píxel dado (para rotular «el disco cubre n píxeles»).
 export const pixelesDisco = (N, tamPixel = 4, lambda = 550) => diametroAiry(N, lambda) / tamPixel;
+
+// ---------- doble rendija (Young) ----------
+// Dos rendijas de anchura a (µm) separadas d (µm, de centro a centro). Intensidad relativa en la pantalla:
+// franjas de interferencia (cos²) dentro de la envolvente de difracción de cada rendija (sinc²).
+export function dobleRendija({ a = 20, d = 100, lambda = 550, L = 1 } = {}) {
+  pos(a, 'anchura'); pos(d, 'separación'); pos(lambda, 'λ'); pos(L, 'L'); if (d < a) throw new RangeError('la separación no puede ser menor que la anchura');
+  const ka = Math.PI * (a * 1e-6) / (lambda * 1e-9), kd = Math.PI * (d * 1e-6) / (lambda * 1e-9);
+  const sen = x => (x * 1e-3) / Math.hypot(x * 1e-3, L);
+  const envolvente = x => { num(x, 'x'); const b = ka * sen(x); return b === 0 ? 1 : (Math.sin(b) / b) ** 2 };
+  const intensidad = x => envolvente(x) * Math.cos(kd * sen(x)) ** 2;
+  const s1 = (lambda * 1e-9) / (d * 1e-6);
+  const interfranja = s1 < 1 ? L * Math.tan(Math.asin(s1)) * 1e3 : Infinity;        // mm entre franjas brillantes (cerca del centro)
+  return { intensidad, envolvente, interfranja, unaRendija: rendija({ a, lambda, L }) };
+}
+
+// ---------- campo de ondas para dibujar (cubeta de ondas) ----------
+// Campo complejo detrás de una pared con aberturas, sumando emisores de Huygens (onda circular 2D ~ e^{ikr}/√r).
+// Unidades de dibujo (píxeles), NO a escala: λ y anchuras se dan en las mismas unidades.
+//   aberturas: [{ centro, ancho }] a lo largo de la pared (eje y), pared en x = 0; la onda llega plana desde x < 0.
+// Devuelve { re, im } (Float32Array ancho×alto) para x ≥ 0; a la izquierda de la pared, la onda plana incidente.
+// Para animar: valor(x, y, t) = re·cos(ωt) + im·sen(ωt) (equivale a Re[A·e^{−iωt}]).
+export function campoHuygens({ aberturas = [{ centro: 0, ancho: 20 }], lambda = 16, ancho = 320, alto = 240, x0 = 40, emisoresPorLambda = 4 } = {}) {
+  pos(lambda, 'λ'); if (!Array.isArray(aberturas) || !aberturas.length) throw new RangeError('aberturas');
+  const k = 2 * Math.PI / lambda, fuentes = [];
+  for (const ab of aberturas) { pos(ab.ancho, 'ancho'); const m = Math.max(1, Math.ceil(ab.ancho / lambda * emisoresPorLambda)); for (let i = 0; i < m; i++) fuentes.push(ab.centro + (m === 1 ? 0 : -ab.ancho / 2 + ab.ancho * (i + .5) / m)) }
+  const peso = 1 / fuentes.length * Math.sqrt(lambda);  // normalización aproximada (amplitud ~1 cerca de la abertura)
+  const re = new Float32Array(ancho * alto), im = new Float32Array(ancho * alto), cy = (alto - 1) / 2;
+  for (let j = 0; j < alto; j++) for (let i = 0; i < ancho; i++) {
+    const p = j * ancho + i, x = i - x0, y = j - cy;
+    if (x < 0) { re[p] = Math.cos(k * x); im[p] = Math.sin(k * x); continue }     // onda plana incidente
+    let sr = 0, si = 0;
+    for (const fy of fuentes) { const r = Math.hypot(x, y - fy) + 1e-3, a = peso / Math.sqrt(r + lambda * .25); sr += a * Math.cos(k * r); si += a * Math.sin(k * r) }
+    re[p] = sr; im[p] = si;
+  }
+  return { re, im, ancho, alto, x0, fuentes };
+}
+
+// ---------- llegada de fotones uno a uno ----------
+// Devuelve una función que, con un número aleatorio u ∈ [0,1), da la posición x (mm) de un fotón en la
+// pantalla según la distribución de intensidad (muestreo por la inversa de la función de reparto).
+export function muestreadorPantalla(intensidad, xmin, xmax, n = 4000) {
+  num(xmin, 'xmin'); num(xmax, 'xmax'); if (!(xmax > xmin)) throw new RangeError('xmax > xmin');
+  const xs = new Float64Array(n + 1), F = new Float64Array(n + 1);
+  for (let i = 0; i <= n; i++) xs[i] = xmin + (xmax - xmin) * i / n;
+  for (let i = 1; i <= n; i++) F[i] = F[i - 1] + (intensidad(xs[i - 1]) + intensidad(xs[i])) / 2;
+  const tot = F[n];
+  return u => { const t = Math.min(.999999, Math.max(0, u)) * tot; let lo = 0, hi = n; while (hi - lo > 1) { const m = (lo + hi) >> 1; F[m] < t ? lo = m : hi = m } const f = (t - F[lo]) / Math.max(1e-300, F[hi] - F[lo]); return xs[lo] + (xs[hi] - xs[lo]) * f };
+}
