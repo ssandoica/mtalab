@@ -68,7 +68,7 @@ Ojo esquemático de Gullstrand-Le Grand. Fuente: Visual Optics Lab, Universidad 
 | Cristalino posterior | −6,0 / 1,336 / 16,59655 | −5,5 / 1,336 / 16,497 |
 | Retina | −13,4 | −13,4 |
 
-La longitud axial es de 24,197 mm en los dos estados.
+La longitud axial es de 24,197 mm en los dos estados (vértice de la córnea → retina en el eje).
 
 Vértices por estado:
 
@@ -79,7 +79,12 @@ Vértices por estado:
 | Cristalino posterior | z = 7,60 | z = 7,70 |
 | Retina | z = 24,197 | z = 24,197 |
 
-Esfera de la retina: centro en z = 10,797 y radio 13,4.
+El radio −13,4 de la retina es un dato del modelo óptico. En el cálculo paraxial solo importa el vértice (z = 24,197); para la anatomía no se usa, porque con ese radio la esclerótica no llega al limbo y taparía la córnea (comprobado en el diagrama). La forma anatómica del globo está en §5:
+- esclerótica exterior: esfera de R 12 que pasa por el limbo (z ≈ 2,6, r ≈ 5,85), con centro en z = 13,08 y polo posterior en z = 25,08;
+- retina interior: esfera concéntrica de radio 24,197 − 13,08 = 11,12.
+En el eje coincide con el vértice óptico. El R ≈ 12 de la esclerótica coincide con Atchison y Smith («radius of curvature of approximately 12 mm»). El Ø del limbo (11,7) está por confirmar.
+
+![Perfiles del contrato](img/ojo-perfiles.png)
 
 ### Acomodación A ∈ [0, 1]
 
@@ -91,15 +96,15 @@ Esfera de la retina: centro en z = 10,797 y radio 13,4.
 
 | id | Nombre | Geometría | Medidas | Estado |
 |---|---|---|---|---|
-| `cornea` | Córnea | Casquete entre las esferas R 7,8 (exterior) y R 6,5 (interior) | Hasta el limbo, Ø ≈ 11,5 | Ø por confirmar |
-| `esclerotica` | Esclerótica | Concha esférica que continúa la córnea | Interior = esfera de la retina más las capas; espesor visual ≈ 0,6 | Espesor visual, no dato |
+| `cornea` | Córnea | Casquete entre las esferas R 7,8 (exterior, centro z = 7,8) y R 6,5 (interior, centro z = 7,05) | Hasta el limbo, Ø ≈ 11,7 (z ≈ 2,6) | Ø por confirmar |
+| `esclerotica` | Esclerótica | Concha esférica desde el limbo hacia atrás, con un hueco para el nervio óptico | Exterior R 12 con centro z = 13,08; espesor visual ≈ 0,6 | R 12 de Atchison y Smith; espesor visual |
 | `iris` | Iris | Anillo plano, justo delante del cristalino (z = vértice anterior del cristalino − 0,05) | Ø exterior ≈ 12; agujero = pupila | Ø exterior por confirmar |
 | `pupila` | Pupila | No es una pieza: el agujero del iris | Ø de `pupila(L)` (§7) | — |
 | `cristalino` | Cristalino | Biconvexo con los radios de §4 | Ø ecuatorial 9,0 (A = 0) → 8,6 (A = 1); borde comprobado de 0,92 mm relajado y 0,13 mm acomodado con Ø 9 | Variación del Ø ecuatorial: visual, por confirmar |
 | `musculoCiliar` | Músculo ciliar | Toro o anillo alrededor del ecuador del cristalino, pegado a la esclerótica | Radio interior r_c(A): 6,4 (relajado) → 5,8 (contraído) | Visual, coherente con el mecanismo de la diapositiva 75 |
 | `fibrasZonulares` | Fibras zonulares | N fibras radiales (p. ej. 72) del ecuador del cristalino a r_c(A) | Tensión(A) = 1 − A: rectas y tensas en A = 0, combadas en A = 1 (flecha ∝ A) | Visual |
 | `humorVitreo` | Humor vítreo | Volumen entre el cristalino posterior y la retina | Translúcido | — |
-| `retina` | Retina | Casquete de la esfera R 13,4 con centro en z = 10,797 | Desde el polo posterior hasta un ángulo φ_max ≈ 70° (por confirmar), espesor visual 0,25 | φ_max por confirmar |
+| `retina` | Retina | Casquete esférico interior: R 11,12, centro z = 13,08, vértice z = 24,197 | Del polo posterior hasta φ_max ≈ 70° desde el eje (por confirmar), espesor visual 0,25 | φ_max por confirmar |
 | `fovea` | Fóvea | Marca en el polo posterior de la retina, sobre el eje (simplificación: no se desplaza) | Ø 1,5 mm (Webvision: «1.2-1.5 mm»); zona sin bastones de 0,4-0,6 mm | Verificado |
 | `nervioOptico` | Nervio óptico | Cilindro que sale de la papila hacia atrás | Papila de ≈1,8 mm de Ø (Wikipedia: 1,76 × 1,92), centro a 4 mm de la fóvea por el lado nasal | Verificado: Wikipedia, «3 to 4 mm to the nasal side of the fovea» |
 
