@@ -57,9 +57,9 @@ export function calcular(e) {
 }
 
 const PLANTILLA = `
-<nav class="prop-tabs" aria-label="Experimento"><a class="prop-tab" href="#propiedades/reflexion">Reflexión</a><a class="prop-tab" href="#propiedades/refraccion">Refracción</a><a class="prop-tab" href="#propiedades/dispersion">Dispersión</a><a class="prop-tab" href="#propiedades/polarizacion">Polarización</a><button type="button" aria-pressed="true" aria-current="page">Difracción</button></nav>
+<nav class="prop-tabs" aria-label="Experimento"><a class="prop-tab" href="#propiedades/reflexion">Reflexión</a><a class="prop-tab" href="#propiedades/refraccion">Refracción</a><a class="prop-tab" href="#propiedades/dispersion">Dispersión</a><a class="prop-tab" href="#propiedades/polarizacion">Polarización</a><button type="button" aria-pressed="true" aria-current="page">Difracción e interferencia</button></nav>
 <div class="layout">
- <section class="panel"><div class="toolbar"><strong data-k="titulo">Difracción</strong><button type="button" data-k="pausa" aria-pressed="false">Pausar</button></div>
+ <section class="panel"><div class="toolbar"><strong data-k="titulo">Difracción e interferencia</strong><button type="button" data-k="pausa" aria-pressed="false">Pausar</button></div>
   <div class="dif-vbar dif-view-tabs" role="group" aria-label="Vista de difracción"><button type="button" data-v="3d" data-m="ondas" aria-pressed="true">Banco 3D</button><button type="button" data-v="pared" aria-pressed="false">Pared</button><button type="button" data-v="ondas" aria-pressed="false">Ondas</button><button type="button" data-v="fotones" data-m="fotones" aria-pressed="false" title="Luz que llega poco a poco">Fotones</button></div>
   <div class="view pol-view" data-k="vistaOndas"></div>
   <div class="view pol-view" data-k="vistaFotones" hidden></div>
@@ -78,10 +78,10 @@ const PLANTILLA = `
 <details class="panel onda-modelo pol-hipotesis"><summary>Modelo e hipótesis</summary><ul>
  <li>La luz llega como una onda plana de una sola longitud de onda. Al pasar por la rendija, cada punto de la abertura se comporta como un nuevo emisor (principio de Huygens) y la onda se abre.</li>
  <li>Con rendijas verticales, en la pared aparecen franjas verticales; con un agujero circular, un disco brillante rodeado de anillos (disco de Airy).</li>
- <li>Con dos rendijas, las ondas que salen de cada una se suman donde llegan en fase (franjas claras) y se anulan donde llegan en contrafase (franjas oscuras).</li>
+ <li>Con dos rendijas, las ondas que salen de cada una se suman donde llegan en fase (franjas claras) y se anulan donde llegan en contrafase (franjas oscuras). El punto de prueba permite comparar las dos ondas y su suma. La envolvente del perfil muestra el efecto de una sola rendija; las franjas finas se deben a la interferencia.</li>
  <li>La pantalla está a 1 m y lejos de la rendija comparada con su anchura. Las medidas de la pantalla salen del cálculo, no de una medida real.</li>
  <li>Con el agujero circular, la cubeta de ondas muestra un corte por su centro.</li>
- <li>En la pared, la exposición visual puede aumentarse para distinguir las franjas y anillos débiles; no cambia el patrón calculado.</li><li>La cubeta de ondas no está a escala: las rendijas reales miden micras y en el dibujo se ven ${REDUCCION_CUBETA} veces más estrechas respecto a la longitud de onda para que la apertura se vea en poco espacio.</li>
+ <li>En la pared, la exposición visual puede aumentarse para distinguir las franjas y anillos débiles; no cambia el patrón calculado.</li><li>Las líneas de anulación de la cubeta son guías aproximadas obtenidas desde los centros de las aberturas. La cubeta de ondas no está a escala: las rendijas reales miden micras y en el dibujo se ven ${REDUCCION_CUBETA} veces más estrechas respecto a la longitud de onda para que la apertura se vea en poco espacio.</li>
  <li>En la vista «Fotones», cada punto es la llegada de un fotón. La posición de cada uno es aleatoria, pero muchos juntos dibujan el mismo patrón que la onda.</li></ul></details>`;
 
 const mm = x => (x >= 10 ? Math.round(x) : Math.round(x * 10) / 10).toString().replace('.', ',') + ' mm';
@@ -94,7 +94,7 @@ export function montar(host, opciones = {}) {
   host.classList.add('prop-lab', 'pol', 'dif'); host.innerHTML = PLANTILLA;
   const $ = k => host.querySelector(`[data-k="${k}"]`), ctrl = c => host.querySelector(`[data-c="${c}"]`);
   let estado = copia(ESTADO_INICIAL), fisica = calcular(estado), bloqueados = new Set(), mostrado = null, vistaOndas = '3d', bancoDisponible = true; const oyentes = new Set();
-  for (const [c, [a, b, s]] of Object.entries(RANGOS)) Object.assign(ctrl(c), { min: a, max: b, step: s });
+  for (const [c, [a, b, s]] of Object.entries(RANGOS)) { const el=ctrl(c); if(el)Object.assign(el, { min: a, max: b, step: s }); } // La sonda se controla en la pared.
   const api = { emitir: (c, v) => cambiar(c, v, 'usuario'), getEstado: () => copia(estado), getFisica: () => fisica, bloqueado: c => bloqueados.has(c), vistaCambiada(v,webgl=true){vistaOndas=v;bancoDisponible=webgl;pintarVistas()} };
   const vistas = { ondas: (opciones.vistaOndas || crearVistaOndas)($('vistaOndas'), api), fotones: (opciones.vistaFotones || crearVistaFotones)($('vistaFotones'), api) };
   function pintarVistas() {
@@ -108,7 +108,7 @@ export function montar(host, opciones = {}) {
     pintarVistas();
     for (const b of host.querySelectorAll('[data-ab]')) { b.setAttribute('aria-pressed', String(b.dataset.ab === r.abertura)); b.disabled = bloqueados.has('rendija.abertura') }
     $('vistaOndas').hidden = m !== 'ondas'; $('vistaFotones').hidden = m !== 'fotones';
-    $('titulo').textContent = 'Difracción';
+    $('titulo').textContent = 'Difracción e interferencia';
     $('pista').textContent = m === 'ondas' ? ({ una: 'Cambia la anchura de la rendija y la longitud de onda.', dos: 'Cambia la separación entre rendijas y observa las franjas.', circular: 'Cambia el tamaño del agujero y mira los anillos.' })[r.abertura] : 'Mira dónde caen los puntos de luz. Al principio parecen al azar.';
     $('pausa').setAttribute('aria-pressed', String(estado.pausa)); $('pausa').textContent = estado.pausa ? 'Continuar' : 'Pausar';
     $('ctlHuygens').hidden = m !== 'ondas'; $('ctlD').hidden = r.abertura !== 'dos'; $('lecFranjas').hidden = r.abertura !== 'dos'; $('ctlA').hidden = r.abertura === 'circular'; $('ctlDiam').hidden = r.abertura !== 'circular';
@@ -139,7 +139,7 @@ export function montar(host, opciones = {}) {
   const ro = new ResizeObserver(() => { for (const k of MONTAJES) vistas[k].redimensionar() }); ro.observe(host);
   pintar();
   return {
-    listo: () => Promise.resolve(), contarFotones: () => vistas.fotones.contar?.() ?? 0, reiniciarFotones: () => vistas.fotones.reiniciar?.(), getState: () => copia(estado), getFisica: () => fisica,
+    listo: () => Promise.resolve(), seleccionarVista(v){if(estado.montaje==='ondas'&&['3d','pared','ondas'].includes(v))vistas.ondas.seleccionar?.(v)}, contarFotones: () => vistas.fotones.contar?.() ?? 0, reiniciarFotones: () => vistas.fotones.reiniciar?.(), getState: () => copia(estado), getFisica: () => fisica,
     setState(parcial = {}) { const anterior = copia(estado), nuevo = copia(estado);
       for (const [g, v] of Object.entries(parcial)) { if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) escribir(nuevo, g + '.' + k, valorValido(g + '.' + k, x)); else escribir(nuevo, g, valorValido(g, v)) }
       estado = coherente(nuevo); fisica = calcular(estado); pintar(); emitir('api', 'setState', anterior) },
@@ -148,4 +148,5 @@ export function montar(host, opciones = {}) {
     desmontar() { ro.disconnect(); oyentes.clear(); for (const k of MONTAJES) vistas[k].desmontar(); host.replaceChildren(); host.classList.remove('pol', 'dif') },
   };
 }
+
 
