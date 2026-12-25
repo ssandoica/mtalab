@@ -12,6 +12,10 @@ Rama: `desarrollo-claude-ondas`. Archivos de Claude: `ud1-1/comun/luz.js`, `ud1-
 - **Visible.** 380–780 nm, con límites aproximados (apuntes 1.1.4).
 - **Índices.** Los de los apuntes: agua 1,33 y vidrio 1,50. El aire, 1,0003.
 
+## Laboratorio 01 básico (decisión de Sergio, 25/12, 17:00)
+
+El 01 solo trabaja la luz como onda electromagnética transversal, la longitud de onda en nm, la frecuencia y la amplitud (brillo), con situaciones reales, espectro, cuatro vistas y gráficas E(x) y E(t) con λ y T señalados automáticamente. Por defecto no hay polarización, regla ni cronómetro, modo medición, entrada por frecuencia ni cambio de medio: `setState` ignora esas claves. Para otros laboratorios se activan con `montar(host, { conPolarizacion, conInstrumentos, conEntradaF, conMedio })`.
+
 ## Montaje
 
 ```js

@@ -16,8 +16,12 @@ const num = (v, d = 4) => L.coma(+v.toPrecision(d));
 
 export function montar(host, opciones = {}) {
   // El cambio de medio no forma parte del laboratorio 01 (decisión de Sergio): solo se activa con opciones.conMedio.
-  const conMedio = !!opciones.conMedio;
-  const filtrar = c => { if (conMedio || !c || !('medio' in c)) return c; const { medio, ...resto } = c; return resto };
+  // El laboratorio 01 es básico (decisión de Sergio): onda transversal, λ en nm, f y amplitud. Polarización, regla y
+  // cronómetro con modo medición, entrada por frecuencia y cambio de medio quedan para otros laboratorios y solo se
+  // activan con estas opciones.
+  const conMedio = !!opciones.conMedio, conPol = !!opciones.conPolarizacion, conInst = !!opciones.conInstrumentos, conF = !!opciones.conEntradaF;
+  const fuera = [...(conMedio ? [] : ['medio']), ...(conPol ? [] : ['polarizacion']), ...(conInst ? [] : ['modo', 'regla', 'crono']), ...(conF ? [] : ['entrada', 'f'])];
+  const filtrar = c => { if (!c) return c; const r = { ...c }; for (const k of fuera) delete r[k]; return r };
   let estado = O.normalizar(O.estadoInicial(), filtrar(opciones.estado || {}));
   const bloqueos = new Set(), oyentes = new Set();
   host.classList.add('on-lab');
@@ -40,8 +44,9 @@ export function montar(host, opciones = {}) {
       <section class="on-sec" data-grupo="onda">
         <h3>Onda</h3>
         <div class="on-color"><i data-o="muestra"></i><div><b data-o="nombreColor"></b><small data-o="region"></small></div></div>
-        <div class="on-seg on-entrada" role="group" aria-label="Qué fijas"><button data-entrada="lambda">Fijo λ</button><button data-entrada="f">Fijo f</button></div>
+        ${conF ? `<div class="on-seg on-entrada" role="group" aria-label="Qué fijas"><button data-entrada="lambda">Fijo λ</button><button data-entrada="f">Fijo f</button></div>` : ''}
         <div class="on-num"><label><span data-o="etqEntrada">λ</span><input type="number" data-k="valor" step="any" min="0" inputmode="decimal"></label><select data-k="unidad" aria-label="Unidad"></select></div>
+        <p class="on-frec">Frecuencia <b data-o="frec"></b></p>
         <input type="range" data-k="log" min="0" max="1000" step="1" aria-label="Longitud de onda (escala logarítmica)">
         <div class="on-presets">${O.PRESETS.map(p => `<button data-preset="${p.id}" title="${L.conPrefijo(p.lambda, 'm')}">${p.nombre}</button>`).join('')}</div>
         <p class="on-oculto" data-o="aviso" hidden>Modo medición: la λ y la f están ocultas. Mídelas con la regla y el cronómetro.</p>
@@ -51,11 +56,11 @@ export function montar(host, opciones = {}) {
         <div class="on-sl"><input type="range" data-k="amplitud" min="0.25" max="2" step="0.05" aria-label="Amplitud relativa"><output data-o="amplitud"></output></div>
         <p class="on-nota" data-o="intensidad"></p>
       </section>
-      <section class="on-sec" data-grupo="polarizacion">
+${conPol ? `      <section class="on-sec" data-grupo="polarizacion">
         <h3>Polarización</h3>
         <div class="on-seg" role="group" aria-label="Polarización"><button data-pol="lineal">Lineal</button><button data-pol="natural">No polarizada</button></div>
         <div class="on-sl" data-solo="lineal"><input type="range" data-k="angulo" min="0" max="179" step="1" aria-label="Plano de vibración de E visto de frente (0° horizontal, 90° vertical)" title="Ángulo tal como se ve en la vista De frente"><output data-o="angulo"></output></div>
-      </section>
+      </section>` : ''}
       ${conMedio ? `<section class="on-sec" data-grupo="medio">
         <h3>Medio</h3>
         <label class="on-chk"><input type="checkbox" data-k="medio"> Atravesar un medio</label>
@@ -64,12 +69,12 @@ export function montar(host, opciones = {}) {
       </section>` : ''}
       <section class="on-sec" data-grupo="tiempo">
         <h3>Tiempo</h3>
-        <div class="on-row"><button data-k="play" class="on-btn"></button><button data-k="paso" class="on-btn" title="Avanza 1/24 de periodo">Paso</button></div>
+        <div class="on-row"><button data-k="play" class="on-btn"></button>${conInst ? '<button data-k="paso" class="on-btn" title="Avanza 1/24 de periodo">Paso</button>' : ''}</div>
         <div class="on-sl"><input type="range" data-k="velocidad" min="0.1" max="3" step="0.05" aria-label="Velocidad de la animación"><output data-o="velocidad"></output></div>
       </section>
-      <section class="on-sec" data-grupo="modo">
+${conInst ? `      <section class="on-sec" data-grupo="modo">
         <div class="on-seg on-modo" role="group" aria-label="Modo"><button data-modo="libre">Exploración libre</button><button data-modo="medicion">Medición</button></div>
-      </section>
+      </section>` : ''}
       <section class="on-sec on-lecturas">
         <h3>Lecturas</h3>
         <dl>
@@ -77,8 +82,7 @@ export function montar(host, opciones = {}) {
           <dt>Periodo T</dt><dd data-m="T"></dd>
           <dt>λ en el vacío</dt><dd data-m="lambda"></dd>
           <dt data-solo-medio>λ en el medio</dt><dd data-solo-medio data-m="lambdaMedio"></dd>
-          <dt>Velocidad v</dt><dd data-m="v"></dd>
-          <dt>E en la sonda</dt><dd data-o="sonda"></dd>
+          ${conInst || conMedio ? '<dt>Velocidad v</dt><dd data-m="v"></dd><dt>E en la sonda</dt><dd data-o="sonda"></dd>' : ''}
         </dl>
       </section>
     </aside>
@@ -87,7 +91,7 @@ export function montar(host, opciones = {}) {
 
   // Visor, gráficas y espectro.
   const visor = crearVisor($('.on-caja'), { alMoverSonda: x => usuario({ sonda: { x } }, 'sonda') });
-  const grafs = crearGraficas($('.on-grafs'), {
+  const grafs = crearGraficas($('.on-grafs'), { instrumentos: conInst,
     alRegla: (i, v) => usuario({ regla: { [i ? 'b' : 'a']: v } }, 'regla'),
     alCrono: (i, v) => usuario({ crono: { [i ? 'b' : 'a']: v } }, 'crono'),
   });
@@ -150,12 +154,13 @@ export function montar(host, opciones = {}) {
     if (ultimaUnidad !== firma) { sel.innerHTML = lista.map(([n, k]) => `<option value="${k}">${n}</option>`).join(''); sel.value = String(uVal); ultimaUnidad = firma }
     const inp = $('[data-k=valor]'); if (document.activeElement !== inp) inp.value = +(valor / +sel.value).toPrecision(4);
     $('[data-k=log]').value = String(Math.round((Math.log10(e.lambda) - LOG0) / (LOG1 - LOG0) * 1000));
-    $('.on-num').hidden = med; $('.on-entrada').hidden = med; $('[data-o=aviso]').hidden = !med;
+    $('.on-num').hidden = med; if ($('.on-entrada')) $('.on-entrada').hidden = med; $('[data-o=aviso]').hidden = !med;
+    $('[data-o=frec]').textContent = med ? 'mídela' : L.conPrefijo(m.f, 'Hz');
     $$('[data-preset]').forEach(b => { b.title = med ? '' : L.conPrefijo(O.PRESETS.find(p => p.id === b.dataset.preset).lambda, 'm') });
     // Amplitud e intensidad (mismo medio: I ∝ A²).
     $('[data-k=amplitud]').value = String(e.amplitud); $('[data-o=amplitud]').textContent = '×' + L.coma(e.amplitud, 2);
     $('[data-o=intensidad]').textContent = `Intensidad relativa ×${num(m.intensidadRelativa, 3)}`;
-    $('[data-k=angulo]').value = String(Math.round(e.polarizacion.angulo)); $('[data-o=angulo]').textContent = Math.round(e.polarizacion.angulo) + '°';
+    if (conPol) { $('[data-k=angulo]').value = String(Math.round(e.polarizacion.angulo)); $('[data-o=angulo]').textContent = Math.round(e.polarizacion.angulo) + '°' }
     $$('[data-solo=lineal]').forEach(x => { x.hidden = e.polarizacion.tipo !== 'lineal' });
     // Medio.
     const chk = $('[data-k=medio]');
@@ -184,7 +189,7 @@ export function montar(host, opciones = {}) {
     if (document.hidden || (!visible && ticks > 1)) return;
     if (estado.tiempo.reproduciendo) estado.tiempo.t += dt * estado.tiempo.velocidad;
     const m = O.metricas(estado); visor.fotograma(estado, m); grafs.dibujar(estado, m);
-    if (ticks % 6 === 0) { const s = m.sonda.E; $('[data-o=sonda]').textContent = `Ey ${L.coma(s[0], 2)} · Ez ${L.coma(s[1], 2)}${m.sonda.enMedio ? ' (en el medio)' : ''}` }
+    if (ticks % 6 === 0 && $('[data-o=sonda]')) { const s = m.sonda.E; $('[data-o=sonda]').textContent = `Ey ${L.coma(s[0], 2)} · Ez ${L.coma(s[1], 2)}${m.sonda.enMedio ? ' (en el medio)' : ''}` }
     if (++ticks === 2) resolverListo();
   }
   pintar(); raf = requestAnimationFrame(bucle);

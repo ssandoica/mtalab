@@ -56,3 +56,5 @@
 .on-lab .on-velado{color:var(--on-acc)!important;font-style:italic;font-weight:500!important}
 .on-lab button:disabled{opacity:.45;cursor:not-allowed}
 @media (max-width:900px){.on-lab .on-grid{grid-template-columns:1fr}.on-lab .on-grafs{grid-template-columns:1fr}.on-lab .on-caja{height:min(70vw,420px)}.on-lab .on-leyenda{display:none}}
+.on-lab .on-frec{margin:0;display:flex;justify-content:space-between;align-items:baseline;font-size:13px;color:var(--on-muted)}
+.on-lab .on-frec b{font:700 16px var(--mono,monospace);color:var(--on-text)}
