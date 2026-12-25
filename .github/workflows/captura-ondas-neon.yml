@@ -34,7 +34,38 @@ jobs:
             await page.locator('[data-k=play]').click();
             await page.screenshot({path:'/tmp/captura-onda/onda-neon.png',animations:'disabled'});
             await page.locator('.on-view').screenshot({path:'/tmp/captura-onda/visor-neon.png'});
+            const assert=require('node:assert/strict');
+            for(const view of ['lateral','cenital','frente','perspectiva']){
+              const btn=page.locator('[data-vista='+view+']');
+              await btn.click();
+              assert.equal(await btn.getAttribute('aria-pressed'),'true');
+              await page.waitForTimeout(720);
+            }
+            for(const capa of ['E','B']){
+              const btn=page.locator('[data-capa='+capa+']');
+              await btn.click(); assert.equal(await btn.getAttribute('aria-pressed'),'false');
+              await btn.click(); assert.equal(await btn.getAttribute('aria-pressed'),'true');
+            }
+            for(const id of ['laser-rojo','azul','mando-ir','laser-verde']){
+              const btn=page.locator('[data-preset='+id+']');
+              await btn.click(); assert.equal(await btn.getAttribute('aria-pressed'),'true');
+            }
+            const amp=page.locator('[data-k=amplitud]');
+            await amp.focus();await amp.press('End');
+            assert.equal(await amp.inputValue(),'2');
+            await amp.press('Home');assert.equal(await amp.inputValue(),'0.25');
+            await page.setViewportSize({width:390,height:844});await page.waitForTimeout(650);
+            const medidas=await page.evaluate(()=>({w:innerWidth,scroll:document.documentElement.scrollWidth,canvas:document.querySelector('.on-canvas').getBoundingClientRect().width}));
+            assert.ok(medidas.scroll<=medidas.w+1,JSON.stringify(medidas));assert.ok(medidas.canvas>0&&medidas.canvas<=390);
+            await page.screenshot({path:'/tmp/captura-onda/onda-neon-movil.png',fullPage:true});
+            const menu=page.locator('#labnav a[href="#"]');
+            await menu.click();await page.locator('#menu').waitFor({state:'visible'});
+            await page.locator('#menu a[href="#ondas"]').click();await page.locator('.on-canvas').waitFor();
+            assert.equal(await page.locator('.on-canvas').count(),1);
+            await page.waitForTimeout(700);
             console.log('ERRORES_DE_PAGINA:',JSON.stringify(errores));
+            assert.deepEqual(errores,[]);
+            console.log('VALIDADO: 4 vistas, E/B, 4 presets, amplitudes, 390x844, navegación y desmontaje.');
             await b.close();
           })().catch(e=>{console.error(e);process.exit(1)});
           EOF
