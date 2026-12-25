@@ -1,56 +1,65 @@
-// VISTA PROVISIONAL del banco de polarización (Claude). La sustituye la vista definitiva de GPT.
-// Solo sirve para comprobar la estructura, el estado y las pruebas. API obligatoria (ver el contrato):
-//   crearVista(contenedor, api) → { actualizar(estado, fisica), activar(bool), redimensionar(), desmontar() }
-// api: { emitir(control, valor), getEstado(), getFisica(), bloqueado(control) }
+import { orientacionAleatoria } from '../polarizacion.js';
+
 export function crearVista(contenedor, api) {
-  const cv = document.createElement('canvas'); cv.setAttribute('aria-label', 'Banco de polarización (vista provisional)');
-  contenedor.append(cv); const g = cv.getContext('2d');
-  let estado = api.getEstado(), fisica = api.getFisica(), activo = false, raf = 0, t = 0, ultimo = 0, arrastre = null;
-  const filtros = () => [['banco.polarizador', 0.42, estado.banco.conPolarizador], ['banco.analizador', 0.68, estado.banco.conAnalizador]];
-
-  function dibujar() {
-    const w = cv.width, h = cv.height, cy = h / 2, R = Math.min(h * 0.28, w * 0.09);
-    g.fillStyle = '#07101a'; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#ffd39d'; g.fillRect(w * 0.06, cy - 10, 24, 20);
-    g.strokeStyle = '#2c3548'; g.setLineDash([6, 6]); g.beginPath(); g.moveTo(w * 0.06, cy); g.lineTo(w * 0.95, cy); g.stroke(); g.setLineDash([]);
-    const tr = fisica.banco.tramos;
-    // Tramos de luz: cruces de vibración (vista de frente aplanada) cada cierto espacio.
-    const tramoEn = x => x < w * 0.42 || !estado.banco.conPolarizador && x < w * 0.68 ? tr[0] : x < w * 0.68 ? tr.find(q => q.tramo === 'tras-polarizador') || tr[0] : tr.at(-1);
-    for (let x = w * 0.1, k = 0; x < w * 0.94; x += 34, k++) {
-      const q = tramoEn(x); if (q.intensidad < 1e-4) continue;
-      const a = Math.sqrt(q.intensidad) * R * 0.9;
-      const ang = (q.plano === null ? (k * 37 + Math.floor(t * 3) * 53) % 180 : q.plano) * Math.PI / 180;
-      const s = Math.sin(t * 8 - k);
-      g.strokeStyle = 'rgba(255,159,67,.9)'; g.lineWidth = 3; g.beginPath();
-      g.moveTo(x - Math.sin(ang) * a * s, cy - Math.cos(ang) * a * s); g.lineTo(x + Math.sin(ang) * a * s, cy + Math.cos(ang) * a * s); g.stroke();
+  const cv=document.createElement('canvas');
+  cv.setAttribute('aria-label','Banco óptico: trenes de onda y ejes de transmisión');
+  cv.style.cssText='width:100%;height:100%;display:block;touch-action:pan-y';
+  contenedor.append(cv);
+  const g=cv.getContext('2d'), abort=new AbortController();
+  let estado=api.getEstado(), fisica=api.getFisica(), activo=false, raf=0, tiempo=0, ultimo=0, drag=null,W=1,H=1;
+  const rad=a=>a*Math.PI/180;
+  const filtros=()=>[['banco.polarizador',.39,estado.banco.conPolarizador,estado.banco.polarizador,'Polarizador'],['banco.analizador',.69,estado.banco.conAnalizador,estado.banco.analizador,'Analizador']];
+  const R=()=>Math.min(H*.23,W*.105);
+  // Proyección oblicua del plano transversal: ambos ejes permanecen visibles.
+  const punto=(x,y,u,v)=>[x+.48*u,y+.24*u-v];
+  function linea(a,b,color,ancho=1){g.strokeStyle=color;g.lineWidth=ancho;g.beginPath();g.moveTo(...a);g.lineTo(...b);g.stroke()}
+  function texto(s,x,y,color='#b4c6d6',size=12){g.fillStyle=color;g.font=size+'px Manrope, sans-serif';g.textAlign='center';g.fillText(s,x,y)}
+  function dibujar(){
+    const cy=H*.49,r=R(),a=W*.39,b=W*.69;
+    g.clearRect(0,0,W,H);g.fillStyle='#07101a';g.fillRect(0,0,W,H);
+    for(let j=0;j<7;j++)linea([W*.04,cy+r+25+j*9],[W*.96,cy+r+25+j*9],'#142637');
+    g.setLineDash([4,6]);linea([W*.06,cy],[W*.95,cy],'#456071');g.setLineDash([]);
+    texto('BANCO ÓPTICO · CAMPO ELÉCTRICO',W/2,24,'#8ba8ba',11);
+    const tr=fisica.banco.tramos;
+    const q1=tr[0],q2=tr.find(q=>q.tramo==='tras-polarizador')||q1,q3=tr.at(-1);
+    const segmentos=[[W*.08,a,q1],[a,b,q2],[b,W*.94,q3]];
+    for(const [ini,fin,q] of segmentos){
+      if(q.intensidad<1e-10)continue;
+      const amp=r*.78*Math.sqrt(q.intensidad), paso=Math.max(18,r*.55);
+      const packet=q.plano===null?paso*1.6:fin-ini;
+      for(let x0=ini,k=0;x0<fin;x0+=packet,k++){
+        const end=Math.min(fin,x0+packet),ang=rad(q.plano===null?orientacionAleatoria(k):q.plano);
+        g.beginPath();
+        for(let x=x0;x<=end;x+=1){
+          const env=q.plano===null?Math.sin(Math.PI*(x-x0)/packet):1;
+          const e=amp*env*Math.sin((x-ini)*2*Math.PI/paso-tiempo*7);
+          const p=punto(x,cy,e*Math.sin(ang),e*Math.cos(ang));
+          if(x===x0)g.moveTo(...p);else g.lineTo(...p);
+        }
+        g.strokeStyle='#ffcb75';g.lineWidth=2;g.stroke();
+      }
     }
-    for (const [c, fx, puesto] of filtros()) {
-      const x = w * fx; g.globalAlpha = puesto ? 1 : .25;
-      g.strokeStyle = '#36e2e8'; g.lineWidth = 3; g.beginPath(); g.arc(x, cy, R, 0, 7); g.stroke();
-      const ang = c === 'banco.polarizador' ? estado.banco.polarizador : estado.banco.analizador, r = ang * Math.PI / 180;
-      g.lineWidth = 5; g.beginPath(); g.moveTo(x - Math.sin(r) * R, cy - Math.cos(r) * R); g.lineTo(x + Math.sin(r) * R, cy + Math.cos(r) * R); g.stroke();
-      g.globalAlpha = 1; g.fillStyle = '#b4bfd2'; g.font = '13px Manrope, sans-serif'; g.textAlign = 'center';
-      g.fillText(c === 'banco.polarizador' ? 'Polarizador' : 'Analizador', x, cy + R + 22);
+    for(const [control,fx,puesto,ang,nombre] of filtros()){
+      const x=W*fx;g.globalAlpha=puesto?1:.24;
+      g.beginPath();for(let j=0;j<=96;j++){const t=j*Math.PI/48,p=punto(x,cy,r*Math.sin(t),r*Math.cos(t));j?g.lineTo(...p):g.moveTo(...p)}
+      g.fillStyle='rgba(45,133,156,.12)';g.fill();g.strokeStyle='#65d9e3';g.lineWidth=2;g.stroke();
+      const t=rad(ang);
+      for(let j=-4;j<=4;j++){const d=j*r/5,l=Math.sqrt(r*r-d*d);linea(punto(x,cy,d*Math.cos(t)-l*Math.sin(t),-d*Math.sin(t)-l*Math.cos(t)),punto(x,cy,d*Math.cos(t)+l*Math.sin(t),-d*Math.sin(t)+l*Math.cos(t)),j===0?'#d2ffff':'#38778b',j===0?3:1)}
+      g.globalAlpha=1;
+      texto(nombre,x,cy+r+22,'#d7e5ef',W<420?10:13);texto(puesto?ang+'°':'Retirado',x,cy+r+39,'#65d9e3',12);
     }
-    g.fillStyle = '#a1acc3'; g.textAlign = 'left'; g.fillText('Vista provisional', 12, 20);
+    g.fillStyle='#ffcb75';g.fillRect(W*.045,cy-12,9,24);
+    g.fillStyle='#ffcb75';g.globalAlpha=Math.min(1,fisica.banco.total);g.fillRect(W*.95,cy-r*.65,7,r*1.3);g.globalAlpha=1;
+    texto('Fuente',W*.08,cy-r-17,'#b4c6d6',11);
+    texto('Sensor',W*.92,cy-r-17,'#b4c6d6',11);
+    texto('Gira los filtros arrastrando sus ejes',W/2,H-18,'#8ba8ba',11);
   }
-  function bucle(ms) { t += Math.min(.05, (ms - (ultimo || ms)) / 1000); ultimo = ms; dibujar(); raf = activo ? requestAnimationFrame(bucle) : 0 }
-  function redimensionar() { const r = contenedor.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); cv.width = Math.max(1, r.width * d); cv.height = Math.max(1, r.height * d); dibujar() }
-
-  // Girar un filtro arrastrando sobre él.
-  const angulo = (ev, fx) => { const r = cv.getBoundingClientRect(), x = ev.clientX - r.left - r.width * fx, y = ev.clientY - r.top - r.height / 2; return ((Math.atan2(x, -y) * 180 / Math.PI) % 180 + 180) % 180 };
-  cv.addEventListener('pointerdown', ev => {
-    const r = cv.getBoundingClientRect();
-    for (const [c, fx, puesto] of filtros()) if (puesto && !api.bloqueado(c) && Math.abs(ev.clientX - r.left - r.width * fx) < r.height * .3) { arrastre = [c, fx]; cv.setPointerCapture(ev.pointerId) }
-  });
-  cv.addEventListener('pointermove', ev => { if (arrastre) api.emitir(arrastre[0], Math.round(angulo(ev, arrastre[1]))) });
-  cv.addEventListener('pointerup', () => { arrastre = null });
-
+  function redimensionar(){const r=contenedor.getBoundingClientRect(),d=Math.min(2,window.devicePixelRatio||1);W=Math.max(1,r.width);H=Math.max(1,r.height);cv.width=Math.round(W*d);cv.height=Math.round(H*d);g.setTransform(d,0,0,d,0,0);dibujar()}
+  function bucle(ms){if(!activo)return;tiempo+=Math.min(.05,(ms-(ultimo||ms))/1000);ultimo=ms;dibujar();raf=requestAnimationFrame(bucle)}
+  const on=(n,f)=>cv.addEventListener(n,f,{signal:abort.signal});
+  on('pointerdown',e=>{const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;for(const [c,fx,puesto] of filtros()){if(puesto&&!api.bloqueado(c)&&Math.abs(x-W*fx)<R()*.65+10&&Math.abs(y-H*.49)<R()+12){drag=[c,fx,e.pointerId];cv.setPointerCapture(e.pointerId);cv.style.touchAction='none';break}}});
+  on('pointermove',e=>{if(!drag||e.pointerId!==drag[2])return;const r=cv.getBoundingClientRect(),u=(e.clientX-r.left-W*drag[1])/.48,v=H*.49+.24*u-(e.clientY-r.top);api.emitir(drag[0],Math.round((Math.atan2(u,v)*180/Math.PI+360)%180))});
+  for(const n of ['pointerup','pointercancel','lostpointercapture'])on(n,()=>{drag=null;cv.style.touchAction='pan-y'});
   redimensionar();
-  return {
-    actualizar(e, f) { estado = e; fisica = f; if (!activo) dibujar() },
-    activar(si) { if (si === activo) return; activo = si; if (si) raf = requestAnimationFrame(bucle); else { cancelAnimationFrame(raf); raf = 0 } },
-    redimensionar,
-    desmontar() { activo = false; cancelAnimationFrame(raf); cv.remove() },
-  };
+  return {actualizar(e,f){estado=e;fisica=f;if(!activo)dibujar()},activar(si){if(si===activo)return;activo=si;ultimo=0;if(si)raf=requestAnimationFrame(bucle);else{cancelAnimationFrame(raf);dibujar()}},redimensionar,desmontar(){activo=false;cancelAnimationFrame(raf);abort.abort();cv.remove()}};
 }
