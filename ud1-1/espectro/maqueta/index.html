@@ -1,44 +1,40 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><title>MAQUETA · Espectros: continuo, emisión y absorción</title>
+<!doctype html><html lang="es"><head><meta charset="utf-8"><title>MAQUETA · Banco espectroscópico</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="maqueta.css">
 </head><body>
-<header class="top"><span class="brand">MTA<span>Lab</span><small>/ Medios técnicos</small></span><span class="aviso">MAQUETA · propuesta visual, sin práctica ni ejercicios</span></header>
+<header class="top"><span class="brand">MTA<span>Lab</span><small>/ Medios técnicos</small></span>
+ <nav class="labnav"><a href="../../#ondas">Onda electromagnética</a><a href="#" aria-current="page">Espectro</a></nav>
+ <span class="aviso">MAQUETA · solo propuesta visual</span></header>
 <main class="wrap">
-<nav class="labnav"><a href="../../#ondas">La onda electromagnética</a><a href="#" aria-current="page">Espectro</a></nav>
-<div class="labhead"><span class="kicker">PARTE 02 · ESPECTRO</span><h2>Cómo se forma un espectro</h2>
-<p>La luz pasa por la rendija, el prisma la separa por longitudes de onda y el detector cuenta los fotones que llegan a cada una.</p></div>
+<div class="cabecera"><div><h2>Banco espectroscópico</h2><p>La rendija deja pasar un haz estrecho, el prisma lo separa por longitudes de onda y el detector cuenta los fotones que llegan a cada una.</p></div>
+ <figure class="em"><canvas id="reglaEM"></canvas></figure></div>
 <div class="es-lab">
- <div class="es-main">
-  <div class="es-view">
-   <div class="es-canvasbox" id="vista"></div>
-   <canvas class="es-guia" id="guia"></canvas>
-   <figure class="es-lupa" id="lupa"><canvas id="lupaCv" width="440" height="440"></canvas><figcaption id="lupaTxt">Interior de la celda</figcaption></figure>
-   <div class="es-bar"><div class="es-seg" id="vistas"><button aria-pressed="true" data-v="banco">Banco</button><button aria-pressed="false" data-v="fuente">Fuente</button><button aria-pressed="false" data-v="prisma">Prisma y detector</button></div></div>
-   <div class="es-tiempo"><button id="pausa" title="Pausa">❚❚</button><button id="paso" title="Paso a paso">▸|</button><label>Velocidad<select id="vel"><option value="1">×1</option><option value="0.35">Lenta</option><option value="0.12">Muy lenta</option></select></label></div>
-  </div>
-  <section class="es-instr" aria-label="Espectrómetro">
-   <header><b>ESPECTRÓMETRO</b><span id="modoTxt">Continuo</span><span class="es-cuenta"><b id="cuenta">0</b> fotones</span><button id="cero">Poner a cero</button></header>
-   <canvas id="tira" class="es-tira"></canvas>
-   <canvas id="graf" class="es-graf"></canvas>
-   <div class="es-lect" id="lect">Pasa el cursor por la gráfica para leer λ</div>
-  </section>
+ <div class="es-view">
+  <div class="es-canvasbox" id="vista"></div>
+  <canvas class="es-guia" id="guia"></canvas>
+  <div class="es-bar"><div class="es-tabs" id="exp" role="tablist">
+   <button aria-pressed="true" data-e="continuo">Continuo</button><button aria-pressed="false" data-e="emision">Emisión</button><button aria-pressed="false" data-e="absorcion">Absorción</button><button aria-pressed="false" data-e="fuentes">Fuentes</button><button aria-pressed="false" data-e="sol">El Sol</button></div></div>
+  <div class="es-vistas es-seg" id="vistas"><button aria-pressed="true" data-v="banco">Banco</button><button aria-pressed="false" data-v="fuente">Fuente</button><button aria-pressed="false" data-v="prisma">Prisma</button></div>
+  <figure class="es-lupa" id="lupa"><figcaption id="lupaTxt">Interior de la celda</figcaption><canvas id="lupaCv" width="440" height="440"></canvas></figure>
+  <div class="es-tiempo"><button id="pausa" title="Pausa" aria-label="Pausa">❚❚</button><button id="paso" title="Paso a paso" aria-label="Paso a paso">▸|</button>
+   <select id="vel" aria-label="Velocidad"><option value="1">Normal (1×)</option><option value="0.35">Lento (0,35×)</option><option value="0.12">Muy lento (0,12×)</option></select></div>
  </div>
  <aside class="es-side">
-  <div class="es-block"><h3>Experimento</h3><div class="es-exp" id="exp">
-   <button aria-pressed="true" data-e="continuo"><b>Continuo</b><small>Bombilla incandescente</small></button>
-   <button aria-pressed="false" data-e="emision"><b>Emisión</b><small>Gas excitado</small></button>
-   <button aria-pressed="false" data-e="absorcion"><b>Absorción</b><small>Luz blanca a través de sodio frío</small></button>
-   <button aria-pressed="false" data-e="fluorescente"><b>Fuentes reales</b><small>Bombilla y tubo fluorescente</small></button>
-   <button aria-pressed="false" data-e="sol"><b>El Sol</b><small>Líneas de Fraunhofer</small></button></div></div>
-  <div class="es-block" id="bGas"><h3>Gas del tubo</h3><div class="es-seg es-seg3" id="gas"><button aria-pressed="true" data-g="sodio">Sodio</button><button aria-pressed="false" data-g="hidrogeno">Hidrógeno</button><button aria-pressed="false" data-g="mercurio">Mercurio</button></div>
-   <div class="es-row"><span>Aportar energía</span><input id="energia" type="range" min="0" max="1" step="0.01" value="0.8"><output id="energiaO">80 %</output></div>
-   <p class="es-note">Sin energía, el gas no emite.</p></div>
-  <div class="es-block"><h3>Lupa</h3><label class="es-chk"><input id="lupaOn" type="checkbox" checked> Ver átomos y fotones ampliados</label><p class="es-note">Vista ampliada y no a escala. Los fotones se dibujan como paquetes de onda del color de su λ.</p></div>
-  <details class="es-block how"><summary>Hipótesis del modelo</summary><ul>
+  <label class="campo" id="cFuente"><span>Fuente</span><select id="fuente"><option value="continuo">Bombilla incandescente</option><option value="fluorescente">Tubo fluorescente</option></select></label>
+  <p class="fijo" id="fuenteFija">Fuente: bombilla incandescente</p>
+  <label class="campo" id="cGas"><span>Gas</span><select id="gas"><option value="sodio">Sodio</option><option value="hidrogeno">Hidrógeno</option><option value="mercurio">Mercurio</option></select></label>
+  <div class="campo" id="cEnergia"><span>Aportar energía</span><div class="fila"><input id="energia" type="range" min="0" max="1" step="0.01" value="0.8"><output id="energiaO">80 %</output></div><small>Sin energía, el gas no emite.</small></div>
+  <label class="interruptor"><input id="lupaOn" type="checkbox" checked><span></span>Lupa: átomos y fotones</label>
+  <button class="btn-reset" id="cero">⟲ Reiniciar medida</button>
+  <details class="how"><summary>Hipótesis del modelo</summary><ul>
    <li>Prisma de vidrio BK7, 60°, en desviación mínima. El abanico se dibuja diez veces más abierto que el real (2,0° de 380 a 780 nm); la escala de λ del espectrómetro es la real.</li>
-   <li>La gráfica cuenta fotones, no energía.</li><li>Las líneas tienen la anchura del instrumento, no la natural.</li><li>Bombilla: cuerpo negro a 2800 K (por confirmar con Sergio).</li></ul></details>
+   <li>La gráfica cuenta fotones, no energía.</li><li>Las líneas tienen la anchura del instrumento, no la natural.</li><li>Bombilla: cuerpo negro a 2800 K (por confirmar con Sergio).</li><li>Tubo fluorescente: representación simplificada de las bandas de sus fósforos.</li></ul></details>
  </aside>
+</div>
+<div class="es-instr">
+ <section class="panel-i"><header><b>Comparación espectral</b><span id="compTxt">sodio</span></header><canvas id="comp" class="es-comp"></canvas></section>
+ <section class="panel-i"><header><b>Fotones detectados</b><span class="cuenta"><b id="cuenta">0</b> fotones</span></header><canvas id="graf" class="es-graf"></canvas><div class="es-lect" id="lect">Pasa el cursor por la gráfica para leer λ</div></section>
 </div>
 </main>
 <script type="module" src="maqueta.js"></script>

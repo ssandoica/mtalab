@@ -1,32 +1,38 @@
-// MTA LAB · 1.1 · Espectro · MAQUETA: interfaz, espectrómetro y lupa (propuesta visual).
+// MTA LAB · 1.1 · Espectro · MAQUETA: interfaz, instrumentos de medida y lupa (propuesta visual).
 import * as L from '../../comun/luz.js';
 import * as D from './datos.js';
 import { crearEscena } from './escena.js';
 
 const $ = id => document.getElementById(id);
 const hex = l => L.colorLambda(l * 1e-9).hex, rgb = l => L.colorLambda(l * 1e-9).rgb;
+const ACC = '#36e2e8';
 const q = new URLSearchParams(location.search);
-const estado = { experimento: q.get('e') || 'continuo', gas: q.get('g') || 'sodio', energia: .8, velocidad: 1, pausa: false, paso: 0, dtSim: 0, hist: new Float64Array(800), total: 0, cursor: null };
-const NOMBRES = { continuo: 'Continuo · bombilla incandescente', emision: 'Emisión', absorcion: 'Absorción · luz blanca a través de sodio frío', fluorescente: 'Fuentes reales · tubo fluorescente', sol: 'El Sol · líneas de Fraunhofer' };
+// pestaña: continuo · emision · absorcion · fuentes · sol. experimento: la distribución que llega al detector.
+const estado = { pestana: q.get('e') || 'continuo', fuente: q.get('f') || 'continuo', experimento: 'continuo', gas: q.get('g') || 'sodio', energia: .8, velocidad: 1, pausa: false, paso: 0, dtSim: 0, hist: new Float64Array(800), total: 0, cursor: null };
+const expDe = () => estado.pestana === 'fuentes' ? estado.fuente : estado.pestana;
 
-// La escena 3D solo sabe dibujar continuo, emisión y absorción; las otras dos fuentes usan el banco del continuo.
-const expEscena = () => ['fluorescente', 'sol'].includes(estado.experimento) ? 'continuo' : estado.experimento;
-const proxy = new Proxy(estado, { get: (o, k) => k === 'experimento' ? expEscena() : o[k], set: (o, k, v) => (o[k] = v, true) });
+// La escena 3D dibuja continuo, emisión y absorción; fluorescente y Sol usan el banco de la bombilla (pendiente).
+const proxy = new Proxy(estado, { get: (o, k) => k === 'experimento' ? (['fluorescente', 'sol'].includes(o.experimento) ? 'continuo' : o.experimento) : o[k], set: (o, k, v) => (o[k] = v, true) });
 const escena = crearEscena($('vista'), proxy, () => {});
 
 let muestrear;
 function cambiar() {
+  estado.experimento = expDe();
   muestrear = D.muestreador(D.distribucion(estado.experimento, estado.gas));
   estado.hist.fill(0); estado.total = 0; escena.preparar();
-  document.querySelectorAll('#exp button').forEach(b => b.setAttribute('aria-pressed', b.dataset.e === estado.experimento));
-  document.querySelectorAll('#gas button').forEach(b => b.setAttribute('aria-pressed', b.dataset.g === estado.gas));
-  $('bGas').hidden = estado.experimento !== 'emision';
-  $('modoTxt').textContent = estado.experimento === 'emision' ? 'Emisión · ' + D.LINEAS[estado.gas].nombre.toLowerCase() : NOMBRES[estado.experimento];
+  document.querySelectorAll('#exp button').forEach(b => b.setAttribute('aria-pressed', b.dataset.e === estado.pestana));
+  const em = estado.pestana === 'emision';
+  $('cGas').hidden = $('cEnergia').hidden = !em; $('cFuente').hidden = estado.pestana !== 'fuentes';
+  $('fuenteFija').hidden = estado.pestana === 'fuentes';
+  $('fuenteFija').textContent = { continuo: 'Fuente: bombilla incandescente', emision: 'Fuente: tubo de descarga', absorcion: 'Fuente: bombilla incandescente · celda de sodio frío en el haz', sol: 'Fuente: luz del Sol' }[estado.pestana] || '';
   $('lupaTxt').textContent = { continuo: 'Filamento caliente', emision: 'Interior del tubo de ' + D.LINEAS[estado.gas].nombre.toLowerCase(), absorcion: 'Interior de la celda de sodio', fluorescente: 'Filamento caliente', sol: 'Superficie del Sol' }[estado.experimento];
+  $('compTxt').textContent = { fuentes: 'bombilla y tubo fluorescente', sol: 'Sol, hidrógeno y sodio' }[estado.pestana] || 'sodio';
   lupa.reiniciar();
 }
-$('exp').onclick = e => { const b = e.target.closest('button'); if (b) { estado.experimento = b.dataset.e; cambiar() } };
-$('gas').onclick = e => { const b = e.target.closest('button'); if (b) { estado.gas = b.dataset.g; cambiar() } };
+$('exp').onclick = e => { const b = e.target.closest('button'); if (b) { estado.pestana = b.dataset.e; cambiar() } };
+$('gas').onchange = e => { estado.gas = e.target.value; cambiar() };
+$('fuente').onchange = e => { estado.fuente = e.target.value; cambiar() };
+$('gas').value = estado.gas; $('fuente').value = estado.fuente;
 $('energia').oninput = e => { estado.energia = +e.target.value; $('energiaO').value = Math.round(estado.energia * 100) + ' %' };
 $('vel').onchange = e => estado.velocidad = +e.target.value;
 $('pausa').onclick = () => { estado.pausa = !estado.pausa; $('pausa').textContent = estado.pausa ? '▶' : '❚❚' };
@@ -35,27 +41,68 @@ $('cero').onclick = () => { estado.hist.fill(0); estado.total = 0 };
 $('lupaOn').onchange = e => $('lupa').hidden = !e.target.checked;
 $('vistas').onclick = e => { const b = e.target.closest('button'); if (!b) return; escena.vista(b.dataset.v); document.querySelectorAll('#vistas button').forEach(x => x.setAttribute('aria-pressed', x === b)) };
 
-// ---------- espectrómetro ----------
 function lienzo(cv) { const r = cv.getBoundingClientRect(), k = Math.min(2, devicePixelRatio || 1); if (cv.width !== Math.round(r.width * k)) { cv.width = Math.round(r.width * k); cv.height = Math.round(r.height * k) } const g = cv.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0); return [g, r.width, r.height] }
-function pintarTira() {
-  const [g, w, h] = lienzo($('tira')), mx = Math.max(1, ...estado.hist); g.fillStyle = '#050506'; g.fillRect(0, 0, w, h);
-  for (let i = 0; i < 800; i++) { const k = estado.hist[i] / mx; if (k < .01) continue; const [r, gg, b] = rgb(380 + i / 2); g.fillStyle = `rgba(${r * 255 | 0},${gg * 255 | 0},${b * 255 | 0},${k})`; g.fillRect(i / 800 * w, 0, w / 800 + .6, h) }
+const MONO = '11px JetBrains Mono, ui-monospace, monospace';
+
+// ---------- regla del espectro electromagnético (zona A) ----------
+function pintarReglaEM() {
+  const [g, w, h] = lienzo($('reglaEM')), lmin = -13, lmax = 4, X = l => (Math.log10(l) - lmin) / (lmax - lmin) * w; g.clearRect(0, 0, w, h);
+  const y0 = 24, alto = 10;
+  const fondo = g.createLinearGradient(0, 0, w, 0); fondo.addColorStop(0, '#41506a'); fondo.addColorStop(1, '#2a3647'); g.fillStyle = fondo; g.beginPath(); g.roundRect(0, y0, w, alto, 5); g.fill();
+  for (let l = 380; l <= 780; l += 2) { g.fillStyle = hex(l); g.fillRect(X(l * 1e-9), y0 - 1, Math.max(1, X((l + 2) * 1e-9) - X(l * 1e-9)) + .5, alto + 2) }
+  g.font = `600 ${w < 520 ? 10 : 12.5}px Manrope, system-ui, sans-serif`; g.textAlign = 'center';
+  for (const r of L.REGIONES) { const a = Math.max(r.min, 1e-13), b = Math.min(r.max, 1e4), xa = X(a), xb = X(b);
+    if (r.id !== 'gamma') { g.strokeStyle = '#6b7a92'; g.beginPath(); g.moveTo(xa, 4); g.lineTo(xa, y0); g.stroke() }
+    if (r.id !== 'visible') { g.fillStyle = '#c4d0e0'; g.fillText(r.nombre.replace('Ondas de radio', 'Radio').replace('Ultravioleta', 'UV').replace('Rayos gamma', 'Gamma'), (xa + xb) / 2 - (r.id === 'uv' ? 8 : 0), 16) } }
+  const xa = X(380e-9), xb = X(780e-9); g.strokeStyle = ACC; g.lineWidth = 1.2; g.beginPath(); g.moveTo(xa, y0 + alto + 3); g.lineTo(xa, y0 + alto + 7); g.lineTo(xb, y0 + alto + 7); g.lineTo(xb, y0 + alto + 3); g.stroke();
+  g.fillStyle = ACC; g.font = '700 11.5px JetBrains Mono, monospace'; g.fillText('Visible ≈ 380–780 nm', (xa + xb) / 2, y0 + alto + 20);
 }
+
+// ---------- comparación espectral: tiras alineadas en la misma escala de λ ----------
+const IDEAL = {};
+function ideal(nombre, f) { if (IDEAL[nombre]) return IDEAL[nombre]; const v = []; let m = 0; for (let i = 0; i <= 800; i++) { const x = f(380 + i / 2); v.push(x); m = Math.max(m, x) } return IDEAL[nombre] = v.map(x => x / m) }
+function filas() {
+  const medida = { nombre: 'Medida', v: (() => { const m = Math.max(1, ...estado.hist); return Array.from(estado.hist, x => x / m) })() };
+  if (estado.pestana === 'fuentes') return [medida, { nombre: 'Bombilla', v: ideal('bombilla', D.distribucion('continuo')) }, { nombre: 'Fluorescente', v: ideal('fluo', D.distribucion('fluorescente')) }];
+  if (estado.pestana === 'sol') return [medida, { nombre: 'Emisión H', v: ideal('emH', D.distribucion('emision', 'hidrogeno')) }, { nombre: 'Emisión Na', v: ideal('emNa', D.distribucion('emision', 'sodio')) }];
+  return [medida, { nombre: 'Emisión Na', v: ideal('emNa', D.distribucion('emision', 'sodio')) }, { nombre: 'Absorción Na', v: ideal('absNa', D.distribucion('absorcion')) }];
+}
+const MARCAS = () => estado.pestana === 'sol' ? [656.281, 589.3, 486.134] : estado.pestana === 'fuentes' ? [] : [589.3];
+function pintarComparacion() {
+  const [g, w, h] = lienzo($('comp')), m = { l: 92, r: 10, t: 6, b: 34 }, W = w - m.l - m.r, filasV = filas(), alto = (h - m.t - m.b - 8 * (filasV.length - 1)) / filasV.length, X = l => m.l + (l - 380) / 400 * W;
+  g.clearRect(0, 0, w, h); g.font = '600 12.5px Manrope, system-ui, sans-serif'; g.textAlign = 'right'; g.textBaseline = 'middle';
+  filasV.forEach((f, k) => { const y = m.t + k * (alto + 8);
+    g.fillStyle = k === 0 ? ACC : '#dfe7f5'; g.fillText(f.nombre, m.l - 10, y + alto / 2);
+    g.fillStyle = '#030405'; g.fillRect(m.l, y, W, alto);
+    for (let i = 0; i < 800; i++) { const v = f.v[i]; if (v < .01) continue; const [r, gg, b] = rgb(380 + i / 2); g.fillStyle = `rgba(${r * 255 | 0},${gg * 255 | 0},${b * 255 | 0},${Math.min(1, v)})`; g.fillRect(m.l + i / 800 * W, y, W / 800 + .6, alto) }
+    g.strokeStyle = '#3c4960'; g.strokeRect(m.l + .5, y + .5, W - 1, alto - 1) });
+  g.textBaseline = 'alphabetic'; g.textAlign = 'center'; g.font = MONO; g.fillStyle = '#a1acc3';
+  for (let l = 380; l <= 780; l += 40) { if (MARCAS().some(k => Math.abs(k - l) < 14)) continue; g.fillText(l, X(l), h - 18); g.fillRect(X(l), h - m.b + 2, 1, 4) }
+  g.fillText('Longitud de onda (nm)', m.l + W / 2, h - 3);
+  for (const l of MARCAS()) { g.strokeStyle = '#f1f3fccc'; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(X(l), m.t - 2); g.lineTo(X(l), h - m.b); g.stroke(); g.setLineDash([]); pastilla(g, X(l), h - 22, String(Math.round(l))) }
+}
+function pastilla(g, x, y, t) { g.font = '700 11px JetBrains Mono, monospace'; const tw = g.measureText(t).width + 10; g.fillStyle = '#0b141c'; g.strokeStyle = ACC; g.lineWidth = 1.3; g.beginPath(); g.roundRect(x - tw / 2, y - 9, tw, 17, 4); g.fill(); g.stroke(); g.fillStyle = ACC; g.textAlign = 'center'; g.fillText(t, x, y + 4) }
+
+// ---------- fotones detectados: traza de osciloscopio ----------
 function pintarGrafica() {
-  const [g, w, h] = lienzo($('graf')), m = { l: 52, r: 12, t: 12, b: 24 }, W = w - m.l - m.r, H = h - m.t - m.b;
-  g.fillStyle = '#0e100f'; g.fillRect(0, 0, w, h);
-  const mx = Math.max(10, ...estado.hist) * 1.08, X = l => m.l + (l - 380) / 400 * W, Y = v => m.t + H - v / mx * H;
-  g.strokeStyle = '#2a2a24'; g.lineWidth = 1; g.font = '11px JetBrains Mono, monospace'; g.fillStyle = '#8f8572'; g.textAlign = 'center';
-  for (let l = 400; l <= 750; l += 50) { g.beginPath(); g.moveTo(X(l), m.t); g.lineTo(X(l), m.t + H); g.stroke(); g.fillText(l, X(l), h - 7) }
-  g.textAlign = 'right'; const paso = Math.pow(10, Math.floor(Math.log10(mx / 3))), pasoB = mx / paso > 15 ? paso * 5 : mx / paso > 6 ? paso * 2 : paso;
-  for (let v = 0; v <= mx; v += pasoB) { g.beginPath(); g.moveTo(m.l, Y(v)); g.lineTo(m.l + W, Y(v)); g.stroke(); g.fillText(v >= 1000 ? (v / 1000).toLocaleString('es') + ' k' : v, m.l - 6, Y(v) + 4) }
-  for (let i = 0; i < 800; i++) { const v = estado.hist[i]; if (!v) continue; g.fillStyle = hex(380 + i / 2); g.globalAlpha = .9; g.fillRect(X(380 + i / 2), Y(v), W / 800 + .5, m.t + H - Y(v)) } g.globalAlpha = 1;
-  g.save(); g.translate(13, m.t + H / 2); g.rotate(-Math.PI / 2); g.textAlign = 'center'; g.fillStyle = '#b8a88e'; g.fillText('Fotones detectados', 0, 0); g.restore();
-  g.textAlign = 'right'; g.fillStyle = '#8f8572'; g.fillText('λ (nm)', w - m.r, m.t + 10);
-  if (estado.experimento === 'sol') { g.textAlign = 'center'; g.font = '600 10.5px JetBrains Mono, monospace'; for (const [n, l] of D.FRAUNHOFER) { if (n === 'D₁') continue; g.fillStyle = '#f3e2c8cc'; g.fillText(n === 'D₂' ? 'D' : n, X(l), m.t + 9) } }
-  if (estado.cursor) { const l = estado.cursor; g.strokeStyle = '#ff8a2a'; g.beginPath(); g.moveTo(X(l), m.t); g.lineTo(X(l), m.t + H); g.stroke(); $('lect').textContent = `λ = ${L.coma(l, 1)} nm · ${Math.round(estado.hist[Math.min(799, Math.floor((l - 380) * 2))]).toLocaleString('es')} fotones en ese intervalo de 0,5 nm` }
+  const [g, w, h] = lienzo($('graf')), m = { l: 56, r: 12, t: 10, b: 34 }, W = w - m.l - m.r, H = h - m.t - m.b;
+  g.clearRect(0, 0, w, h);
+  const mx = Math.max(10, ...estado.hist) * 1.1, X = l => m.l + (l - 380) / 400 * W, Y = v => m.t + H - v / mx * H;
+  g.strokeStyle = 'rgba(95,140,165,.16)'; g.lineWidth = 1; g.font = MONO; g.fillStyle = '#a1acc3'; g.textAlign = 'center';
+  for (let l = 380; l <= 780; l += 40) { g.beginPath(); g.moveTo(X(l), m.t); g.lineTo(X(l), m.t + H); g.stroke(); if (!MARCAS().concat(estado.cursor ?? []).some(k => Math.abs(k - l) < 14)) g.fillText(l, X(l), h - 18) }
+  g.fillText('Longitud de onda (nm)', m.l + W / 2, h - 3);
+  g.textAlign = 'right'; const p = Math.pow(10, Math.floor(Math.log10(mx / 3))), paso = mx / p > 15 ? p * 5 : mx / p > 6 ? p * 2 : p;
+  for (let v = 0; v <= mx; v += paso) { g.beginPath(); g.moveTo(m.l, Y(v)); g.lineTo(m.l + W, Y(v)); g.stroke(); g.fillText(v >= 1000 ? (v / 1000).toLocaleString('es') + ' k' : v, m.l - 6, Y(v) + 4) }
+  // relleno tenue con el color de cada λ y traza turquesa con halo
+  for (let i = 0; i < 800; i++) { const v = estado.hist[i]; if (!v) continue; g.fillStyle = hex(380 + i / 2); g.globalAlpha = .22; g.fillRect(X(380 + i / 2), Y(v), W / 800 + .5, m.t + H - Y(v)) } g.globalAlpha = 1;
+  const traza = () => { g.beginPath(); for (let i = 0; i < 800; i++) { const x = X(380 + (i + .5) / 2), y = Y(estado.hist[i]); i ? g.lineTo(x, y) : g.moveTo(x, y) } };
+  g.strokeStyle = ACC; g.lineJoin = 'round'; g.globalAlpha = .22; g.lineWidth = 5; traza(); g.stroke(); g.globalAlpha = 1; g.lineWidth = 1.4; traza(); g.stroke();
+  g.save(); g.translate(14, m.t + H / 2); g.rotate(-Math.PI / 2); g.textAlign = 'center'; g.fillStyle = '#c4d0e0'; g.fillText('Fotones por 0,5 nm', 0, 0); g.restore();
+  const l = estado.cursor ?? MARCAS()[0];
+  if (l) { g.strokeStyle = '#f1f3fccc'; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(X(l), m.t); g.lineTo(X(l), m.t + H); g.stroke(); g.setLineDash([]); pastilla(g, X(l), h - 22, estado.cursor ? L.coma(l, 1) : String(Math.round(l))) }
+  if (estado.cursor) $('lect').textContent = `λ = ${L.coma(estado.cursor, 1)} nm · ${Math.round(estado.hist[Math.min(799, Math.floor((estado.cursor - 380) * 2))]).toLocaleString('es')} fotones en ese intervalo de 0,5 nm`;
 }
-$('graf').onpointermove = e => { const r = e.target.getBoundingClientRect(), l = 380 + (e.clientX - r.left - 52) / (r.width - 64) * 400; estado.cursor = l >= 380 && l < 780 ? l : null };
+$('graf').onpointermove = e => { const r = e.target.getBoundingClientRect(), l = 380 + (e.clientX - r.left - 56) / (r.width - 68) * 400; estado.cursor = l >= 380 && l < 780 ? l : null };
 $('graf').onpointerleave = () => { estado.cursor = null; $('lect').textContent = 'Pasa el cursor por la gráfica para leer λ' };
 
 // ---------- lupa: átomos y fotones ampliados (no a escala) ----------
@@ -119,25 +166,28 @@ const lupa = (() => {
   return { reiniciar, cuadro(dt) { if (!$('lupa').hidden) { paso(dt); dibujar() } } };
 })();
 
+
 // ---------- bucle de la interfaz ----------
-let ultimo = performance.now(), tPint = 0;
+let tPint = 0;
 function bucle(ahora) {
   requestAnimationFrame(bucle);
-  const dt = estado.dtSim; ultimo = ahora;
-  // el detector recibe muchos más fotones de los que se dibujan: se acumulan a ~1500 por segundo de simulación
+  const dt = estado.dtSim;
+  // el detector recibe muchos más fotones de los que se dibujan: se acumulan ~6000 por segundo de simulación
   const n = Math.round(dt * 6000 * (estado.experimento === 'emision' ? estado.energia : 1) + Math.random() - .5);
   for (let i = 0; i < n; i++) { const l = muestrear(Math.random()); estado.hist[Math.min(799, Math.floor((l - 380) * 2))]++ } estado.total += Math.max(0, n);
-  lupa.cuadro(dt * 1.0);
-  if (ahora - tPint > 90) { tPint = ahora; pintarTira(); pintarGrafica(); $('cuenta').textContent = estado.total.toLocaleString('es') }
+  lupa.cuadro(dt);
+  if (ahora - tPint > 90) { tPint = ahora; pintarComparacion(); pintarGrafica(); $('cuenta').textContent = estado.total.toLocaleString('es') }
   guia();
 }
 function guia() { // línea que une la lupa con el punto del banco que amplía
-  const cv = $('guia'), r = cv.getBoundingClientRect(); if (cv.width !== r.width) { cv.width = r.width; cv.height = r.height }
+  const cv = $('guia'), r = cv.getBoundingClientRect(); if (cv.width !== Math.round(r.width)) { cv.width = r.width; cv.height = r.height }
   const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height); if ($('lupa').hidden) return;
-  const lr = $('lupaCv').getBoundingClientRect(), cx = lr.left - r.left + lr.width / 2, cy = lr.top - r.top + lr.height / 2, R = lr.width / 2 + 4;
+  const lr = $('lupaCv').getBoundingClientRect(), cx = lr.left - r.left + lr.width / 2, cy = lr.top - r.top + lr.height / 2, R = lr.width / 2 + 5;
   const [px, py] = escena.puntoLupa(), a = Math.atan2(py - cy, px - cx);
-  g.strokeStyle = 'rgba(241,243,252,.55)'; g.setLineDash([4, 4]); g.lineWidth = 1.2; g.beginPath(); g.moveTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); g.lineTo(px, py); g.stroke(); g.setLineDash([]);
+  g.strokeStyle = 'rgba(54,226,232,.6)'; g.setLineDash([4, 4]); g.lineWidth = 1.2; g.beginPath(); g.moveTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); g.lineTo(px, py); g.stroke(); g.setLineDash([]);
   g.beginPath(); g.arc(px, py, 14, 0, 7); g.stroke();
 }
-cambiar(); if (q.get('n')) { for (let i = 0; i < +q.get('n'); i++) estado.hist[Math.min(799, Math.floor((muestrear(Math.random()) - 380) * 2))]++; estado.total = +q.get('n') } requestAnimationFrame(bucle);
+addEventListener('resize', pintarReglaEM); pintarReglaEM();
+cambiar(); if (q.get('n')) { for (let i = 0; i < +q.get('n'); i++) estado.hist[Math.min(799, Math.floor((muestrear(Math.random()) - 380) * 2))]++; estado.total = +q.get('n') }
+requestAnimationFrame(bucle);
 window.__maqueta = { estado, escena, cambiar };
