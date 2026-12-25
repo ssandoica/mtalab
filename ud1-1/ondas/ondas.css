@@ -1,0 +1,58 @@
+/* MTA LAB · 1.1 · Laboratorio 01 · la onda electromagnética (Claude).
+   Solo afecta a .on-lab. Usa las variables de la página y trae valores de reserva para la página de pruebas. */
+.on-lab{--on-acc:var(--accent,#ff8a2a);--on-panel:var(--panel,#17191d);--on-inset:var(--inset,#0f1113);--on-line:var(--line,#2c2f36);--on-text:var(--text,#f1f2f4);--on-muted:var(--muted,#b9bcc4);--on-dim:var(--dim,#8e939d);
+  color:var(--on-text);font-family:var(--ui,Manrope,system-ui,sans-serif)}
+.on-lab [hidden]{display:none!important}
+.on-lab .on-grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:12px;align-items:start}
+.on-lab .on-main{display:flex;flex-direction:column;gap:10px;min-width:0}
+.on-lab .on-view{position:relative;border:1px solid var(--on-line);border-radius:12px;overflow:hidden;background:#06080c}
+.on-lab .on-caja{height:clamp(340px,calc(100vh - 330px),600px);touch-action:none}
+.on-lab .on-canvas{display:block;width:100%;height:100%}
+.on-lab .on-bar{position:absolute;left:10px;top:10px;right:10px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;pointer-events:none}
+.on-lab .on-bar>*{pointer-events:auto}
+.on-lab .on-seg{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--on-line);border-radius:10px;background:rgba(15,17,21,.82);backdrop-filter:blur(6px)}
+.on-lab .on-seg button{border:0;background:transparent;color:var(--on-muted);padding:6px 11px;border-radius:7px;font-size:13px;font-weight:600}
+.on-lab .on-seg button[aria-pressed=true]{background:#2a1d12;color:var(--on-text);box-shadow:inset 0 -2px 0 var(--on-acc)}
+.on-lab .on-seg button:hover:not(:disabled){color:var(--on-text)}
+.on-lab .on-capas button{min-width:34px;font-family:var(--mono,monospace)}
+.on-lab .on-leyenda{position:absolute;left:12px;bottom:10px;display:flex;gap:12px;font:11px var(--mono,monospace);color:#aeb7c7;pointer-events:none}
+.on-lab .on-leyenda span::before{content:"";display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.on-lab .on-ley-e::before{background:var(--on-colE,#33ff77)}.on-lab .on-ley-b::before{background:#dfe7f5}.on-lab .on-ley-s::before{background:#ffb066}
+.on-lab .on-tiempo-real{position:absolute;right:12px;bottom:10px;font:11px var(--mono,monospace);color:#aeb7c7;pointer-events:none}
+.on-lab .on-espectro{border:1px solid var(--on-line);border-radius:10px;background:var(--on-panel);padding:4px 6px}
+.on-lab .on-esp{display:block;width:100%;height:96px;cursor:crosshair}
+.on-lab .on-grafs{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.on-lab .on-graf{border:1px solid var(--on-line);border-radius:10px;background:var(--on-panel);padding:8px 10px 6px;min-width:0}
+.on-lab .on-graf-h{display:flex;gap:8px;align-items:baseline;font-size:12px;color:var(--on-muted)}
+.on-lab .on-graf-h b{font-family:var(--mono,monospace);color:var(--on-text)}
+.on-lab .on-graf-h output{margin-left:auto;font:600 12px var(--mono,monospace);color:var(--on-acc)}
+.on-lab .on-graf canvas{display:block;width:100%;height:150px;outline-offset:2px}
+.on-lab .on-side{display:flex;flex-direction:column;gap:8px}
+.on-lab .on-sec{border:1px solid var(--on-line);border-radius:10px;background:var(--on-panel);padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.on-lab .on-sec h3{margin:0;font:700 11px var(--mono,monospace);letter-spacing:.08em;text-transform:uppercase;color:var(--on-dim)}
+.on-lab .on-color{display:flex;gap:10px;align-items:center}
+.on-lab .on-color i{width:34px;height:34px;border-radius:8px;box-shadow:0 0 18px -4px currentColor,inset 0 0 0 1px rgba(255,255,255,.12);flex:none}
+.on-lab .on-color b{display:block;font-size:15px}.on-lab .on-color small{color:var(--on-muted)}
+.on-lab .on-num{display:grid;grid-template-columns:1fr 80px;gap:6px}
+.on-lab .on-num label{display:flex;align-items:center;gap:6px;border:1px solid var(--on-line);border-radius:8px;background:var(--on-inset);padding:0 8px}
+.on-lab .on-num label span{font:700 14px var(--mono,monospace);color:var(--on-acc)}
+.on-lab .on-num input{width:100%;border:0;background:transparent;padding:7px 0;font:600 15px var(--mono,monospace);color:var(--on-text)}
+.on-lab select{background:var(--on-inset);border:1px solid var(--on-line);border-radius:8px;color:var(--on-text);padding:6px}
+.on-lab input[type=range]{width:100%;accent-color:var(--on-acc)}
+.on-lab .on-presets{display:flex;flex-wrap:wrap;gap:4px}
+.on-lab .on-presets button{border:1px solid var(--on-line);background:var(--on-inset);color:var(--on-muted);border-radius:999px;padding:3px 9px;font-size:11.5px}
+.on-lab .on-presets button[aria-pressed=true]{border-color:var(--on-acc);color:var(--on-text);background:#2a1d12}
+.on-lab .on-sl{display:grid;grid-template-columns:1fr 52px;gap:8px;align-items:center}
+.on-lab .on-sl output{font:600 13px var(--mono,monospace);text-align:right}
+.on-lab .on-nota,.on-lab .on-oculto{margin:0;font-size:12px;color:var(--on-muted)}
+.on-lab .on-oculto{color:var(--on-acc)}
+.on-lab .on-chk{display:flex;gap:8px;align-items:center;font-size:13.5px}
+.on-lab .on-row{display:flex;gap:6px}
+.on-lab .on-btn{flex:1;border:1px solid var(--on-line);background:var(--on-inset);color:var(--on-text);border-radius:8px;padding:6px 10px;font-weight:600;font-size:13px}
+.on-lab .on-btn:hover:not(:disabled){border-color:var(--on-acc)}
+.on-lab .on-modo{width:100%;box-sizing:border-box;background:var(--on-inset)}.on-lab .on-modo button{flex:1}
+.on-lab .on-lecturas dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:13px}
+.on-lab .on-lecturas dt{color:var(--on-muted)}.on-lab .on-lecturas dd{margin:0;text-align:right;font:600 13px var(--mono,monospace)}
+.on-lab .on-velado{color:var(--on-acc)!important;font-style:italic;font-weight:500!important}
+.on-lab button:disabled{opacity:.45;cursor:not-allowed}
+@media (max-width:900px){.on-lab .on-grid{grid-template-columns:1fr}.on-lab .on-grafs{grid-template-columns:1fr}.on-lab .on-caja{height:min(70vw,420px)}.on-lab .on-leyenda{display:none}}
