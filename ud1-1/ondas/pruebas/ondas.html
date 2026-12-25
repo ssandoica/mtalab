@@ -6,8 +6,8 @@ body{margin:0;background:var(--bg);color:var(--text);font-family:var(--ui);paddi
 <div id="montaje"></div>
 <script type="module">
 import {montar} from '../lab.js';
-const ctl=montar(document.getElementById('montaje'));window.ctl=ctl;
 const q=new URLSearchParams(location.search);
+const ctl=montar(document.getElementById('montaje'),{conMedio:q.has('medio')});window.ctl=ctl;
 if(q.get('estado'))ctl.setState(JSON.parse(q.get('estado')));
 await ctl.listo();document.title='ok';
 </script></html>

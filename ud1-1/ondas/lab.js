@@ -15,7 +15,10 @@ const unidadPara = (v, lista) => [...lista].reverse().find(([, k]) => v >= k * 0
 const num = (v, d = 4) => L.coma(+v.toPrecision(d));
 
 export function montar(host, opciones = {}) {
-  let estado = O.normalizar(O.estadoInicial(), opciones.estado || {});
+  // El cambio de medio no forma parte del laboratorio 01 (decisión de Sergio): solo se activa con opciones.conMedio.
+  const conMedio = !!opciones.conMedio;
+  const filtrar = c => { if (conMedio || !c || !('medio' in c)) return c; const { medio, ...resto } = c; return resto };
+  let estado = O.normalizar(O.estadoInicial(), filtrar(opciones.estado || {}));
   const bloqueos = new Set(), oyentes = new Set();
   host.classList.add('on-lab');
   host.innerHTML = `
@@ -53,12 +56,12 @@ export function montar(host, opciones = {}) {
         <div class="on-seg" role="group" aria-label="Polarización"><button data-pol="lineal">Lineal</button><button data-pol="natural">No polarizada</button></div>
         <div class="on-sl" data-solo="lineal"><input type="range" data-k="angulo" min="0" max="179" step="1" aria-label="Plano de vibración de E visto de frente (0° horizontal, 90° vertical)" title="Ángulo tal como se ve en la vista De frente"><output data-o="angulo"></output></div>
       </section>
-      <section class="on-sec" data-grupo="medio">
+      ${conMedio ? `<section class="on-sec" data-grupo="medio">
         <h3>Medio</h3>
         <label class="on-chk"><input type="checkbox" data-k="medio"> Atravesar un medio</label>
         <select data-k="medioId" aria-label="Medio">${['agua', 'vidrio', 'aire'].map(k => `<option value="${k}">${L.MEDIOS[k].nombre} (n = ${L.coma(L.MEDIOS[k].n)})</option>`).join('')}</select>
         <p class="on-nota" data-o="avisoMedio" hidden>Los índices del agua, el vidrio y el aire de este laboratorio solo valen para la luz visible.</p>
-      </section>
+      </section>` : ''}
       <section class="on-sec" data-grupo="tiempo">
         <h3>Tiempo</h3>
         <div class="on-row"><button data-k="play" class="on-btn"></button><button data-k="paso" class="on-btn" title="Avanza 1/24 de periodo">Paso</button></div>
@@ -92,7 +95,7 @@ export function montar(host, opciones = {}) {
 
   // Cambios desde la interfaz (respetan los bloqueos) y desde la API.
   function aplicar(cambios, origen) {
-    const antes = estado; estado = O.normalizar(estado, cambios);
+    cambios = filtrar(cambios); const antes = estado; estado = O.normalizar(estado, cambios);
     if (cambios.vista && estado.vista !== antes.vista || cambios.vista && origen === 'api') visor.ponerVista(estado.vista);
     const claves = Object.keys(cambios); pintar();
     const ev = { origen, claves, estado: structuredClone(estado), metricas: O.metricas(estado) };
@@ -155,8 +158,8 @@ export function montar(host, opciones = {}) {
     $('[data-k=angulo]').value = String(Math.round(e.polarizacion.angulo)); $('[data-o=angulo]').textContent = Math.round(e.polarizacion.angulo) + '°';
     $$('[data-solo=lineal]').forEach(x => { x.hidden = e.polarizacion.tipo !== 'lineal' });
     // Medio.
-    const disp = O.medioDisponible(e), chk = $('[data-k=medio]'); chk.checked = e.medio.activo; chk.disabled = !disp || bloqueos.has('medio');
-    $('[data-k=medioId]').value = e.medio.id; $('[data-k=medioId]').disabled = bloqueos.has('medio'); $('[data-o=avisoMedio]').hidden = disp;
+    const chk = $('[data-k=medio]');
+    if (conMedio) { const disp = O.medioDisponible(e); chk.checked = e.medio.activo; chk.disabled = !disp || bloqueos.has('medio'); $('[data-k=medioId]').value = e.medio.id; $('[data-k=medioId]').disabled = bloqueos.has('medio'); $('[data-o=avisoMedio]').hidden = disp }
     // Tiempo.
     $('[data-k=play]').textContent = e.tiempo.reproduciendo ? 'Pausa' : 'Reproducir'; $('[data-k=play]').setAttribute('aria-pressed', String(!e.tiempo.reproduciendo));
     $('[data-k=velocidad]').value = String(e.tiempo.velocidad); $('[data-o=velocidad]').textContent = '×' + L.coma(e.tiempo.velocidad, 2);
