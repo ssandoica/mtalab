@@ -1,0 +1,35 @@
+import { W,H,pixelsPared,muestrearPared,escalaCubeta,rgb } from '../difraccion/visual.js';
+import { ESTADO_INICIAL,calcular } from '../difraccion/lab.js';
+import { imagenPared } from '../difraccion.js';
+import { crearSesionRetos } from '../difraccion/retos-ui.js';
+import { RETOS } from '../difraccion/retos.js';
+let n=0;const ok=(v,m)=>{n++;if(!v)throw Error(m)};
+const e=(r={})=>({...ESTADO_INICIAL,rendija:{...ESTADO_INICIAL.rendija,...r}});
+const color=rgb(550);const p=pixelsPared(new Float32Array([0,.017,.047,1]),color,1),p4=pixelsPared(new Float32Array([0,.017,.047,1]),color,4);
+ok(p[0]===0&&p[1]===0&&p[2]===0&&p[3]===255,'negro y alfa');
+ok(p4[5]>p[5]&&p4[9]>p[9]&&p4[13]===p[13],'exposición solo visual');
+for(const abertura of ['una','dos','circular']){
+ const f=calcular(e({abertura})),im=imagenPared(f.abertura,W,H,f.pantalla);
+ ok(im[(H/2|0)*W+W/2]>.95,'centro brillante');
+ if(abertura==='circular')ok(im[W/2]<im[(H/2|0)*W+W/2]*.1,'anillos 2D');
+ else ok(im[W/2]===im[(H/2|0)*W+W/2],'franjas verticales');
+ let sem=1234;const muestra=muestrearPared(f,()=> (sem=sem*16807%2147483647)/2147483647);
+ let xx=0,yy=0;for(let i=0;i<5000;i++){const [x,y]=muestra();ok(x>=0&&x<1&&y>=0&&y<1,'muestra dentro de pared');xx+=(x-.5)**2;yy+=(y-.5)**2}
+ if(abertura==='circular')ok(yy<.025*5000,'fotones agrupados radialmente');
+ else ok(yy>.06*5000&&xx<yy,'franjas de fotones verticales');
+}
+for(const lambda of [400,550,700])for(const a of [10,100,150])for(const d of [170,400]){
+ const c=calcular(e({abertura:'dos',a,d,lambda})).cubeta,s=escalaCubeta(c);
+ for(const ab of s.aberturas)ok(Math.abs(ab.centro)+ab.ancho/2<122,'abertura visible');
+ ok(Math.abs(s.aberturas[0].ancho/s.lambda-c.aberturas[0].ancho/c.lambdaPx)<1e-8,'relación abertura / lambda conservada');
+}
+// Pruebas del controlador de práctica con la API real de estado/física y contador.
+let estado=e(),listeners=new Set(),bloqueo=[],fotones=0;
+const ctl={getState:()=>structuredClone(estado),getFisica:()=>calcular(estado),configurar:({bloquear})=>bloqueo=bloquear,
+ setState(p){estado={...estado,...p,rendija:{...estado.rendija,...p.rendija}};emit('api')},on:(x,f)=>listeners.add(f),off:(x,f)=>listeners.delete(f),contarFotones:()=>fotones,reiniciarFotones:()=>fotones=0};
+function emit(origen){for(const f of listeners)f({origen,estado:ctl.getState()})}
+const ses=crearSesionRetos(ctl);
+const acciones={estrechar:{a:60},color:{lambda:650},dos:{abertura:'dos'},separar:{d:180},agujero:{abertura:'circular',D:70}};
+for(const r of RETOS){ses.iniciar(r.id);ok(!ses.comprobar().ok,'no aceptar sin acción');ok(bloqueo.includes('montaje'),'bloqueo');if(r.id==='fotones')fotones=2000;else{estado.rendija={...estado.rendija,...acciones[r.id]};emit('usuario')}ok(ses.comprobar().ok,r.id)}
+ok(ses.getState().completados.length===6,'6 retos');ses.libre();ok(!bloqueo.length,'libre');ses.desmontar();ok(!listeners.size,'limpieza');
+console.log('difracción · visual y prácticas: '+n+' comprobaciones correctas');
