@@ -74,9 +74,9 @@ async function route(){
  const host=document.createElement('div');host.className='loading';host.textContent='Cargando…';$('content').append(host);
  try{
   if(id==='propiedades'&&tab==='polarizacion'){
-   const m=await import('./propiedades/polarizacion/lab.js');if(key!==token)return;
-   host.className='';host.replaceChildren();const visor=document.createElement('div');visor.id='explora';host.append(visor);
-   const ctl=m.montar(visor);window.__polarizacion=ctl;cleanup=()=>{if(window.__polarizacion===ctl)delete window.__polarizacion;ctl.desmontar()};await ctl.listo();return;
+   const [m,r]=await Promise.all([import('./propiedades/polarizacion/lab.js'),import('./propiedades/polarizacion/retos-ui.js')]);if(key!==token)return;
+   host.className='';host.replaceChildren();const guias=document.createElement('div'),visor=document.createElement('div');visor.id='explora';visor.style.scrollMarginTop='85px';host.append(guias,visor);
+   const ctl=m.montar(visor);window.__polarizacion=ctl;let stop=()=>{};cleanup=()=>{stop();if(window.__polarizacion===ctl)delete window.__polarizacion;ctl.desmontar()};await ctl.listo();if(key!==token)return;stop=r.montarRetos(guias,ctl,visor)||(()=>{});return;
   }
   if(id==='propiedades'){
    const [m,a]=await Promise.all([import('./propiedades/lab.js'),import('./propiedades/actividades.js')]);if(key!==token)return;
