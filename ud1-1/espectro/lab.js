@@ -32,7 +32,7 @@ const PLANTILLA = `<div class="cabecera"><figure class="em"><canvas data-k="regl
   <details class="how"><summary>Hipótesis del modelo</summary><ul>
    <li>Prisma de vidrio BK7, 60°, en desviación mínima. El abanico se dibuja 16 veces más abierto que el real (en la realidad abre unos 2°) y las líneas de la escena, más anchas para que se vean. La escala de λ del espectro es la real.</li>
    <li>El detector cuenta fotones. Resolución del espectrómetro: unos 3 nm.</li>
-   <li>Absorción: luz blanca continua de unos 6000 K. El hidrógeno solo absorbe sus colores cuando está muy caliente; el sodio, en frío.</li><li>Contraste realzado (en emisión y absorción, activado por defecto): la banda dibuja el espectro calculado del modelo con más contraste, sin el ruido del recuento, y aparece a medida que llegan fotones. Así solo se realzan las líneas reales del modelo. La gráfica de fotones muestra siempre el recuento sin modificar; desactivando el realce, la banda también.</li>
+   <li>Absorción: luz blanca continua de unos 6000 K. El hidrógeno solo absorbe sus colores cuando está muy caliente; el sodio, en frío.</li><li>Los átomos que absorben un fotón acaban soltando esa energía en cualquier dirección; casi nada vuelve a la dirección del haz, así que no se dibuja.</li><li>En la lupa, los átomos de la emisión se agitan más cuanta más energía se aporta; los choques los excitan. La escena no está a escala.</li><li>Contraste realzado (en emisión y absorción, activado por defecto): la banda dibuja el espectro calculado del modelo con más contraste, sin el ruido del recuento, y aparece a medida que llegan fotones. Así solo se realzan las líneas reales del modelo. La gráfica de fotones muestra siempre el recuento sin modificar; desactivando el realce, la banda también.</li>
    <li>Las fuentes reales son espectros representativos, no de una lámpara concreta. Las marcadas como modelo simplificado aproximan su forma.</li></ul></details>
  </aside>
 </div>
@@ -186,61 +186,79 @@ export function montar(host) {
   // ---------- lupa: átomos y fotones ampliados (no a escala) ----------
   const MUESTRA_CONT = D.muestreador(D.experimento('continuo'));
   const lupa = (() => {
-    const cv = $('lupaCv'), g = cv.getContext('2d'), N = cv.width; let atomos = [], paquetes = [], electrones = [], tE = 0, tP = 0;
+    // Emisión: al aportar energía los átomos se agitan y chocan; un choque excita un átomo y este suelta un fotón de un color de su gas.
+    // Absorción: llegan fotones de todos los colores; los de los colores del gas que chocan con un átomo desaparecen en él; el resto sigue.
+    // Continuo: el filamento caliente emite fotones de todos los colores.
+    const cv = $('lupaCv'), g = cv.getContext('2d'), N = cv.width, C = N / 2, RAD = 168;
+    let atomos = [], paquetes = [], tP = 0, entra = new Float64Array(60), sale = new Float64Array(60);
     const azar = (a, b) => a + Math.random() * (b - a);
+    const bin = l => Math.max(0, Math.min(59, Math.floor((l - 400) / 5)));
     function reiniciar() {
-      const filamento = estado.pestana === 'continuo';
-      atomos = []; paquetes = []; electrones = [];
-      if (filamento) for (let j = 0; j < 6; j++) for (let i = 0; i < 6; i++) atomos.push({ x: 60 + i * 64 + (j % 2) * 32, y: 70 + j * 62, x0: 60 + i * 64 + (j % 2) * 32, y0: 70 + j * 62, r: 20, exc: 0, col: null });
-      else for (let i = 0; i < 7; i++) atomos.push({ x: azar(90, N - 90), y: azar(90, N - 90), vx: azar(-8, 8), vy: azar(-8, 8), r: 22, exc: 0, col: null, espera: 0 });
+      const p = estado.pestana; atomos = []; paquetes = []; entra.fill(0); sale.fill(0);
+      if (p === 'continuo') { for (let j = 0; j < 6; j++) for (let i = 0; i < 6; i++) atomos.push({ x: 60 + i * 64 + (j % 2) * 32, y: 70 + j * 62, x0: 60 + i * 64 + (j % 2) * 32, y0: 70 + j * 62, r: 20, exc: 0, col: null }); return }
+      const n = p === 'emision' ? 10 : 6;
+      for (let i = 0; i < n; i++) { let x, y; do { x = azar(C - 130, C + 130); y = azar(C - 120, C + 120) } while (atomos.some(a => Math.hypot(a.x - x, a.y - y) < 56)); const ang = azar(0, 7); atomos.push({ x, y, dx: Math.cos(ang), dy: Math.sin(ang), r: 21, exc: 0, carga: 0, col: null, l: 0, estela: [] }) }
     }
     const lineaGas = () => { const ls = D.GASES[estado.gas].lineas, tot = ls.reduce((s, l) => s + l[1], 0); let u = Math.random() * tot; for (const [l, w] of ls) if ((u -= w) <= 0) return l; return ls[0][0] };
-    function emitir(a, l, dir) { const ang = dir ?? Math.random() * Math.PI * 2; paquetes.push({ x: a.x, y: a.y, vx: Math.cos(ang) * 120, vy: Math.sin(ang) * 120, l, vida: 3.5 }) }
+    const esLinea = l => D.GASES[estado.gas].lineas.some(([m]) => Math.abs(l - m) < 1.5);
+    function emitir(a, l) { const ang = azar(0, Math.PI * 2); paquetes.push({ x: a.x, y: a.y, vx: Math.cos(ang) * 130, vy: Math.sin(ang) * 130, l, vida: 3 }) }
     function paso(dt) {
-      const e = estado.pestana;
-      if (e === 'absorcion') { // luz blanca que entra por la izquierda; el gas atrapa solo sus colores
-        const ls = D.GASES[estado.gas].lineas;
-        tP += dt; while (tP > .16) { tP -= .16; const l = Math.random() < .35 ? ls[Math.random() * ls.length | 0][0] : azar(400, 720); paquetes.push({ x: -20, y: azar(40, N - 40), vx: 120, vy: 0, l, vida: 6, entra: true }) }
-        for (const p of paquetes) if (p.entra) for (const a of atomos) if (!a.exc && Math.hypot(p.x - a.x, p.y - a.y) < a.r && ls.some(([m]) => Math.abs(p.l - m) < 1.5)) { a.exc = 1; a.col = hex(p.l); a.l = p.l; a.espera = .55; p.vida = 0 }
+      const p = estado.pestana;
+      if (p === 'continuo') { tP += dt; while (tP > .12) { tP -= .12; emitir(atomos[Math.random() * atomos.length | 0], MUESTRA_CONT(Math.random())) } }
+      if (p === 'emision') {
+        const v = 8 + 150 * estado.energia;
+        for (const a of atomos) {
+          a.x += a.dx * v * dt; a.y += a.dy * v * dt;
+          const d = Math.hypot(a.x - C, a.y - C); if (d > RAD - a.r) { const nx = (a.x - C) / d, ny = (a.y - C) / d, pr = a.dx * nx + a.dy * ny; if (pr > 0) { a.dx -= 2 * pr * nx; a.dy -= 2 * pr * ny } }
+          a.estela.push([a.x, a.y]); if (a.estela.length > 7) a.estela.shift();
+        }
+        for (let i = 0; i < atomos.length; i++) for (let j = i + 1; j < atomos.length; j++) { // choques elásticos entre átomos
+          const A = atomos[i], B = atomos[j], dx = B.x - A.x, dy = B.y - A.y, d = Math.hypot(dx, dy); if (d >= A.r + B.r || d === 0) continue;
+          const nx = dx / d, ny = dy / d, rel = (A.dx - B.dx) * nx + (A.dy - B.dy) * ny; if (rel <= 0) continue;
+          A.dx -= rel * nx; A.dy -= rel * ny; B.dx += rel * nx; B.dy += rel * ny;
+          if (Math.random() < Math.pow(estado.energia, 1.3)) { const X = Math.random() < .5 ? A : B; if (!X.carga && !X.exc) { X.carga = azar(.3, .7); X.l = lineaGas(); X.col = hex(X.l) } }
+        }
+        for (const a of atomos) { const m = Math.hypot(a.dx, a.dy) || 1; a.dx /= m; a.dy /= m; if (a.carga) { a.carga -= dt; if (a.carga <= 0) { a.carga = 0; a.exc = 1; emitir(a, a.l) } } if (a.exc) a.exc = Math.max(0, a.exc - dt * 2.5) }
       }
-      if (e === 'emision') { // electrones de la descarga que chocan con los átomos y les dan energía
-        tE += dt * estado.energia * 6; while (tE > 1) { tE -= 1; electrones.push({ x: -10, y: azar(30, N - 30), vx: 220, vy: azar(-30, 30) }) }
-        for (const el of electrones) for (const a of atomos) if (!a.exc && Math.hypot(el.x - a.x, el.y - a.y) < a.r) { a.exc = 1; a.l = lineaGas(); a.col = hex(a.l); a.espera = azar(.35, .9); el.vx *= .55; el.vy = azar(-160, 160) }
+      if (p === 'absorcion') {
+        tP += dt; while (tP > .2) { tP -= .2; const ls = D.GASES[estado.gas].lineas, linea = Math.random() < .35, l = linea ? ls[Math.random() * ls.length | 0][0] : azar(400, 700), obj = linea && Math.random() < .85 ? atomos[Math.random() * atomos.length | 0] : null;
+          paquetes.push({ x: -30, y: obj ? obj.y + azar(-8, 8) : azar(C - 150, C + 150), vx: 130, vy: 0, l, vida: 8, entra: true }); entra[bin(l)]++ }
+        for (const a of atomos) { a.x += a.dx * 6 * dt; a.y += a.dy * 6 * dt; if (Math.abs(a.x - C) > 135) a.dx *= -1; if (Math.abs(a.y - C) > 125) a.dy *= -1; if (a.exc) a.exc = Math.max(0, a.exc - dt * .9) }
+        for (const q of paquetes) if (q.entra && !q.cae) for (const a of atomos) if (Math.hypot(q.x - a.x, q.y - a.y) < a.r + 6 && esLinea(q.l)) { q.cae = a; q.t = 0; a.exc = 1; a.col = hex(q.l); break }
+        for (const q of paquetes) if (q.cae) { q.t += dt; q.x += (q.cae.x - q.x) * Math.min(1, dt * 12); q.y += (q.cae.y - q.y) * Math.min(1, dt * 12); if (q.t > .25) q.vida = 0 }
       }
-      if (e === 'continuo') { tP += dt; while (tP > .12) { tP -= .12; const a = atomos[Math.random() * atomos.length | 0]; emitir(a, MUESTRA_CONT(Math.random())) } }
-      for (const a of atomos) {
-        if (a.x0 !== undefined) { const t = performance.now() / 1000; a.x = a.x0 + Math.sin(t * 9 + a.y0) * 3; a.y = a.y0 + Math.cos(t * 11 + a.x0) * 3 }
-        else { a.x += a.vx * dt; a.y += a.vy * dt; if (a.x < 60 || a.x > N - 60) a.vx *= -1; if (a.y < 60 || a.y > N - 60) a.vy *= -1 }
-        if (a.exc && a.espera !== undefined) { a.espera -= dt; if (a.espera <= 0 && a.exc === 1) { emitir(a, a.l); a.exc = .999 } }
-        if (a.exc && a.exc < 1) a.exc = Math.max(0, a.exc - dt * 2.5);
-      }
-      for (const p of paquetes) { p.x += p.vx * dt; p.y += p.vy * dt; p.vida -= dt }
-      for (const el of electrones) { el.x += el.vx * dt; el.y += el.vy * dt }
-      paquetes = paquetes.filter(p => p.vida > 0 && p.x > -40 && p.x < N + 40 && p.y > -40 && p.y < N + 40); electrones = electrones.filter(el => el.x < N + 20 && el.y > -20 && el.y < N + 20);
+      for (const q of paquetes) if (!q.cae) { q.x += q.vx * dt; q.y += q.vy * dt; q.vida -= dt; if (q.entra && q.x > N - 40 && !q.contado) { q.contado = true; sale[bin(q.l)]++ } }
+      paquetes = paquetes.filter(q => q.vida > 0 && q.x > -40 && q.x < N + 40 && q.y > -40 && q.y < N + 40);
     }
     function dibujarAtomo(a) {
+      if (a.estela?.length > 2 && estado.energia > .25) { g.strokeStyle = 'rgba(159,178,207,.22)'; g.lineWidth = a.r * .9; g.lineCap = 'round'; g.beginPath(); a.estela.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke() }
       const c = g.createRadialGradient(a.x, a.y, 0, a.x, a.y, a.r * 1.6);
       c.addColorStop(0, '#e8eef8'); c.addColorStop(.16, '#9fb2cf'); c.addColorStop(.55, 'rgba(110,135,175,.35)'); c.addColorStop(1, 'rgba(110,135,175,0)');
       g.fillStyle = c; g.beginPath(); g.arc(a.x, a.y, a.r * 1.6, 0, 7); g.fill();
-      if (a.exc) { const k = a.exc, h = g.createRadialGradient(a.x, a.y, 0, a.x, a.y, a.r * 2.6); h.addColorStop(0, a.col + 'ff'); h.addColorStop(.35, a.col + '88'); h.addColorStop(1, a.col + '00'); g.globalAlpha = Math.min(1, k * 1.1); g.fillStyle = h; g.beginPath(); g.arc(a.x, a.y, a.r * 2.6, 0, 7); g.fill(); g.globalAlpha = 1 }
+      if (a.carga) { const h = g.createRadialGradient(a.x, a.y, 0, a.x, a.y, a.r * 2); h.addColorStop(0, 'rgba(255,255,255,.75)'); h.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = h; g.beginPath(); g.arc(a.x, a.y, a.r * 2, 0, 7); g.fill() } // ha recibido energía
+      if (a.exc) { const h = g.createRadialGradient(a.x, a.y, 0, a.x, a.y, a.r * 2.6); h.addColorStop(0, a.col + 'ff'); h.addColorStop(.35, a.col + '88'); h.addColorStop(1, a.col + '00'); g.globalAlpha = Math.min(1, a.exc * 1.1); g.fillStyle = h; g.beginPath(); g.arc(a.x, a.y, a.r * 2.6, 0, 7); g.fill(); g.globalAlpha = 1 }
     }
-    function dibujarPaquete(p) { // λ dibujada proporcional a la real: el rojo se ve más largo que el violeta
-      const lw = p.l / 32, ang = Math.atan2(p.vy, p.vx), largo = lw * 4.5; g.save(); g.translate(p.x, p.y); g.rotate(ang);
-      g.strokeStyle = hex(p.l); g.shadowColor = hex(p.l); g.shadowBlur = 10; g.lineWidth = 2.6; g.beginPath();
-      for (let x = -largo; x <= largo; x += 1) { const env = Math.exp(-0.5 * (x / (largo * .45)) ** 2), y = Math.sin(x / lw * Math.PI * 2) * 9 * env; x === -largo ? g.moveTo(x, y) : g.lineTo(x, y) } g.stroke(); g.restore();
+    function dibujarPaquete(q) { // λ dibujada proporcional a la real: el rojo se ve más largo que el violeta
+      const esc = q.cae ? Math.max(0, 1 - q.t / .25) : 1; if (esc <= 0) return;
+      const lw = q.l / 32, ang = Math.atan2(q.vy, q.vx), largo = lw * 4.5 * esc; g.save(); g.translate(q.x, q.y); g.rotate(ang);
+      g.strokeStyle = hex(q.l); g.shadowColor = hex(q.l); g.shadowBlur = 10; g.lineWidth = 2.6; g.globalAlpha = esc; g.beginPath();
+      for (let x = -largo; x <= largo; x += 1) { const env = Math.exp(-0.5 * (x / (largo * .45 || 1)) ** 2), y = Math.sin(x / lw * Math.PI * 2) * 9 * env * esc; x === -largo ? g.moveTo(x, y) : g.lineTo(x, y) } g.stroke(); g.restore();
+    }
+    function bandaSalida() { // lo que sigue hacia delante: brillo = fotones que salen / fotones que entran, por color
+      const w = 220, h = 14, x0 = C - w / 2, y0 = N - 128; g.fillStyle = 'rgba(8,10,14,.85)'; g.beginPath(); g.roundRect(x0 - 8, y0 - 20, w + 16, h + 28, 8); g.fill();
+      for (let i = 0; i < 60; i++) { const t = entra[i] > 2 ? Math.min(1, sale[i] / entra[i] * 1.15) : 0; const [r, gg, b] = rgb(402.5 + i * 5); g.fillStyle = `rgba(${r * 255 | 0},${gg * 255 | 0},${b * 255 | 0},${t})`; g.fillRect(x0 + i * w / 60, y0, w / 60 + .5, h) }
+      g.strokeStyle = '#3c4960'; g.lineWidth = 1; g.strokeRect(x0 + .5, y0 + .5, w - 1, h - 1); g.font = '600 11px JetBrains Mono, monospace'; g.fillStyle = 'rgba(241,243,252,.8)'; g.textAlign = 'center'; g.fillText('lo que sigue adelante', C, y0 - 6);
     }
     function dibujar() {
       const e = estado.pestana, fil = e === 'continuo';
-      const f = g.createRadialGradient(N / 2, N / 2, 0, N / 2, N / 2, N / 1.4); f.addColorStop(0, fil ? '#2a1608' : e === 'emision' ? '#14100c' : '#0c1016'); f.addColorStop(1, '#040506'); g.fillStyle = f; g.fillRect(0, 0, N, N);
+      const f = g.createRadialGradient(C, C, 0, C, C, N / 1.4); f.addColorStop(0, fil ? '#2a1608' : e === 'emision' ? '#14100c' : '#0c1016'); f.addColorStop(1, '#040506'); g.fillStyle = f; g.fillRect(0, 0, N, N);
       if (fil) { g.fillStyle = 'rgba(255,140,40,.10)'; g.fillRect(0, 0, N, N) }
       for (const a of atomos) dibujarAtomo(a);
-      g.fillStyle = '#7fe3ff'; g.shadowColor = '#7fe3ff'; g.shadowBlur = 8; for (const el of electrones) { g.beginPath(); g.arc(el.x, el.y, 4, 0, 7); g.fill() } g.shadowBlur = 0;
-      for (const p of paquetes) dibujarPaquete(p);
-      const v = g.createRadialGradient(N / 2, N / 2, N * .38, N / 2, N / 2, N * .5); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.75)'); g.fillStyle = v; g.fillRect(0, 0, N, N);
+      for (const q of paquetes) dibujarPaquete(q);
+      const v = g.createRadialGradient(C, C, N * .38, C, C, N * .5); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.75)'); g.fillStyle = v; g.fillRect(0, 0, N, N);
       const brillo = g.createLinearGradient(0, 0, N, N); brillo.addColorStop(0, 'rgba(255,255,255,.10)'); brillo.addColorStop(.35, 'rgba(255,255,255,0)'); g.fillStyle = brillo; g.beginPath(); g.ellipse(N * .36, N * .3, N * .3, N * .17, -.6, 0, 7); g.fill();
-      g.font = '600 17px JetBrains Mono, monospace'; g.fillStyle = 'rgba(241,243,252,.8)'; g.textAlign = 'center';
-      const rot = { absorcion: 'el gas atrapa solo sus colores', emision: estado.energia < .02 ? 'sin energía no hay luz' : 'choque → excitado → fotón', continuo: 'fotones de todas las λ' }[e] || '';
-      g.font = '600 15px JetBrains Mono, monospace'; const tw = g.measureText(rot).width + 22; g.fillStyle = 'rgba(8,10,14,.82)'; g.beginPath(); g.roundRect(N / 2 - tw / 2, N - 82, tw, 28, 14); g.fill(); g.fillStyle = 'rgba(241,243,252,.85)'; g.fillText(rot, N / 2, N - 62);
+      const rot = { absorcion: 'atrapa sus colores', emision: estado.energia < .02 ? 'sin energía, sin luz' : 'chocan y emiten', continuo: 'todos los colores' }[e] || '';
+      g.font = '600 15px JetBrains Mono, monospace'; g.textAlign = 'center'; const tw = g.measureText(rot).width + 22; g.fillStyle = 'rgba(8,10,14,.82)'; g.beginPath(); g.roundRect(C - tw / 2, N - 82, tw, 28, 14); g.fill(); g.fillStyle = 'rgba(241,243,252,.85)'; g.fillText(rot, C, N - 62);
     }
     return { reiniciar, cuadro(dt) { if (!$('lupa').hidden) { paso(dt); dibujar() } } };
   })();
