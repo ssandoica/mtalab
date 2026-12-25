@@ -32,6 +32,10 @@ function crearGrafica(lienzo, { min, max, alMover, etiquetaEje, aria, interactiv
     g, xPx, yPx, pad, get w() { return w }, get h() { return h }, get dpr() { return dpr }, ponerMarcas(a, b) { marcas = [a, b] },
     fondo(colorEje) {
       g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+      // Retícula fina de osciloscopio; no añade graduaciones físicas a la escala relativa.
+      g.strokeStyle = 'rgba(95,140,165,.13)'; g.lineWidth = 1; g.beginPath();
+      for (let i = 1; i < 12; i++) { const x = pad.l + (w - pad.l - pad.r) * i / 12; g.moveTo(x, pad.t); g.lineTo(x, h - pad.b) }
+      for (const v of [-2, -1, 1, 2]) { g.moveTo(pad.l, yPx(v)); g.lineTo(w - pad.r, yPx(v)) } g.stroke();
       g.strokeStyle = colorEje; g.lineWidth = 1; g.beginPath(); g.moveTo(pad.l, yPx(0)); g.lineTo(w - pad.r, yPx(0)); g.stroke();
       g.fillStyle = colorEje; g.font = '10px "JetBrains Mono", monospace'; g.textAlign = 'right'; g.fillText('E', pad.l - 8, pad.t + 8); g.textAlign = 'left'; g.fillText(etiquetaEje, pad.l, h - 6);
     },
@@ -73,7 +77,7 @@ export function crearGraficas(cont, { alRegla, alCrono, instrumentos = true }) {
     // Espacial: medio sombreado, Ey y Ez (si hay), sonda.
     gx.fondo(eje); const g = gx.g;
     if (e.medio.activo) { g.fillStyle = 'rgba(74,163,255,.10)'; g.fillRect(gx.xPx(e.medio.x), gx.pad.t, gx.w - gx.pad.r - gx.xPx(e.medio.x), gx.h - gx.pad.t - gx.pad.b); g.fillStyle = 'rgba(160,205,255,.8)'; g.font = '10px "JetBrains Mono", monospace'; g.textAlign = 'left'; g.fillText(`${m.medio.nombre} n = ${L.coma(m.medio.n)}`, gx.xPx(e.medio.x) + 4, gx.h - gx.pad.b - 6) }
-    const curva = (sel, color, ancho, raya) => { g.strokeStyle = color; g.lineWidth = ancho; g.setLineDash(raya); g.beginPath(); for (let i = 0; i <= 400; i++) { const x = i / 400 * O.LARGO, v = sel(O.campo(e, x, e.tiempo.t)); i ? g.lineTo(gx.xPx(x), gx.yPx(v)) : g.moveTo(gx.xPx(x), gx.yPx(v)) } g.stroke(); g.setLineDash([]) };
+    const curva = (sel, color, ancho, raya) => { g.strokeStyle = color; g.lineWidth = ancho; g.setLineDash(raya); g.beginPath(); for (let i = 0; i <= 400; i++) { const x = i / 400 * O.LARGO, v = sel(O.campo(e, x, e.tiempo.t)); i ? g.lineTo(gx.xPx(x), gx.yPx(v)) : g.moveTo(gx.xPx(x), gx.yPx(v)) } if (!raya.length) { g.save(); g.globalAlpha = 0.19; g.lineWidth = ancho + 5; g.stroke(); g.restore() } g.stroke(); g.setLineDash([]) };
     const dosComp = e.polarizacion.tipo === 'natural' || (e.polarizacion.angulo % 180 !== 90);
     if (dosComp) curva(c => c.E[1], col, 1.2, [4, 3]);
     curva(c => c.E[0], col, 2.2, []);
@@ -86,7 +90,7 @@ export function crearGraficas(cont, { alRegla, alCrono, instrumentos = true }) {
     if (dosComp) { g.font = '10px "JetBrains Mono", monospace'; g.textAlign = 'right'; g.fillStyle = eje; g.fillText('— Ey vertical   - - Ez horizontal', gx.w - gx.pad.r, gx.pad.t + 10) }
     // Temporal: E en la sonda en los últimos VENTANA_T segundos (la gráfica avanza como un osciloscopio).
     gt.fondo(eje); const h = gt.g, t0 = e.tiempo.t - O.VENTANA_T;
-    const curvaT = (k, ancho, raya) => { h.strokeStyle = col; h.lineWidth = ancho; h.setLineDash(raya); h.beginPath(); for (let i = 0; i <= 300; i++) { const tt = i / 300 * O.VENTANA_T, v = O.campo(e, e.sonda.x, t0 + tt).E[k]; i ? h.lineTo(gt.xPx(tt), gt.yPx(v)) : h.moveTo(gt.xPx(tt), gt.yPx(v)) } h.stroke(); h.setLineDash([]) };
+    const curvaT = (k, ancho, raya) => { h.strokeStyle = col; h.lineWidth = ancho; h.setLineDash(raya); h.beginPath(); for (let i = 0; i <= 300; i++) { const tt = i / 300 * O.VENTANA_T, v = O.campo(e, e.sonda.x, t0 + tt).E[k]; i ? h.lineTo(gt.xPx(tt), gt.yPx(v)) : h.moveTo(gt.xPx(tt), gt.yPx(v)) } if (!raya.length) { h.save(); h.globalAlpha = 0.19; h.lineWidth = ancho + 5; h.stroke(); h.restore() } h.stroke(); h.setLineDash([]) };
     if (dosComp) curvaT(1, 1.2, [4, 3]); curvaT(0, 2.2, []);
     if (instrumentos) { gt.ponerMarcas(e.crono.a, e.crono.b); gt.marcadores(acento, `Δt = ${L.conPrefijo(m.crono.dtReal, 's')}`); outR.textContent = `Δx = ${L.conPrefijo(m.regla.dxReal, 'm')}`; outC.textContent = `Δt = ${L.conPrefijo(m.crono.dtReal, 's')}` }
     else { // T entre dos máximos seguidos en la sonda dentro de la ventana.
