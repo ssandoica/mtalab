@@ -1,5 +1,5 @@
 import { W,H,pixelsPared,muestrearPared,escalaCubeta,rgb,abertura3D,ESCALA_ABERTURA_3D } from '../difraccion/visual.js';
-import { ESTADO_INICIAL,calcular } from '../difraccion/lab.js';
+import { ESTADO_INICIAL,calcular,estadoVista } from '../difraccion/lab.js';
 import { imagenPared } from '../difraccion.js';
 import { crearSesionRetos } from '../difraccion/retos-ui.js';
 import { RETOS } from '../difraccion/retos.js';
@@ -38,6 +38,15 @@ for(const D of [20,60,200]){
  ok(Math.abs(b.diametro/D-ESCALA_ABERTURA_3D)<1e-12,'diámetro con misma escala 3D');
  ok(b.radioHaz>b.diametro/2&&b.radioHaz<.16,'haz fino cubre agujero');
 }
+// Una única vista seleccionada y bloqueos que no impiden comparar banco, pared y ondas.
+const vistas=['3d','pared','ondas','fotones'];
+for(const montaje of ['ondas','fotones'])for(const vista of ['3d','pared','ondas'])for(const lock of [true,false]){
+ const e=vistas.map(v=>estadoVista(v,montaje,vista,lock));
+ ok(e.filter(v=>v.pulsado).length===1,'una vista seleccionada');
+ ok(!e.find(v=>v.pulsado).desactivado,'vista activa disponible');
+ for(let i=0;i<vistas.length;i++)ok(e[i].desactivado===(lock&&((vistas[i]==='fotones'?'fotones':'ondas')!==montaje)),'bloqueo de montaje, no de vista');
+}
+ok(estadoVista('3d','ondas','pared',false,false).desactivado,'sin WebGL se conserva la pared');
 // Pruebas del controlador de práctica con la API real de estado/física y contador.
 let estado=e(),listeners=new Set(),bloqueo=[],fotones=0;
 const ctl={getState:()=>structuredClone(estado),getFisica:()=>calcular(estado),configurar:({bloquear})=>bloqueo=bloquear,
