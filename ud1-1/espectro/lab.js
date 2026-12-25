@@ -10,7 +10,7 @@ const PLANTILLA = `<div class="cabecera"><figure class="em"><canvas data-k="regl
   <div class="es-canvasbox" data-k="vista"></div>
   <canvas class="es-guia" data-k="guia"></canvas>
   <div class="es-rotulos" data-k="rotulos" aria-hidden="true">
-   <span data-id="fuente">Fuente de luz</span><span data-id="rendija">Rendija</span><span data-id="celda">Celda de gas</span><span data-id="prisma">Prisma</span><span data-id="abanico">Luz separada por colores</span><span data-id="detector">Detector</span></div>
+   <span data-id="fuente">Fuente de luz</span><span data-id="rendija">Rendija</span><span data-id="celda">Celda de gas</span><span data-id="prisma">Prisma</span><span data-id="abanico">Luz separada por longitudes de onda</span><span data-id="detector">Detector</span></div>
   <div class="es-bar"><div class="es-tabs" data-k="exp" role="tablist">
    <button aria-pressed="true" data-e="continuo">Continuo</button><button aria-pressed="false" data-e="emision">Emisión</button><button aria-pressed="false" data-e="absorcion">Absorción</button><button aria-pressed="false" data-e="fuentes">Fuentes reales</button></div></div>
   <div class="es-vistas es-seg" data-k="vistas"><button aria-pressed="true" data-v="banco">Banco</button><button aria-pressed="false" data-v="fuente">Fuente</button><button aria-pressed="false" data-v="prisma">Prisma</button></div>
@@ -32,7 +32,7 @@ const PLANTILLA = `<div class="cabecera"><figure class="em"><canvas data-k="regl
   <details class="how"><summary>Hipótesis del modelo</summary><ul>
    <li>Prisma de vidrio BK7, 60°, en desviación mínima. El abanico se dibuja 16 veces más abierto que el real (en la realidad abre unos 2°) y las líneas de la escena, más anchas para que se vean. La escala de λ del espectro es la real.</li>
    <li>El detector cuenta fotones. Resolución del espectrómetro: unos 3 nm.</li>
-   <li>Absorción: luz blanca continua de unos 6000 K. El hidrógeno solo absorbe sus colores cuando está muy caliente; el sodio, en frío.</li><li>Los átomos que absorben un fotón acaban soltando esa energía en cualquier dirección; casi nada vuelve a la dirección del haz, así que no se dibuja.</li><li>En la lupa, los átomos de la emisión se agitan más cuanta más energía se aporta; los choques los excitan. La escena no está a escala.</li><li>Contraste realzado (en emisión y absorción, activado por defecto): la banda dibuja el espectro calculado del modelo con más contraste, sin el ruido del recuento, y aparece a medida que llegan fotones. Así solo se realzan las líneas reales del modelo. La gráfica de fotones muestra siempre el recuento sin modificar; desactivando el realce, la banda también.</li>
+   <li>Absorción: luz blanca continua de unos 6000 K. El hidrógeno solo absorbe sus longitudes de onda cuando está muy caliente; el sodio, en frío.</li><li>Los átomos que absorben un fotón acaban soltando esa energía en cualquier dirección; casi nada vuelve a la dirección del haz, así que no se dibuja.</li><li>En la lupa, los átomos de la emisión se agitan más cuanta más energía se aporta; los choques los excitan. La escena no está a escala.</li><li>Contraste realzado (en emisión y absorción, activado por defecto): la banda dibuja el espectro calculado del modelo con más contraste, sin el ruido del recuento, y aparece a medida que llegan fotones. Así solo se realzan las líneas reales del modelo. La gráfica de fotones muestra siempre el recuento sin modificar; desactivando el realce, la banda también.</li>
    <li>Las fuentes reales son espectros representativos, no de una lámpara concreta. Las marcadas como modelo simplificado aproximan su forma.</li></ul></details>
  </aside>
 </div>
@@ -186,9 +186,9 @@ export function montar(host) {
   // ---------- lupa: átomos y fotones ampliados (no a escala) ----------
   const MUESTRA_CONT = D.muestreador(D.experimento('continuo'));
   const lupa = (() => {
-    // Emisión: al aportar energía los átomos se agitan y chocan; un choque excita un átomo y este suelta un fotón de un color de su gas.
-    // Absorción: llegan fotones de todos los colores; los de los colores del gas que chocan con un átomo desaparecen en él; el resto sigue.
-    // Continuo: el filamento caliente emite fotones de todos los colores.
+    // Emisión: al aportar energía los átomos se agitan y chocan; un choque excita un átomo y este suelta un fotón con una λ de su gas.
+    // Absorción: llegan fotones de todas las λ; los de las λ del gas que chocan con un átomo desaparecen en él; el resto sigue.
+    // Continuo: el filamento caliente emite fotones de todas las λ.
     const cv = $('lupaCv'), g = cv.getContext('2d'), N = cv.width, C = N / 2, RAD = 168;
     let atomos = [], paquetes = [], tP = 0, entra = new Float64Array(60), sale = new Float64Array(60);
     const azar = (a, b) => a + Math.random() * (b - a);
@@ -257,7 +257,7 @@ export function montar(host) {
       for (const q of paquetes) dibujarPaquete(q);
       const v = g.createRadialGradient(C, C, N * .38, C, C, N * .5); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.75)'); g.fillStyle = v; g.fillRect(0, 0, N, N);
       const brillo = g.createLinearGradient(0, 0, N, N); brillo.addColorStop(0, 'rgba(255,255,255,.10)'); brillo.addColorStop(.35, 'rgba(255,255,255,0)'); g.fillStyle = brillo; g.beginPath(); g.ellipse(N * .36, N * .3, N * .3, N * .17, -.6, 0, 7); g.fill();
-      const rot = { absorcion: 'atrapa sus colores', emision: estado.energia < .02 ? 'sin energía, sin luz' : 'chocan y emiten', continuo: 'todos los colores' }[e] || '';
+      const rot = { absorcion: 'absorbe solo sus λ', emision: estado.energia < .02 ? 'sin energía, sin luz' : 'chocan y emiten sus λ', continuo: 'todas las λ' }[e] || '';
       g.font = '600 15px JetBrains Mono, monospace'; g.textAlign = 'center'; const tw = g.measureText(rot).width + 22; g.fillStyle = 'rgba(8,10,14,.82)'; g.beginPath(); g.roundRect(C - tw / 2, N - 82, tw, 28, 14); g.fill(); g.fillStyle = 'rgba(241,243,252,.85)'; g.fillText(rot, C, N - 62);
     }
     return { reiniciar, cuadro(dt) { if (!$('lupa').hidden) { paso(dt); dibujar() } } };
