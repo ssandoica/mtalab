@@ -81,7 +81,7 @@ const PLANTILLA = `
  </aside>
 </div>
 <details class="panel onda-modelo pol-hipotesis"><summary>Modelo e hipótesis</summary><ul>
- <li>La luz de la mesa, de la fuente, del cielo y del fondo no está polarizada: su campo eléctrico vibra en cualquier dirección perpendicular a la propagación.</li>
+ <li>La luz de la mesa, de la fuente, del cielo y del fondo no está polarizada: su campo eléctrico vibra en todos los planos perpendiculares a la propagación. La dirección cambia muchísimo más deprisa de lo que se puede dibujar, por eso se representa vibrando en todos los planos a la vez. Tras un filtro polarizador vibra en un solo plano.</li>
  <li>Filtros ideales: dejan pasar entera la vibración alineada con su eje y nada de la perpendicular. Un filtro real deja pasar algo menos.</li>
  <li>En la foto, cada fila (agua) o columna (cristal) se mira con un ángulo distinto, según el campo de visión de un objetivo normal; por eso el filtro no quita el reflejo igual en toda la imagen.</li>
  <li>El agua o el cristal se tratan como una sola superficie lisa. Un cristal real tiene dos caras y refleja algo más.</li>
