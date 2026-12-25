@@ -1,0 +1,47 @@
+name: Captura aislada de onda neón
+on:
+  push:
+    branches: [captura-chatgpt-ondas-neon]
+    paths: ['.github/workflows/captura-ondas-neon.yml']
+permissions:
+  contents: read
+jobs:
+  captura:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Abrir el visor real en Chromium
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/captura-onda
+          npm install --prefix /tmp/captura-onda --no-audit --no-fund --no-package-lock playwright-core@1.51.1
+          export CHROME="$(command -v google-chrome || command -v chromium)"
+          python3 -m http.server 8765 --bind 127.0.0.1 > /tmp/servidor-onda.log 2>&1 &
+          sleep 1
+          cat >/tmp/captura-onda/captura.cjs <<'EOF'
+          const {chromium}=require('playwright-core');
+          (async()=>{
+            const b=await chromium.launch({executablePath:process.env.CHROME,headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--enable-unsafe-swiftshader','--use-angle=swiftshader']});
+            const page=await b.newPage({viewport:{width:1440,height:900},deviceScaleFactor:1});
+            const errores=[];
+            page.on('pageerror',e=>errores.push(e.message));
+            page.on('console',m=>{if(m.type()==='error') errores.push(m.text())});
+            await page.goto('http://127.0.0.1:8765/ud1-1/#ondas');
+            await page.locator('.on-canvas').waitFor({timeout:20000});
+            await page.waitForTimeout(1400);
+            await page.locator('[data-k=play]').click();
+            await page.screenshot({path:'/tmp/captura-onda/onda-neon.png',animations:'disabled'});
+            await page.locator('.on-view').screenshot({path:'/tmp/captura-onda/visor-neon.png'});
+            console.log('ERRORES_DE_PAGINA:',JSON.stringify(errores));
+            await b.close();
+          })().catch(e=>{console.error(e);process.exit(1)});
+          EOF
+          node /tmp/captura-onda/captura.cjs
+      - name: Guardar capturas
+        uses: actions/upload-artifact@v4
+        with:
+          name: onda-neon-capturas
+          path: /tmp/captura-onda/*.png
+          retention-days: 7
