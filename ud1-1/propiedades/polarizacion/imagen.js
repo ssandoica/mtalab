@@ -68,3 +68,37 @@ export function componerFoto(cielo, fondo, ancho, alto, camara, { compensar = tr
   }
   return out;
 }
+
+// ---------- foto real a partir de dos tomas con polarizador ----------
+// maxima: toma con el filtro girado para el MÁXIMO reflejo; minima: girado 90° más (mínimo reflejo).
+// Mismo encuadre, misma exposición (trípode). RGBA sRGB de 8 bits del mismo tamaño.
+// Tras un polarizador ideal, cada píxel sigue la ley de Malus para su parte polarizada:
+//   I(φ) = I_min + (I_max − I_min) · cos²(φ − φ_max)        (en luz lineal)
+// No hace falta conocer el ángulo de incidencia ni el material: sale de las dos tomas.
+// filtro: giro del filtro en el convenio del laboratorio (0° = máximo reflejo) o null (sin filtro).
+// Sin filtro llega I_max + I_min; con compensar (por defecto) se muestra la mitad, como la exposición
+// automática, para que la foto sin filtro y con filtro tengan un brillo medio parecido.
+export function componerTomas(maxima, minima, filtro, { compensar = true, destino = null } = {}) {
+  if (!maxima || !minima || maxima.length !== minima.length || maxima.length % 4) throw new RangeError('Las tomas deben ser RGBA del mismo tamaño');
+  let a, b; // I = a·I_max + b·I_min
+  if (filtro === null) { a = b = compensar ? 0.5 : 1 }
+  else { if (!Number.isFinite(filtro)) throw new RangeError('giro del filtro'); const c2 = Math.cos(filtro * Math.PI / 180) ** 2; a = c2; b = 1 - c2 }
+  const out = destino || new Uint8ClampedArray(maxima.length);
+  for (let i = 0; i < maxima.length; i += 4) {
+    for (let c = 0; c < 3; c++) {
+      const M = LUT[maxima[i + c]], m = Math.min(M, LUT[minima[i + c]]);   // la toma mínima nunca puede ser más clara
+      const l = a * M + b * m; out[i + c] = INV[l >= 1 ? SALIDA : Math.round(l * SALIDA)];
+    }
+    out[i + 3] = 255;
+  }
+  return out;
+}
+// Grado de polarización de cada píxel (0 a 1), útil para colorear dónde actúa el filtro.
+export function polarizacionTomas(maxima, minima) {
+  const out = new Float32Array(maxima.length / 4);
+  for (let i = 0, k = 0; i < maxima.length; i += 4, k++) {
+    let s = 0, d = 0; for (let c = 0; c < 3; c++) { const M = LUT[maxima[i + c]], m = Math.min(M, LUT[minima[i + c]]); s += M + m; d += M - m }
+    out[k] = s > 0 ? d / s : 0;
+  }
+  return out;
+}

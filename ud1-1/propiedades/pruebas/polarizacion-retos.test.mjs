@@ -129,4 +129,18 @@ ok(P.superpuestos({ ejeA: 10, ejeB: 100 }).porcentajes.ambos === 0 && P.superpue
 ok(valorValido('montaje', 'superpuestos') === 'superpuestos' && valorValido('superpuestos.ejeB', 190) === 10, 'estado de la mesa');
 { const f = calcular(copia(ESTADO_INICIAL)); cerca(f.superpuestos.ambos, .5 * Math.cos(30 * Math.PI / 180) ** 2, 1e-12, 'estado inicial de la mesa') }
 
+// Foto real a partir de dos tomas (máximo y mínimo reflejo).
+{ const n = 64, M = new Uint8ClampedArray(n * 4), m = new Uint8ClampedArray(n * 4);
+  for (let i = 0; i < n * 4; i += 4) for (let c = 0; c < 3; c++) { M[i + c] = (i * 7 + c * 50) % 256; m[i + c] = Math.round(M[i + c] * ((i / 4) % 5) / 4) } // la mínima, igual o más oscura
+  const L = x => I.aLineal(x / 255);
+  ok(I.componerTomas(M, m, 0).every((x, i) => i % 4 === 3 ? x === 255 : Math.abs(x - M[i]) <= 1), 'a 0° es la toma de máximo');
+  ok(I.componerTomas(M, m, 90).every((x, i) => i % 4 === 3 || Math.abs(x - m[i]) <= 1), 'a 90° es la toma de mínimo');
+  ok(I.componerTomas(M, m, 180).every((x, i) => i % 4 === 3 || Math.abs(x - M[i]) <= 1), '180° = 0°');
+  for (const f of [15, 30, 45, 60, 75]) { const o = I.componerTomas(M, m, f), c2 = Math.cos(f * Math.PI / 180) ** 2;
+    for (let i = 0; i < n * 4; i++) { if (i % 4 === 3) continue; const esp = I.aSRGB(Math.min(1, c2 * L(M[i]) + (1 - c2) * Math.min(L(M[i]), L(m[i])))) * 255; ok(Math.abs(o[i] - esp) <= 1, 'Malus ' + f) } }
+  const sin = I.componerTomas(M, m, null); for (let i = 0; i < n * 4; i++) if (i % 4 !== 3) ok(Math.abs(sin[i] - I.aSRGB(.5 * (L(M[i]) + L(m[i]))) * 255) <= 1, 'sin filtro: media con exposición compensada');
+  const g = I.polarizacionTomas(M, m); ok(g.length === n && g.every(x => x >= 0 && x <= 1), 'grado de polarización');
+  ok(Math.abs(I.polarizacionTomas(new Uint8ClampedArray([200, 200, 200, 255]), new Uint8ClampedArray([200, 200, 200, 255]))[0]) < 1e-9, 'iguales: nada polarizado');
+  rechaza(() => I.componerTomas(M, m.slice(4), 0)); rechaza(() => I.componerTomas(M, m, NaN)); }
+
 console.log(`polarización · retos, estado e imagen: ${n} comprobaciones correctas`);
