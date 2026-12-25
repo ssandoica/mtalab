@@ -166,3 +166,6 @@
 .dif .dif-wall .dif-sonda-info canvas,.dif .dif-wall .dif-perfil canvas{position:static;inset:auto;display:block;width:100%;height:96px;max-width:100%;object-fit:fill;touch-action:auto}
 .dif .dif-wall .dif-perfil canvas{height:74px}
 @media(max-width:600px){.dif .dif-wall.dif-doble{padding:5px;gap:5px}.dif .dif-sonda-cab,.dif .dif-perfil-leyenda{padding:5px;gap:5px;font-size:10px}.dif .dif-sonda-cab strong{font-size:11px}.dif .dif-wall .dif-sonda-info canvas{height:86px}.dif .dif-wall .dif-perfil canvas{height:60px}}
+.dif .dif-escala-pared{position:absolute;inset:auto 0 0;display:flex;justify-content:space-between;align-items:end;pointer-events:none;padding:3px 4px;gap:4px;font:10px 'JetBrains Mono',monospace;color:#e3edf6}
+.dif .dif-escala-pared span{background:#040b15d9;border-radius:3px;padding:2px 3px}
+.dif .dif-sonda-cab [data-amplitud-relativa]{flex-basis:100%;font-size:10px;color:#a8b8c5;line-height:1.15}
