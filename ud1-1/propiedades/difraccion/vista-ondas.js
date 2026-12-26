@@ -1,6 +1,6 @@
 import * as T from '../../../ud2-2/comun3d/vendor/three-mtalab.js';
 import { campoHuygens } from '../difraccion.js';
-import { W,H,rgb,pintarPared,escalaCubeta,abertura3D,pintarLupa,radioHazUm,texturaImpacto,ESCALA_ABERTURA_3D,ALTO_RENDIJA_UM, xSonda, uSonda, textoSonda, guiasAnulacion, pintarFases, pintarPerfil, ondasRelativas } from './visual.js';
+import { W,H,rgb,tinte,pintarPared,escalaCubeta,abertura3D,pintarLupa,radioHazUm,texturaImpacto,ESCALA_ABERTURA_3D,ALTO_RENDIJA_UM, xSonda, uSonda, textoSonda, guiasAnulacion, pintarFases, pintarPerfil, ondasRelativas } from './visual.js';
 
 export function crearVista(cont,api){
  const root=document.createElement('div');root.className='dif-visual';root.innerHTML='<div class="dif-vbar" role="group" aria-label="Ajustes de visualización"><button type="button" data-lupa aria-pressed="true">Lupa</button><button type="button" data-perfil aria-pressed="false" hidden>Perfil</button><button type="button" data-zoom-pared aria-pressed="false" hidden>Ampliar ×4</button><button type="button" data-nodos aria-pressed="false" hidden>Zonas de anulación</button><label>Exposición <select aria-label="Exposición del patrón"><option value="1">×1</option><option value="4" selected>×4</option><option value="16">×16</option></select></label></div><div class="dif-stage"></div><div class="dif-caption"></div>';cont.append(root);
@@ -16,6 +16,7 @@ export function crearVista(cont,api){
  const lc=lupa.querySelector('canvas'),lt=lupa.querySelector('small'),lb=root.querySelector('[data-lupa]');let mostrarLupa=!matchMedia('(max-width: 600px)').matches,lupaKey='';lb.setAttribute('aria-pressed',String(mostrarLupa));
  const rotulos=document.createElement('div');rotulos.className='dif-rotulos';stage.append(rotulos);const labels=[];
  const aux=document.createElement('canvas');const ga=aux.getContext('2d');const g=wave.getContext('2d');let e=api.getEstado(),f=api.getFisica(),vista='3d',activo=false,raf=0,ult=0,t=0,campo=null,fieldKey='',wallKey='',exposure=4,dirty=true,dead=false;
+ const col=()=>tinte(e.rendija.lambda,e.rendija.color);
  let renderer,scene,camera,controls,tex,plate,light,beam,spread,bench,apKey='',color,resize;
  const label=(txt,xyz)=>{const el=document.createElement('span');el.textContent=txt;rotulos.append(el);labels.push({el,xyz:new T.Vector3(...xyz)})};
  function situarRotulos(){
@@ -27,7 +28,7 @@ export function crearVista(cont,api){
    el.style.left=xx+'px';el.style.top=yy+'px';usados.push({x:xx,y:yy,w:el.offsetWidth});
   }
  }
- function actualizarLupa(){const r=e.rendija,k=JSON.stringify([r.abertura,r.a,r.d,r.D,r.lambda]);if(k===lupaKey)return;lupaKey=k;pintarLupa(lc,r);lt.textContent=r.abertura==='circular'?'Ø '+r.D+' µm':r.a+' µm de ancho'+(r.abertura==='dos'?' · '+r.d+' µm entre centros':'');}
+ function actualizarLupa(){const r=e.rendija,k=JSON.stringify([r.abertura,r.a,r.d,r.D,r.lambda,!!r.color]);if(k===lupaKey)return;lupaKey=k;pintarLupa(lc,r);lt.textContent=r.abertura==='circular'?'Ø '+r.D+' µm':r.a+' µm de ancho'+(r.abertura==='dos'?' · '+r.d+' µm entre centros':'');}
  // Geometría de la escena. La pantalla representa la pared de 150 × 112,5 mm (textura imagenPared).
  const Y=2.25,AX=-1.05,WX=4.4,SW=5.4,SH=SW*.75,LX=-4;
  const glowTex=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const q=c.getContext('2d'),gr=q.createRadialGradient(64,64,0,64,64,64);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.25,'rgba(255,255,255,.45)');gr.addColorStop(1,'rgba(255,255,255,0)');q.fillStyle=gr;q.fillRect(0,0,128,128);return c})();
@@ -83,8 +84,8 @@ export function crearVista(cont,api){
   camera.updateProjectionMatrix();controls.update();
  }
  function actualizar3d(){
-  if(!renderer||!parts)return;const r=e.rendija,k=JSON.stringify([r.abertura,r.a,r.d,r.D,r.lambda]);if(k===apKey)return;apKey=k;
-  color=new T.Color().setRGB(...rgb(r.lambda),T.SRGBColorSpace);for(const m of [light,beam,halo,brilloLaser,brilloAbertura])m.material.color.copy(color);
+  if(!renderer||!parts)return;const r=e.rendija,k=JSON.stringify([r.abertura,r.a,r.d,r.D,r.lambda,!!r.color]);if(k===apKey)return;apKey=k;
+  color=new T.Color().setRGB(...tinte(r.lambda,r.color),T.SRGBColorSpace);for(const m of [light,beam,halo,brilloLaser,brilloAbertura])m.material.color.copy(color);
   const {holder,black,mesh}=parts;for(const m of [...holder.children]){m.geometry.dispose();holder.remove(m)}
   const s=new T.Shape();s.moveTo(-.87,-.87);s.lineTo(.87,-.87);s.lineTo(.87,.87);s.lineTo(-.87,.87);s.closePath();
   const hole=(x,w,h)=>{const p=new T.Path();p.moveTo(x-w/2,-h/2);p.lineTo(x-w/2,h/2);p.lineTo(x+w/2,h/2);p.lineTo(x+w/2,-h/2);p.closePath();s.holes.push(p)};
@@ -114,7 +115,7 @@ P([x,sy,z-ab.ancho/2],c0);P([x,sy,z+ab.ancho/2],c0);P([end,sy,-extent],c1);P([x,
   if(!reflejo)return;const q=reflejoCv.getContext('2d'),n=reflejoCv.width,m=reflejoCv.height,I=f.patron.intensidad,P=f.pantalla,tipo=f.abertura.tipo;
   const perfil=new Float32Array(n);let total=0;for(let i=0;i<n;i++){let s=0;for(let j=0;j<4;j++){const x=(2*(i+(j+.5)/4)/n-1)*P;s+=Math.min(1,exposure*I(tipo==='circular'?Math.abs(x):x))}perfil[i]=s/4;total+=perfil[i]}
   const suave=new Float32Array(n);for(let i=0;i<n;i++){let s=0,c=0;for(let j=-6;j<=6;j++){const t=i+j;if(t>=0&&t<n){s+=perfil[t];c++}}suave[i]=s/c}
-  const [R,G,B]=rgb(e.rendija.lambda).map(x=>x*255),im=q.createImageData(n,m);
+  const [R,G,B]=col().map(x=>x*255),im=q.createImageData(n,m);
   for(let y=0;y<m;y++){const fade=Math.pow(1-y/(m-1),1.6);for(let i=0;i<n;i++){const v=suave[i]*fade,p=4*(y*n+i);im.data[p]=R*v;im.data[p+1]=G*v;im.data[p+2]=B*v;im.data[p+3]=255}}
   q.putImageData(im,0,0);reflejo.material.map.needsUpdate=true;
  }
@@ -147,11 +148,11 @@ P([x,sy,z-ab.ancho/2],c0);P([x,sy,z+ab.ancho/2],c0);P([end,sy,-extent],c1);P([x,
  });
  bsZoom.onclick=()=>{mostrarZoom=!mostrarZoom;actualizarLeyenda();draw()};bsPerfil.onclick=()=>{mostrarPerfil=!mostrarPerfil;actualizarSonda()};bsNodos.onclick=()=>{mostrarNodos=!mostrarNodos;bsNodos.setAttribute('aria-pressed',String(mostrarNodos));actualizarLeyenda();ondas()};
  function actualizarLeyenda(){if(vista==='ondas')caption.textContent='Vista cenital esquemática · no a escala'+(mostrarNodos&&f.sonda?' · líneas: anulación aproximada desde los centros':'');else if(vista==='pared')caption.textContent=f.sonda?'Arrastra el punto por las franjas · '+(mostrarZoom?'ampliación ×4 · ':'')+'exposición visual ×'+exposure:'Pared frontal · 150 × 112,5 mm · exposición visual ×'+exposure;}
- function prepararPared(){const {tipo,a,d,D,lambda,L}=f.abertura;const k=JSON.stringify([tipo,tipo==='circular'?D:a,tipo==='dos'?d:0,lambda,L])+'/'+exposure;if(k===wallKey)return;wallKey=k;pintarPared(wall,f,exposure);if(tex)tex.needsUpdate=true;actualizarReflejo()}
+ function prepararPared(){const {tipo,a,d,D,lambda,L}=f.abertura;const k=JSON.stringify([tipo,tipo==='circular'?D:a,tipo==='dos'?d:0,lambda,L,!!e.rendija.color])+'/'+exposure;if(k===wallKey)return;wallKey=k;pintarPared(wall,f,exposure,f.pantalla,col());if(tex)tex.needsUpdate=true;actualizarReflejo()}
  function prepararCampo(){const k=JSON.stringify(f.cubeta);if(k===fieldKey)return;fieldKey=k;const c=escalaCubeta(f.cubeta,244);campo=campoHuygens({...c,ancho:360,alto:244,x0:82,emisoresPorLambda:2});campo.aberturas=c.aberturas;campo.lambda=c.lambda;let max=0;for(let i=0;i<campo.re.length;i++)if(i%360>85)max=Math.max(max,Math.hypot(campo.re[i],campo.im[i]));campo.gain=1/(max*.60||1);aux.width=360;aux.height=244;campo.imagen=ga.createImageData(360,244)}
  function ondas(){
   prepararCampo();const b=stage.getBoundingClientRect(),D=Math.min(2,devicePixelRatio||1),w=b.width,h=b.height;if(w<2||h<2)return;if(wave.width!==Math.round(w*D)||wave.height!==Math.round(h*D)){wave.width=Math.round(w*D);wave.height=Math.round(h*D)}g.setTransform(D,0,0,D,0,0);g.fillStyle='#07101a';g.fillRect(0,0,w,h);
-  const {re,im,imagen,gain,aberturas,fuentes}=campo,[r,gg,bb]=rgb(e.rendija.lambda).map(x=>255*x),co=Math.cos(t*7),si=Math.sin(t*7);
+  const {re,im,imagen,gain,aberturas,fuentes}=campo,[r,gg,bb]=col().map(x=>255*x),co=Math.cos(t*7),si=Math.sin(t*7);
   for(let i=0;i<re.length;i++){const v=(re[i]*co+im[i]*si)*(i%360<82?1:gain),u=Math.pow(Math.min(1,Math.abs(v)),.8)*(v>=0?.92:.22),p=i*4;imagen.data[p]=7+r*u;imagen.data[p+1]=12+gg*u;imagen.data[p+2]=20+bb*u;imagen.data[p+3]=255}ga.putImageData(imagen,0,0);
   const scale=Math.min((w-18)/360,(h-48)/244),WW=360*scale,HH=244*scale,L=(w-WW)/2,top=(h-HH)/2,px=L+82*scale;g.drawImage(aux,L,top,WW,HH);g.strokeStyle='#8296a7';g.strokeRect(L,top,WW,HH);
   let y=top;g.fillStyle='#8191a0';for(const a of aberturas){const yy=top+(122+a.centro-a.ancho/2)*scale;g.fillRect(px-3,y,6,Math.max(0,yy-y));y=yy+a.ancho*scale}g.fillRect(px-3,y,6,top+HH-y);
@@ -162,7 +163,7 @@ P([x,sy,z-ab.ancho/2],c0);P([x,sy,z+ab.ancho/2],c0);P([end,sy,-extent],c1);P([x,
   if(e.rendija.huygens){g.fillStyle='#fff';for(const fy of fuentes){g.beginPath();g.arc(px,top+(122+fy)*scale,2,0,Math.PI*2);g.fill()}}
   g.font='600 12px Manrope,sans-serif';g.fillStyle='#d5e5f2';g.fillText('Onda plana',L,top-9);g.fillText('Frentes de onda',px+12,top-9);
  }
- function draw(){if(dead)return;prepararPared();if(vista==='pared'&&f.sonda&&mostrarZoom){const k=wallKey+'/zoom4';if(k!==zoomKey){zoomKey=k;pintarPared(wallZoom,f,exposure,semiVisible())}}actualizarSonda();if(vista==='3d'&&renderer){actualizar3d();actualizarLupa();if(dirty){renderer.render(scene,camera);situarRotulos();dirty=false}}else if(vista==='ondas')ondas();if(vista!=='3d')dirty=false}
+ function draw(){if(dead)return;prepararPared();if(vista==='pared'&&f.sonda&&mostrarZoom){const k=wallKey+'/zoom4';if(k!==zoomKey){zoomKey=k;pintarPared(wallZoom,f,exposure,semiVisible(),col())}}actualizarSonda();if(vista==='3d'&&renderer){actualizar3d();actualizarLupa();if(dirty){renderer.render(scene,camera);situarRotulos();dirty=false}}else if(vista==='ondas')ondas();if(vista!=='3d')dirty=false}
  function frame(ms){if(!activo||dead)return;const dt=Math.min(.05,(ms-(ult||ms))/1000);ult=ms;t+=dt;if(vista==='ondas')ondas();else if(dirty)draw();raf=requestAnimationFrame(frame)}
  function redimensionar(){const b=stage.getBoundingClientRect();if(b.width<2||b.height<2)return;if(renderer&&vista==='3d'){renderer.setSize(b.width,b.height,false);camera.aspect=b.width/b.height;camera.updateProjectionMatrix();if(!usuarioMovio)encuadre();dirty=true}draw()}
  const avisoAnillos=()=>f.abertura.tipo==='circular'&&f.patron.radioPrimerAnillo<8?' · Los anillos se ven mejor en la vista Pared':'';

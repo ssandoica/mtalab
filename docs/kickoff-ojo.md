@@ -80,11 +80,11 @@ Vértices por estado:
 | Retina | z = 24,197 | z = 24,197 |
 
 El radio −13,4 de la retina es un dato del modelo óptico. En el cálculo paraxial solo importa el vértice (z = 24,197); para la anatomía no se usa, porque con ese radio la esclerótica no llega al limbo y taparía la córnea (comprobado en el diagrama). La forma anatómica del globo está en §5:
-- esclerótica exterior: esfera de R 12 que pasa por el limbo (z ≈ 2,6, r ≈ 5,85), con centro en z = 13,08 y polo posterior en z = 25,08;
-- retina interior: esfera concéntrica de radio 24,197 − 13,08 = 11,12.
+- esclerótica exterior: esfera de R 12 que pasa por el limbo (z ≈ 2,6, r ≈ 5,85), con centro en z = 13,118 y polo posterior en z = 25,118;
+- retina interior: esfera concéntrica de radio 24,197 − 13,118 = 11,079.
 En el eje coincide con el vértice óptico. El R ≈ 12 de la esclerótica coincide con Atchison y Smith («radius of curvature of approximately 12 mm»). El Ø del limbo (11,7) está por confirmar.
 
-![Perfiles del contrato](img/ojo-perfiles.png)
+![Piezas y rayos generados por fisica.js](img/ojo-perfiles.png)
 
 ### Acomodación A ∈ [0, 1]
 
@@ -97,14 +97,14 @@ En el eje coincide con el vértice óptico. El R ≈ 12 de la esclerótica coinc
 | id | Nombre | Geometría | Medidas | Estado |
 |---|---|---|---|---|
 | `cornea` | Córnea | Casquete entre las esferas R 7,8 (exterior, centro z = 7,8) y R 6,5 (interior, centro z = 7,05) | Hasta el limbo, Ø ≈ 11,7 (z ≈ 2,6) | Ø por confirmar |
-| `esclerotica` | Esclerótica | Concha esférica desde el limbo hacia atrás, con un hueco para el nervio óptico | Exterior R 12 con centro z = 13,08; espesor visual ≈ 0,6 | R 12 de Atchison y Smith; espesor visual |
+| `esclerotica` | Esclerótica | Concha esférica desde el limbo hacia atrás, con un hueco para el nervio óptico | Exterior R 12 con centro z = 13,118; espesor visual ≈ 0,6 | R 12 de Atchison y Smith; espesor visual |
 | `iris` | Iris | Anillo plano, justo delante del cristalino (z = vértice anterior del cristalino − 0,05) | Ø exterior ≈ 12; agujero = pupila | Ø exterior por confirmar |
 | `pupila` | Pupila | No es una pieza: el agujero del iris | Ø de `pupila(L)` (§7) | — |
 | `cristalino` | Cristalino | Biconvexo con los radios de §4 | Ø ecuatorial 9,0 (A = 0) → 8,6 (A = 1); borde comprobado de 0,92 mm relajado y 0,13 mm acomodado con Ø 9 | Variación del Ø ecuatorial: visual, por confirmar |
 | `musculoCiliar` | Músculo ciliar | Toro o anillo alrededor del ecuador del cristalino, pegado a la esclerótica | Radio interior r_c(A): 6,4 (relajado) → 5,8 (contraído) | Visual, coherente con el mecanismo de la diapositiva 75 |
 | `fibrasZonulares` | Fibras zonulares | N fibras radiales (p. ej. 72) del ecuador del cristalino a r_c(A) | Tensión(A) = 1 − A: rectas y tensas en A = 0, combadas en A = 1 (flecha ∝ A) | Visual |
 | `humorVitreo` | Humor vítreo | Volumen entre el cristalino posterior y la retina | Translúcido | — |
-| `retina` | Retina | Casquete esférico interior: R 11,12, centro z = 13,08, vértice z = 24,197 | Del polo posterior hasta φ_max ≈ 70° desde el eje (por confirmar), espesor visual 0,25 | φ_max por confirmar |
+| `retina` | Retina | Casquete esférico interior: R 11,079, centro z = 13,118, vértice z = 24,197 | Del polo posterior hasta φ_max ≈ 70° desde el eje (por confirmar), espesor visual 0,25 | φ_max por confirmar |
 | `fovea` | Fóvea | Marca en el polo posterior de la retina, sobre el eje (simplificación: no se desplaza) | Ø 1,5 mm (Webvision: «1.2-1.5 mm»); zona sin bastones de 0,4-0,6 mm | Verificado |
 | `nervioOptico` | Nervio óptico | Cilindro que sale de la papila hacia atrás | Papila de ≈1,8 mm de Ø (Wikipedia: 1,76 × 1,92), centro a 4 mm de la fóvea por el lado nasal | Verificado: Wikipedia, «3 to 4 mm to the nasal side of the fovea» |
 
@@ -168,3 +168,69 @@ Detalles:
 1. Claude verifica los «por confirmar» y publica el contrato de `fisica.js` con tests, sin vistas.
 2. GPT propone la escena (geometrías, materiales) leyendo `perfiles(A, Ø)`.
 3. Primera integración y revisión cruzada; vista previa para Sergio.
+
+## 10. Contrato implementado (v1, `ud1-1/ojo/fisica.js`)
+
+Tests: `node ud1-1/ojo/pruebas/fisica.test.mjs`.
+
+### Piezas: `piezas(A, Ø)`
+
+Estructura uniforme de cada pieza:
+
+```
+{ id, nombre, tipo, cerrado, posicion: [x,y,z], eje: [0,0,1], perfil?, puntos?, radio?, normal?, hueco? }
+```
+
+| tipo | Contenido |
+|---|---|
+| `revolucion` | `perfil` [[r,z]] alrededor de `eje` desde `posicion`. `cerrado: true` = contorno cerrado (volumen) |
+| `fibras` | `puntos` = [[[x,y,z], …], …], polilíneas ya deformadas (2 haces × 72) |
+| `tubo` | `puntos` = eje del tubo en 3D, más `radio` |
+| `marca` / `abertura` | Centro en `posicion`, más `normal` y `radio` |
+
+| id | Nombre | tipo | cerrado | Extra |
+|---|---|---|---|---|
+| `cornea` | Córnea | revolucion | sí | — |
+| `esclerotica` | Esclerótica | revolucion | no (concha) | `hueco` del nervio |
+| `iris` | Iris | revolucion | sí | — |
+| `pupila` | Pupila | abertura | — | Seleccionable; es el agujero del iris |
+| `cristalino` | Cristalino | revolucion | sí | `ecuador` |
+| `musculoCiliar` | Músculo ciliar | revolucion | sí | `rInterior` |
+| `fibrasZonulares` | Fibras zonulares | fibras | — | `haces`, `tension` = 1 − A, `flecha` |
+| `humorVitreo` | Humor vítreo | revolucion | sí | Del cristalino posterior a la retina |
+| `retina` | Retina | revolucion | sí | `hueco` = papila |
+| `fovea` | Fóvea | marca | — | — |
+| `nervioOptico` | Nervio óptico | tubo | — | `papila` |
+
+### Limbo
+
+Córnea y esclerótica comparten exactamente la misma cara del limbo, sin hueco ni solape. La comprueban los tests.
+- Borde exterior: punto de la esfera de la córnea (R 7,8) y de la esclerótica exterior (R 12): r = 5,850, z = 2,641.
+- Borde interior: corte de la córnea interior (R 6,5) con la esclerótica interior (R 11,399): r = 4,969, z = 2,860.
+- La córnea es arco exterior → cara del limbo → arco interior. La esclerótica empieza y acaba en esos dos puntos.
+
+### Globo
+
+- Centro z = 13,118. Esclerótica de R 12 (exterior) a R 11,399 (interior), espesor 0,6 (visual).
+- Retina de R 11,079 a 11,399, sin coroides. Su vértice (z = 24,197) coincide con el óptico.
+- Retina hasta 110° desde el polo (z ≈ 9,3; por confirmar).
+- Papila a 4 mm de arco de la fóvea, por el lado nasal (−X).
+
+### Rayos: `trazar(rayo, A, Ø, { modo })`
+
+- Terminan en la retina anatómica (esfera de R 11,079), no en un plano.
+- Modo por defecto `'paraxial'`, que es el que se dibuja: corta las superficies reales y desvía con la refracción paraxial. Con el ojo relajado, un haz paralelo de 8 mm enfoca con menos de 0,05 mm de error.
+- `'exacto'`: Snell exacto. Las superficies esféricas del modelo dan una aberración esférica exagerada (≈0,7 mm con 8 mm de pupila); el ojo real tiene superficies asféricas. Por eso no se dibuja así.
+- El iris bloquea los rayos que pasan fuera de la pupila (`estado: 'iris'`).
+- La luz termina en la retina. La transmisión nerviosa hacia el córtex es otra representación (GPT).
+
+### Acomodación (comprobado)
+
+- Relajado: enfoca a más de 100 m (lejos).
+- Acomodación máxima: punto próximo a 141,8 mm.
+- El reto de 25 cm es alcanzable con A ≈ 0,59. 8 cm no es alcanzable.
+- `desenfoque(d, A, Ø)`: paraxial, proporcional a la pupila.
+
+### Hipótesis para el desplegable
+
+Ojo esquemático de Gullstrand-Le Grand; superficies esféricas; índices constantes; rayos paraxiales; fóvea en el eje; esclerótica de R 12; ciliar y fibras dibujados para mostrar el mecanismo de la diapositiva 75, no medidos. Nada de esto va en la interfaz principal.

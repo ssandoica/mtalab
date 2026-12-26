@@ -54,4 +54,9 @@ ok(valorValido('sonda.x', 2.951) === 2.95 && valorValido('sonda.x', 99) === 75 &
   for (const x of M.difraccion) { const v = r(+x.toFixed(2)); ok(!v.ok && /difracción/.test(v.motivo), 'oscuro: mínimo de difracción ' + x) }
   for (const x of M.interferencia) { const p = D.puntoPrueba({ a: 40, d: 110, lambda: 650, L }, x); if (p.minimoDifraccion) continue; ok(r(Math.round(x * 20) / 20).ok && r(-Math.round(x * 20) / 20).ok, 'oscuro: mínimo de interferencia ' + x) }
   ok(!r(1.5).ok, 'oscuro: entre franjas'); }
+// Color de dibujo: blanco por defecto, opcional el de λ; no cambia ningún cálculo.
+{ ok(ESTADO_INICIAL.rendija.color === false && valorValido('rendija.color', 1) === true, 'color opcional');
+  const e1 = copia(ESTADO_INICIAL), e2 = copia(ESTADO_INICIAL); e1.rendija.abertura = e2.rendija.abertura = 'dos'; e2.rendija.color = true;
+  const f1 = calcular(e1), f2 = calcular(e2); for (let x = -75; x <= 75; x += 1.3) ok(f1.patron.intensidad(x) === f2.patron.intensidad(x), 'color sin efecto físico');
+  const V = await import('../difraccion/visual.js'); ok(V.tinte(550).join() === '1,1,1' && V.tinte(550, true).join() === V.rgb(550).join(), 'tinte'); }
 console.log(`difracción · estado y retos: ${n} comprobaciones correctas`);

@@ -7,7 +7,7 @@ import { crearVista as crearVistaFotones } from './vista-fotones.js';
 export const MONTAJES = Object.freeze(['ondas', 'fotones']);
 export const ESTADO_INICIAL = Object.freeze({
   montaje: 'ondas', pausa: false,
-  rendija: Object.freeze({ abertura: 'una', a: 60, d: 150, D: 60, lambda: 550, huygens: false }),
+  rendija: Object.freeze({ abertura: 'una', a: 60, d: 150, D: 60, lambda: 550, huygens: false, color: false }),
   sonda: Object.freeze({ x: 0 }),
 });
 // sonda.x: posición del punto de prueba en la pared (mm, de −PANTALLA a +PANTALLA). Solo se usa con dos rendijas.
@@ -24,7 +24,7 @@ const escribir = (e, c, v) => { const [g, k] = c.split('.'); if (k) e[g][k] = v;
 
 export function valorValido(control, v) {
   if (control === 'montaje') { if (!MONTAJES.includes(v)) throw new RangeError('montaje: ' + MONTAJES.join(', ')); return v }
-  if (control === 'pausa' || control === 'rendija.huygens') return !!v;
+  if (control === 'pausa' || control === 'rendija.huygens' || control === 'rendija.color') return !!v;
   if (control === 'rendija.abertura') { if (!ABERTURAS.includes(v)) throw new RangeError('abertura: ' + ABERTURAS.join(', ')); return v }
   const r = RANGOS[control]; if (!r) throw new RangeError('Control desconocido: ' + control);
   const x = Number(v); if (!Number.isFinite(x)) throw new RangeError(control + ': número');
@@ -70,6 +70,7 @@ const PLANTILLA = `
   <div data-k="ctlDiam" hidden><label for="dif-D">Diámetro del agujero <output data-o="rendija.D"></output></label><input id="dif-D" type="range" data-c="rendija.D"></div>
   <div data-k="ctlD" hidden><label for="dif-d">Separación entre rendijas <output data-o="rendija.d"></output></label><input id="dif-d" type="range" data-c="rendija.d"></div>
   <label for="dif-l">Longitud de onda <output data-o="rendija.lambda"></output></label><input id="dif-l" type="range" data-c="rendija.lambda">
+  <label><input type="checkbox" data-c="rendija.color"> Ver el color de la longitud de onda</label>
   <label data-k="ctlHuygens"><input type="checkbox" data-c="rendija.huygens"> Ver los emisores de Huygens</label>
   <hr><h2>En la pantalla</h2>
   <div class="reading"><div class="pol-ancho"><span data-k="lecCentral">Anchura de la mancha central</span><b data-r="central">—</b><small>pantalla a 1 m</small></div><div class="pol-ancho" data-k="lecFranjas" hidden>Distancia entre franjas brillantes<b data-r="franjas">—</b><small>cerca del centro</small></div></div>

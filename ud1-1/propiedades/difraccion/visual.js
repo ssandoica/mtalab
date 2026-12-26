@@ -2,12 +2,15 @@ import { colorLambda } from '../../comun/luz.js';
 import { imagenPared, ondasEnPunto } from '../difraccion.js';
 export const W=768,H=576; // pared 150 × 112,5 mm
 export const rgb=lambda=>colorLambda(lambda*1e-9).rgb.map(x=>Math.max(0,Math.min(1,x)));
+// Color de dibujo: blanco neutro por defecto; el color de λ solo si se pide (rendija.color). No afecta a ningún cálculo.
+export const BLANCO=Object.freeze([1,1,1]);
+export const tinte=(lambda,color=false)=>color?rgb(lambda):BLANCO;
 const lin=c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4;
 const srgb=l=>l<=.0031308?12.92*l:1.055*l**(1/2.4)-.055;
 export function pixelsPared(datos,color,exposicion=1,destino=new Uint8ClampedArray(datos.length*4)){
  const c=color.map(lin);for(let i=0;i<datos.length;i++){const p=4*i,v=Math.min(1,datos[i]*exposicion);for(let j=0;j<3;j++)destino[p+j]=Math.round(255*srgb(c[j]*v));destino[p+3]=255}return destino;
 }
-export function pintarPared(cv,f,exposicion=1,semi=f.pantalla){cv.width=W;cv.height=H;const g=cv.getContext('2d'),im=g.createImageData(W,H);pixelsPared(imagenPared(f.abertura,W,H,semi),rgb(f.abertura.lambda),exposicion,im.data);g.putImageData(im,0,0)}
+export function pintarPared(cv,f,exposicion=1,semi=f.pantalla,col=rgb(f.abertura.lambda)){cv.width=W;cv.height=H;const g=cv.getContext('2d'),im=g.createImageData(W,H);pixelsPared(imagenPared(f.abertura,W,H,semi),col,exposicion,im.data);g.putImageData(im,0,0)}
 // Mismo patrón bidimensional que la pared: no se muestrea el radio como si fuera una coordenada x.
 export function muestrearPared(f,rnd=Math.random){
  const p=f.patron.intensidad,P=f.pantalla,h=P*H/W;
@@ -37,7 +40,7 @@ export function radioHazUm(r){
 // Placa iluminada por el láser y aberturas en negro, con la misma geometría en µm que el banco 3D.
 // opciones.metal: pinta el metal de fondo (lupa); sin él, el fondo queda negro para mezcla aditiva (3D).
 export function pintarPlaca(g,r,{x0,y0,w,h,umPorPx,metal=false}){
- const [R,G,B]=rgb(r.lambda).map(x=>Math.round(x*255)),cx=x0+w/2,cy=y0+h/2,wHaz=radioHazUm(r)/umPorPx;
+ const [R,G,B]=tinte(r.lambda,r.color).map(x=>Math.round(x*255)),cx=x0+w/2,cy=y0+h/2,wHaz=radioHazUm(r)/umPorPx;
  g.save();g.beginPath();g.rect(x0,y0,w,h);g.clip();
  if(metal){const m=g.createLinearGradient(x0,y0,x0,y0+h);m.addColorStop(0,'#2a333c');m.addColorStop(1,'#151b22');g.fillStyle=m}else g.fillStyle='#000';
  g.fillRect(x0,y0,w,h);
