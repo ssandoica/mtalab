@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MTA LAB · Ojo humano</title><link rel="stylesheet" href="./ojo.css"></head>
+<body><main>
+<header><div class="brand">MTA <b>LAB</b><span> / UD 1.1</span></div><h1>El ojo humano</h1><p>Explora el ojo, separa sus estructuras y observa cómo se enfoca la luz.</p></header>
+<section class="workspace">
+<div class="visual">
+<nav aria-label="Vista del ojo"><button data-vista="completo" aria-pressed="true">Ojo completo</button><button data-vista="corte" aria-pressed="false">Corte</button><button data-vista="despiece" aria-pressed="false">Despiece</button></nav>
+<div class="stage"><div id="ojo"></div><div id="vista-label" class="view-label">Ojo derecho · vista externa</div><button id="reset-camera" title="Restablecer cámara" aria-label="Restablecer cámara">↺ Vista inicial</button></div>
+<div class="tools"><button id="arrastrar" aria-pressed="false">Arrastrar piezas</button><button id="montar">Volver a montar</button><label id="separacion-label" hidden>Separación <input id="separacion" type="range" min="0" max="1" step=".01" value=".75"></label><span class="hint">Arrastra para girar · rueda o pellizca para acercar</span></div>
+</div>
+<aside class="inspector"><h2>Estructuras</h2><div id="lista" role="group" aria-label="Seleccionar estructura"></div><div id="detalle"><h3 id="nombre">Selecciona una estructura</h3><p id="descripcion">Pulsa sobre el modelo o elige una pieza para observarla por separado.</p><div class="actions"><button id="extraer" disabled>Extraer</button><button id="aislar" disabled>Aislar</button></div></div></aside>
+</section>
+<section class="experimento">
+<div><h2>Explora el enfoque</h2><p>Observa cómo cambia el cristalino y cómo incide la luz en la retina.</p><button id="rayos" aria-pressed="false">Ver recorrido de la luz</button></div>
+<div class="controls"><label>Distancia del objeto <select id="distancia"><option value="Infinity">Lejos</option><option value="1000">1 m</option><option value="250">25 cm</option></select></label><label>Acomodación <input id="acomodacion" type="range" value="0" min="0" max="1" step=".01"><span class="extremos"><span>Relajado</span><span>Acomodado</span></span></label><label>Diámetro de la pupila <output id="diametro-lectura">4 mm</output><input id="diametro" type="range" value="4" min="2" max="8" step=".1"></label><button id="enfocar">Ajustar el enfoque</button></div><output id="enfoque"></output>
+</section>
+<details><summary>Modelo y límites</summary><p>Modelo esquemático de un ojo derecho, con geometría independiente y texturas originales. Las proporciones ópticas y los rayos proceden del ojo esquemático Gullstrand–Le Grand. La anatomía externa, la textura y los vasos son ilustrativos, no una reconstrucción clínica. El corte elimina la mitad anterior a la vista. En el despiece, la pupila y la fóvea permanecen unidas a su estructura. Los rayos representan el modelo paraxial.</p></details>
+</main><script type="module" src="./maqueta.js"></script></body></html>
