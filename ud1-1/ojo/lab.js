@@ -52,7 +52,7 @@ export function calcular(e) {
     // luzRelativa: luz que entra por la pupila respecto a la de una escena de interior (área de la abertura, Ø² relativo).
     pupila: { actual: D, objetivo, enMovimiento: Math.abs(D - objetivo) > 0.02, cerrando: objetivo < D, luzRelativa: (D / PUPILA_REFERENCIA) ** 2 },
     vision: F.vision(e.luminancia),
-    retina: { zona: e.zonaRetina, densidad: F.densidad(e.zonaRetina), mosaico: F.mosaico(e.zonaRetina), enFovea: e.zonaRetina <= F.FOVEA.diametro / 2, sinBastones: e.zonaRetina <= F.ZONA_SIN_BASTONES },
+    retina: { zona: e.zonaRetina, densidad: F.densidad(e.zonaRetina), mosaico: F.mosaico(e.zonaRetina), enFovea: e.zonaRetina <= F.FOVEA.diametro / 2, sinBastones: e.zonaRetina <= F.ZONA_SIN_BASTONES, mapaActividad: F.mapaActividad(e.luminancia) },
     adaptacion: { t: e.tiempoOscuridad, ...F.adaptacionDetalle(e.tiempoOscuridad), total: F.adaptacion(e.tiempoOscuridad), acelerada: ACELERACION_ADAPTACION },
   };
 }

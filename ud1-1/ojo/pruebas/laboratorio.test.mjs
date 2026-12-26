@@ -50,4 +50,10 @@ const sesion = id => { const r = RETOS.find(x => x.id === id), L = crearLaborato
 // luzRelativa: 1 en interior, proporcional al área de la pupila.
 { const L = crearLaboratorio({ luminancia: 100 }); ok(cerca(L.getFisica().pupila.luzRelativa, 1, 1e-12), 'luz relativa en interior');
   L.usuario('pupilaManual', 6); for (let i = 0; i < 500; i++) L.tick(0.01); const f = L.getFisica().pupila; ok(cerca(f.luzRelativa, (f.actual / F.pupila(100)) ** 2, 1e-12) && f.luzRelativa > 3, 'luz relativa ∝ Ø²'); }
+// Mapa de actividad: densidad × peso del régimen. Sol → centro; atardecer → ambas; noche → periferia y centro apagado.
+{ const zonas = { sol: 'centro', interior: 'centro', atardecer: 'ambas', luna: 'periferia', estrellas: 'periferia' };
+  for (const [k, z] of Object.entries(zonas)) { const m = F.mapaActividad(ESCENAS_LUZ[k]); ok(m.resumen.zonaActiva === z, 'zona activa ' + k + ': ' + m.resumen.zonaActiva); ok(m.muestras.length === 241 && m.muestras.every(x => x.total >= 0 && x.total <= 1 && Number.isFinite(x.conos) && Number.isFinite(x.bastones)), 'muestras ' + k) }
+  ok(F.mapaActividad(ESCENAS_LUZ.estrellas).resumen.centroApagado && !F.mapaActividad(ESCENAS_LUZ.sol).resumen.centroApagado, 'centro apagado de noche');
+  for (const L of [1e4, 1, 0.0005]) { const v = F.vision(L), m = F.mapaActividad(L); for (const x of m.muestras.filter((_, j) => j % 20 === 0)) { const d = F.densidad(x.e); ok(cerca(x.conos, d.conos * v.pesoConos, 1e-12) && cerca(x.bastones, d.bastones * v.pesoBastones, 1e-12), 'actividad = densidad × peso') } }
+  const Lb = crearLaboratorio({ luminancia: ESCENAS_LUZ.luna }); ok(Lb.getFisica().retina.mapaActividad.resumen.zonaActiva === 'periferia', 'mapa en la física del laboratorio'); }
 console.log(`ojo · controlador, retina y retos: ${n} comprobaciones correctas`);

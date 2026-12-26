@@ -60,7 +60,7 @@ Evento: `{ origen: 'usuario' | 'api' | 'tiempo', control, anterior, estado, fisi
 | `imagen` | `imagenRetina(100, d, A)` → `{ altura, invertida, aumento }`. **Pendiente de Sergio**: no se muestra hasta que decida si se comenta la imagen invertida |
 | `pupila` | `{ actual, objetivo, enMovimiento, cerrando, luzRelativa }`. `luzRelativa` = (Ø / Ø en interior)²: luz que entra respecto a una escena de interior, para dibujarla, sin cifras |
 | `vision` | `{ regimen: 'fotopica' \| 'mesopica' \| 'escotopica', pesoConos, pesoBastones, saturacion, agudeza }` |
-| `retina` | `{ zona, densidad: { conos, bastones }, mosaico: { fraccionConos, conos: { rojo, verde, azul } }, enFovea, sinBastones }` |
+| `retina` | `{ zona, densidad: { conos, bastones }, mosaico: { fraccionConos, conos: { rojo, verde, azul } }, enFovea, sinBastones, mapaActividad }`. `mapaActividad` = `mapaActividad(L)`: `{ muestras: [{ e, conos, bastones, total }] (0-12 mm, paso 0,05), resumen: { regimen, zonaActiva: 'centro' \| 'periferia' \| 'ambas', centroApagado } }`. Actividad = densidad × peso del régimen; zona activa si una duplica a la otra (centro ≤ 0,5 mm; periferia 3-8 mm) |
 | `adaptacion` | `{ t, conos, bastones, total, acelerada }` |
 
 Detalles:

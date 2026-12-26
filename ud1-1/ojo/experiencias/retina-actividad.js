@@ -16,20 +16,9 @@ const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
 export function escenaPara(luminancia,anterior='interior'){
  return Object.keys(ESCENAS_LUZ).find(id=>ESCENAS_LUZ[id]===luminancia)??anterior;
 }
-// La vista consume el mapa de Claude cuando está disponible. Antes de integrar su rama,
-// la vista previa dibuja las densidades y pesos ya publicados, sin alterar el motor.
+// Mapa de actividad calculado por la física (fisica.retina.mapaActividad = mapaActividad(L) de fisica.js).
 export function datosMapa(f,L){
- const oficial=f.mapaActividad??f.retina?.mapaActividad??(typeof F.mapaActividad==='function'?F.mapaActividad(L):null);
- if(oficial){
-  const lista=Array.isArray(oficial)?oficial:oficial.muestras;
-  if(Array.isArray(lista)&&lista.length>1){
-   const muestras=lista.map((m,i)=>({e:m.e??m.excentricidad??i*12/(lista.length-1),conos:m.conos,bastones:m.bastones,total:m.total}));
-   if(muestras.every(m=>[m.e,m.conos,m.bastones,m.total].every(Number.isFinite)))return {muestras,resumen:oficial.resumen??oficial};
-  }
- }
- const {pesoConos,pesoBastones,regimen}=f.vision;
- return {muestras:Array.from({length:241},(_,i)=>{const e=i*.05,d=F.densidad(e),conos=d.conos*pesoConos,bastones=d.bastones*pesoBastones;return {e,conos,bastones,total:conos+bastones}}),
- resumen:{zonaActiva:regimen==='fotopica'?'centro':regimen==='escotopica'?'periferia':'ambas',centroApagado:regimen==='escotopica'}};
+ return f.retina?.mapaActividad??F.mapaActividad(L);
 }
 // Parámetros GRÁFICOS sin unidades físicas: no son predicción de agudeza ni exposición.
 export function aspecto(f,comparando=false){
@@ -108,7 +97,7 @@ export function crearActividad(host){
   if(e.luminancia!==ultimaL){
    ultimaL=e.luminancia;const map=datosMapa(f,e.luminancia);
    dibujar(canvas,map);
-   const resumen=map.resumen, texto=resumen.centroApagado?'El centro apenas responde. Mira un poco de reojo para aprovechar los bastones.':resumen.zonaActiva==='centro'?'Predomina el centro: los conos distinguen color y detalle.':'Responden conos y bastones: se pierde color y detalle.';
+   const resumen=map.resumen, texto=resumen.centroApagado?'El centro apenas responde. Mira un poco de reojo para aprovechar los bastones.':resumen.zonaActiva==='centro'?'Predomina el centro: los conos distinguen color y detalle.':resumen.zonaActiva==='periferia'?'Predomina la periferia: trabajan sobre todo los bastones, casi sin color.':'Responden conos y bastones: se pierde color y detalle.';
    $('#retina-mapa-estado').textContent=texto;canvas.setAttribute('aria-label','Mapa de actividad. '+texto);
   }
  }

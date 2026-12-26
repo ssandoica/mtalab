@@ -169,6 +169,23 @@ export function mosaico(e) {
   const azul = Math.abs(e) < 0.05 ? 0 : 0.07;
   return { fraccionConos: Math.min(1, fraccionConos), conos: { rojo: (1 - azul) / 2, verde: (1 - azul) / 2, azul } };
 }
+// Mapa de actividad de la retina para una luminancia L (cd/m²): para cada excentricidad (mm desde la fóvea), la actividad
+// de conos y bastones = densidad (forma de Curcio et al. 1990) × peso del régimen de visión (vision(L)). Cualitativo, sin cifras
+// en la interfaz. resumen.zonaActiva (si una zona duplica a la otra) compara el centro (≤ 0,5 mm) con la periferia (3-8 mm); centroApagado si el centro casi
+// no responde (de noche: solo hay conos en la fóvea y los conos no trabajan).
+export const ZONAS_MAPA = Object.freeze({ centro: 0.5, periferia: [3, 8] });
+export function mapaActividad(L, eMax = 12, paso = 0.05) {
+  num(L, 'L'); if (L <= 0) throw new RangeError('L > 0'); num(eMax, 'eMax'); num(paso, 'paso');
+  const v = vision(L), muestras = [];
+  for (let i = 0, n = Math.round(eMax / paso); i <= n; i++) {
+    const e = i * paso, d = densidad(e), conos = d.conos * v.pesoConos, bastones = d.bastones * v.pesoBastones;
+    muestras.push({ e, conos, bastones, total: Math.min(1, conos + bastones) });
+  }
+  const media = (a, b) => { const m = muestras.filter(x => x.e >= a && x.e <= b); return m.reduce((s, x) => s + x.total, 0) / m.length };
+  const centro = media(0, ZONAS_MAPA.centro), periferia = media(...ZONAS_MAPA.periferia);
+  const zonaActiva = centro > 2 * periferia ? 'centro' : periferia > 2 * centro ? 'periferia' : 'ambas';
+  return { muestras, resumen: { regimen: v.regimen, zonaActiva, centroApagado: centro < 0.1, centro, periferia } };
+}
 // Adaptación con sus dos partes (conos rápidos, bastones lentos), para dibujar la curva. Cualitativa, sin cifras en la interfaz.
 export function adaptacionDetalle(t) {
   num(t, 't'); if (t < 0) throw new RangeError('t ≥ 0');
