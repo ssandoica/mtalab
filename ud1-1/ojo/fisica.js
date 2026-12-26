@@ -149,15 +149,47 @@ export function adaptacion(t, sentido = 'oscuridad') {
   if (sentido === 'oscuridad') { const conos = 0.3 * (1 - Math.exp(-t / 60)), bastones = 0.7 * (1 - Math.exp(-Math.max(0, t - 300) / 600)); return conos + bastones }
   throw new RangeError("sentido: 'luz' | 'oscuridad'");
 }
-// Reparto de fotorreceptores según la excentricidad sobre la retina (mm desde la fóvea), normalizado a 1 en el máximo.
-// CUALITATIVO (pendiente de ajustar a Curcio et al., 1990): conos con máximo en la fóvea y presentes en toda la retina;
-// bastones nulos en la zona central sin bastones (≈0,25 mm de radio), que suben y predominan en la periferia.
-export const ZONA_SIN_BASTONES = 0.25;
+// Reparto de fotorreceptores según la excentricidad sobre la retina (mm desde el centro de la fóvea), normalizado a 1 en el
+// máximo de cada tipo. Forma ajustada a Curcio et al. (1990, J Comp Neurol 292:497): la densidad de conos cae un orden de
+// magnitud a 1 mm del centro y los conos siguen presentes, con densidad baja, en toda la retina; la zona sin bastones mide
+// 0,35 mm de diámetro y los bastones son más densos en un anillo a la excentricidad de la papila (≈4 mm en este modelo).
+// Es una curva de forma, no una tabla de datos: la interfaz no muestra cifras de densidad.
+export const ZONA_SIN_BASTONES = 0.175;
 export function densidad(e) {
   num(e, 'excentricidad'); e = Math.abs(e);
   const conos = 0.04 + 0.96 * Math.exp(-e / 0.35);
-  const bastones = e <= ZONA_SIN_BASTONES ? 0 : (1 - Math.exp(-(e - ZONA_SIN_BASTONES) / 1.5)) * Math.exp(-Math.max(0, e - 5) / 14);
+  const x = e - ZONA_SIN_BASTONES, bastones = x <= 0 ? 0 : Math.min(1, (1 - Math.exp(-x / 1.1)) / (1 - Math.exp(-(4 - ZONA_SIN_BASTONES) / 1.1))) * Math.exp(-Math.max(0, e - 4) / 12);
   return { conos, bastones };
+}
+// Composición del mosaico para la vista microscópica (cualitativa): fracción de conos y, dentro de ellos, rojo/verde/azul.
+// Azules ≈7 % de los conos y ausentes en el centro de la fóvea (Curcio et al. 1991); rojo y verde se reparten a partes iguales
+// porque su proporción varía mucho entre personas. Vocabulario de los apuntes: conos rojo, verde y azul.
+export function mosaico(e) {
+  const d = densidad(e), wc = d.conos, wb = d.bastones * (e > 1 ? 1 : e), fraccionConos = wc / (wc + 3 * wb || 1);
+  const azul = Math.abs(e) < 0.05 ? 0 : 0.07;
+  return { fraccionConos: Math.min(1, fraccionConos), conos: { rojo: (1 - azul) / 2, verde: (1 - azul) / 2, azul } };
+}
+// Adaptación con sus dos partes (conos rápidos, bastones lentos), para dibujar la curva. Cualitativa, sin cifras en la interfaz.
+export function adaptacionDetalle(t) {
+  num(t, 't'); if (t < 0) throw new RangeError('t ≥ 0');
+  return { conos: 0.3 * (1 - Math.exp(-t / 60)), bastones: 0.7 * (1 - Math.exp(-Math.max(0, t - 300) / 600)) };
+}
+
+// ---------- enfoque e imagen ----------
+// Dónde se forma la imagen de un objeto respecto a la retina. 'sobre' si la mancha es ≤ TOLERANCIA_ENFOQUE (mm).
+export const TOLERANCIA_ENFOQUE = 0.02;
+export function enfoque(d, A = 0, diametroPupila = 4) {
+  const zFoco = zImagen(d, A), mancha = desenfoque(d, A, diametroPupila), dz = zFoco - ESQUEMA.axial;
+  return { zFoco, dz, mancha, posicion: mancha <= TOLERANCIA_ENFOQUE ? 'sobre' : dz > 0 ? 'detras' : 'delante' };
+}
+// Imagen en la retina de un objeto de altura h (mm) a distancia d (mm): altura con signo (negativa = invertida), paraxial.
+export function imagenRetina(h, d, A = 0) {
+  num(h, 'h'); num(d, 'd'); if (d <= 0) throw new RangeError('d > 0');
+  // Rayo desde la punta del objeto que pasa por el vértice de la córnea, seguido paraxialmente hasta la retina.
+  let y = 0, u = -h / d, n = 1, zPrev = 0, primera = true;
+  for (const s of superficies(A)) { if (!primera) y += u * (s.z - zPrev); primera = false; u = (n * u - y * (s.n - n) / s.R) / s.n; n = s.n; zPrev = s.z }
+  const altura = y + u * (ESQUEMA.axial - zPrev);
+  return { altura, invertida: altura * h < 0, aumento: altura / h };
 }
 
 // ---------- piezas (perfiles y posiciones en mm) ----------
