@@ -34,3 +34,48 @@
 .retina-activity-note{margin:12px 0 0;line-height:1.45}
 .retina-scene-card .credit{margin:8px 0 0;overflow-wrap:anywhere}
 @media(max-width:850px){.retina-activity{padding:10px}.retina-activity-grid{grid-template-columns:minmax(0,1fr)}.retina-scene-selector button{min-width:95px;flex:1}.retina-map-card canvas{max-width:280px}.retina-photo-actions button{flex:1}}
+
+
+/* Controles de enfoque únicos, junto al objeto y la simulación. */
+.foco-slot{padding:12px;border-bottom:1px solid var(--line);background:#121d28}
+.foco-slot .foco-controles{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px}
+.foco-controles label{min-width:0}
+.foco-controles output{float:right;font-weight:700;color:#f5ae67}
+.foco-acciones{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:3px 12px;grid-column:1/-1}
+.foco-acciones button{grid-column:1;grid-row:1;min-width:0}
+.foco-acciones label{grid-column:2;grid-row:1;color:#e5e9ec}
+.foco-acciones .small:first-of-type{grid-column:1;grid-row:2}
+.foco-acciones .small:last-of-type{grid-column:2;grid-row:2}
+#foco-pupila-slot{padding:10px 0}
+#foco-pupila-slot .foco-acciones{grid-template-columns:1fr}
+#foco-pupila-slot .foco-acciones button,#foco-pupila-slot .foco-acciones label,#foco-pupila-slot .foco-acciones .small{grid-column:auto;grid-row:auto}
+.acomodacion-detalles{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:10px;padding:12px;background:#101923;border-top:1px solid var(--line)}
+.detalle-optico{min-width:0;overflow:hidden;padding:10px;background:#0d1720;border:1px solid #293d47;border-radius:11px}
+.detalle-titulo{display:flex;flex-direction:column;gap:3px;margin-bottom:6px}
+.detalle-titulo h3{margin:0;font-size:14px;color:#e0e9ed}
+.detalle-optico canvas{display:block;width:100%;height:auto;border-radius:8px}
+.detalle-optico .legend{font-size:11px;gap:7px}.detalle-optico .small{line-height:1.4;margin-bottom:0}
+.ref-relajado{border-radius:0!important;background:transparent!important;border-top:2px dashed #fff5d5}
+.revision-punta{margin-top:16px;color:var(--muted);font-size:12px}
+.revision-punta label{display:block;margin-top:8px;line-height:1.4}
+.retina-activity-grid{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:start}
+.retina-tira{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:9px 0}
+.retina-tira .retina-muestra{padding:4px;min-width:0;background:#111b23;border:1px solid #344650;border-radius:9px;display:grid;gap:3px;text-align:center;overflow:hidden}
+.retina-muestra canvas{display:block;width:100%;height:auto;max-width:none;margin:0}
+.retina-muestra span{font-size:11px;color:#dce7e9;font-variant-numeric:tabular-nums}
+.retina-tira .retina-muestra[aria-pressed=true]{border-color:#f5ae67;background:#392e22}
+.retina-gaze,.retina-periferia{position:absolute;width:18px;height:18px;border:2px solid #f5ae67;border-radius:50%;box-shadow:0 0 0 1px #111c25;transform:translate(-50%,-50%);pointer-events:none;z-index:2}
+.retina-gaze{left:var(--mirada-x);top:var(--mirada-y)}
+.retina-periferia{left:var(--periferia-x,79%);top:var(--periferia-y,50%);border-color:#7ee5d5;border-style:dashed}
+.retina-gaze span,.retina-periferia span{position:absolute;left:50%;top:19px;transform:translateX(-50%);padding:2px 4px;border-radius:4px;background:#101923df;color:#ffe1b2;font-size:10px;white-space:nowrap;line-height:1.2}
+.retina-periferia span{color:#b4f1e7}
+.retina-photo[data-comparando=true] .retina-periferia{display:none}
+@media(max-width:850px){.retina-activity-grid{grid-template-columns:1fr}.retina-tira .retina-muestra canvas{max-width:145px;margin:auto}.acomodacion-detalles{gap:8px;padding:8px;grid-template-columns:1fr 1fr}.detalle-optico{padding:8px}.foco-slot .foco-controles{gap:10px}.foco-acciones .small{font-size:11px}}
+@media(max-width:550px){.acomodacion-detalles{grid-template-columns:1fr}.detalle-optico canvas{max-width:400px;margin:0 auto}.foco-slot{padding:10px}.retina-tira{gap:5px}}
+.foco-slot #foco-estado{margin:10px 0 0;padding:7px 10px;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+.foco-slot #foco-estado div{font-size:12px}
+#panel-acomodacion .acomodacion-detalles{grid-template-columns:1fr;padding:0;border:0;background:transparent;gap:12px;margin:12px 0}
+#panel-acomodacion .detalle-optico canvas{max-width:400px;margin:0 auto}
+#panel-acomodacion .detalle-optico #lente-detalle{max-width:330px}
+#panel-acomodacion .detalle-optico #mancha-detalle{max-width:330px}
+.retina-photo[data-mirada-abajo=true] .retina-gaze span,.retina-photo[data-mirada-abajo=true] .retina-periferia span{top:auto;bottom:19px}
