@@ -58,7 +58,7 @@ Evento: `{ origen: 'usuario' | 'api' | 'tiempo', control, anterior, estado, fisi
 | `enfoque` | `{ zFoco, dz, mancha, posicion }`, con `posicion` `'delante' \| 'sobre' \| 'detras'`. «Sobre» si la mancha es ≤ 0,02 mm |
 | `acomodacionNecesaria` | `{ A, alcanzable }` para la distancia actual |
 | `imagen` | `imagenRetina(100, d, A)` → `{ altura, invertida, aumento }`. **Pendiente de Sergio**: no se muestra hasta que decida si se comenta la imagen invertida |
-| `pupila` | `{ actual, objetivo, enMovimiento, cerrando }` |
+| `pupila` | `{ actual, objetivo, enMovimiento, cerrando, luzRelativa }`. `luzRelativa` = (Ø / Ø en interior)²: luz que entra respecto a una escena de interior, para dibujarla, sin cifras |
 | `vision` | `{ regimen: 'fotopica' \| 'mesopica' \| 'escotopica', pesoConos, pesoBastones, saturacion, agudeza }` |
 | `retina` | `{ zona, densidad: { conos, bastones }, mosaico: { fraccionConos, conos: { rojo, verde, azul } }, enFovea, sinBastones }` |
 | `adaptacion` | `{ t, conos, bastones, total, acelerada }` |

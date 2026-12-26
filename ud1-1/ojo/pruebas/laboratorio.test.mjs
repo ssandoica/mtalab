@@ -47,4 +47,7 @@ const sesion = id => { const r = RETOS.find(x => x.id === id), L = crearLaborato
   const t = s.seg.tiempos(); ok(t.cerrarse !== null && t.abrirse !== null && t.abrirse > 3 * t.cerrarse, 'tiempos medidos ' + JSON.stringify(t)); ok(s.ev('abrirse').ok && !s.ev('cerrarse').ok, 'pupila'); }
 { const s = sesion('noche'); ok(!s.ev('bastones').ok, 'noche: sin bajar la luz'); s.L.usuario('luminancia', ESCENAS_LUZ.estrellas); ok(s.ev('bastones').ok && !s.ev('conos').ok, 'noche'); }
 { const s = sesion('centro'); ok(!s.ev().ok, 'centro: periferia'); s.L.usuario('zonaRetina', 0.5); ok(!s.ev().ok && /fóvea/.test(s.ev().motivo), 'centro: fóvea con bastones'); s.L.usuario('zonaRetina', 0.1); ok(s.ev().ok, 'centro'); }
+// luzRelativa: 1 en interior, proporcional al área de la pupila.
+{ const L = crearLaboratorio({ luminancia: 100 }); ok(cerca(L.getFisica().pupila.luzRelativa, 1, 1e-12), 'luz relativa en interior');
+  L.usuario('pupilaManual', 6); for (let i = 0; i < 500; i++) L.tick(0.01); const f = L.getFisica().pupila; ok(cerca(f.luzRelativa, (f.actual / F.pupila(100)) ** 2, 1e-12) && f.luzRelativa > 3, 'luz relativa ∝ Ø²'); }
 console.log(`ojo · controlador, retina y retos: ${n} comprobaciones correctas`);

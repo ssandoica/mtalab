@@ -11,6 +11,8 @@ export const ESCENAS_LUZ = Object.freeze({ sol: 10000, interior: 100, atardecer:
 export const RANGOS = Object.freeze({ acomodacion: [0, 1, 0.01], luminancia: [1e-4, 1e4], zonaRetina: [0, 12, 0.05], pupilaManual: [2, 8, 0.1] });
 // La adaptación a la oscuridad dura decenas de minutos; en el laboratorio se acelera y se rotula como tal.
 export const ACELERACION_ADAPTACION = 60;
+// Pupila de referencia para luzRelativa: la de una escena de interior.
+export const PUPILA_REFERENCIA = F.pupila(ESCENAS_LUZ.interior);
 
 export const ESTADO_INICIAL = Object.freeze({
   experiencia: 'anatomia', vista: 'completo', seleccion: null, rayos: false,
@@ -47,7 +49,8 @@ export function calcular(e) {
     enfoque,                                                     // { zFoco, dz, mancha, posicion: 'delante'|'sobre'|'detras' }
     acomodacionNecesaria: F.acomodacionPara(d),                  // { A, alcanzable }
     imagen: d === Infinity ? null : F.imagenRetina(100, d, A),   // objeto de referencia de 100 mm (uso pendiente de Sergio)
-    pupila: { actual: D, objetivo, enMovimiento: Math.abs(D - objetivo) > 0.02, cerrando: objetivo < D },
+    // luzRelativa: luz que entra por la pupila respecto a la de una escena de interior (área de la abertura, Ø² relativo).
+    pupila: { actual: D, objetivo, enMovimiento: Math.abs(D - objetivo) > 0.02, cerrando: objetivo < D, luzRelativa: (D / PUPILA_REFERENCIA) ** 2 },
     vision: F.vision(e.luminancia),
     retina: { zona: e.zonaRetina, densidad: F.densidad(e.zonaRetina), mosaico: F.mosaico(e.zonaRetina), enFovea: e.zonaRetina <= F.FOVEA.diametro / 2, sinBastones: e.zonaRetina <= F.ZONA_SIN_BASTONES },
     adaptacion: { t: e.tiempoOscuridad, ...F.adaptacionDetalle(e.tiempoOscuridad), total: F.adaptacion(e.tiempoOscuridad), acelerada: ACELERACION_ADAPTACION },
