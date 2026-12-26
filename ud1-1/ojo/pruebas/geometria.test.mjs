@@ -21,9 +21,10 @@ for(const a of [0,.5,1]){
 }
 for(const d of [250,1000,Infinity])for(const a of [0,.1,.25,.5,.75,1,acomodacionPara(d).A])for(const D of [2,4,8]){
  const f=focoVisual(d,a,D);ok(f.z===zImagen(d,a));ok(f.mancha===desenfoque(d,a,D));ok(f.radioDibujo===f.mancha*AMPLIACION_MANCHA/2);
- ok(f.tipo==='retina'?f.mancha<.06:f.tipo==='detras'?f.z>ESQUEMA.axial:f.z<ESQUEMA.axial);
+ ok(f.tipo==='retina'?Math.abs(f.z-ESQUEMA.axial)<.05:f.tipo==='detras'?f.z-ESQUEMA.axial>=.05:ESQUEMA.axial-f.z>=.05);
 }
 ok(focoVisual(250,0,4).tipo==='detras');ok(focoVisual(250,acomodacionPara(250).A,4).tipo==='retina');ok(focoVisual(250,1,4).tipo==='delante');
 ok(focoVisual(250,0,8).radioDibujo>focoVisual(250,0,2).radioDibujo);
+ok(focoVisual(1000,0,2).tipo==='detras'&&focoVisual(1000,0,8).tipo==='detras');
 ok(anguloDespiece(1.8)===0);ok(anguloDespiece(.8)>anguloDespiece(1.2));ok(anguloDespiece(.5)<=Math.PI*58/180);
 console.log('ojo · mallas, cortes, vasos y despiece:',n,'comprobaciones correctas');
