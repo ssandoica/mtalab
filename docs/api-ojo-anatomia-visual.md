@@ -58,3 +58,8 @@ Tras aceptar la apariencia: controlador de laboratorio (API y eventos), pupila d
 - Instrumentación de maqueta: `window.__ojoMaqueta.getState()`, `getScreenPositions()` (centros en coordenadas clientX/clientY) y `getRenderCount()` para probar arrastre, tacto y reposo. También disponibles los dos últimos métodos en la API de la vista.
 - Pruebas actualizadas: física 2642; visual/geometría 2577. Materiales y textura de reflejos instanciados en Node con canvas. Pendiente comprobar la apariencia y el rendimiento WebGL real en Chromium, especialmente el cristalino y el encuadre móvil.
 - La posición del foco se clasifica por su distancia axial a la retina (±0,05 mm), independientemente de la pupila. La pupila modifica el diámetro de la mancha, no el punto focal.
+
+## Revisión v3
+- Incorporada la corrección de Claude c4e3615: retina hasta 123° (junto al ciliar) y contrato actualizado. No se altera el trazado óptico.
+- Cristalino en sección: tapa y contorno en una única pieza continua, sin el segmento artificial que cerraba cada semiperfil sobre el eje.
+- Tests: física 2642; visual/geometría 2527 (una tapa en vez de dos por cristalino, y comprobaciones nuevas del contorno sin costura). Pendiente comprobación visual en Chromium tras eliminar la costura.
