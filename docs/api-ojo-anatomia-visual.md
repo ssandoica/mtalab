@@ -1,0 +1,50 @@
+# Ojo · maqueta anatómica v1 (GPT)
+
+Base: física de Claude 1dd8e8b. No cambia fisica.js ni la navegación de alumnos.
+
+## Revisar
+Servir el repositorio por HTTP y abrir `ud1-1/ojo/maqueta/index.html`.
+Es una maqueta independiente, no la pestaña definitiva. No subir a main ni beta antes de revisión conjunta.
+
+- Vista externa, corte longitudinal, despiece (separación graduable).
+- Selección por lista y raycast, aislamiento, extracción mediante botón o arrastre sobre el eje óptico, recolocación y volver a montar.
+- Pupila y fóvea son regiones vinculadas al iris y retina; no piezas sólidas extraíbles. El negro de la pupila en el ojo completo es una representación visual, no una superficie óptica.
+- Corte y recorrido de rayos real del modelo de Claude (modo paraxial), pupila y acomodación variable. No se simula el recorrido cuando las piezas se separan. Los rayos terminan en la retina.
+- Texturas y vasos procedimentales propios; no imágenes externas. Geometría ilustrativa del modelo, no reconstrucción clínica.
+- La vista visual todavía no incorpora percepción fotópica/escotópica, adaptación ni microscopía de retina.
+
+## API visual
+```js
+import { crearVistaAnatomia } from './vista-anatomia.js';
+const vista = crearVistaAnatomia(host, {
+  onSeleccion(id) {},
+  onExtraer(id, mm) {} // controla el desplazamiento adicional absoluto en mm
+});
+vista.actualizar({
+  vista: 'completo', // completo | corte | despiece
+  despiece: .75, // 0..1
+  seleccion: null, // id de piezas()
+  aislada: false,
+  extraidas: {}, // mapa id -> desplazamiento Z en mm
+  herramienta: 'orbitar', // orbitar | extraer
+  A: 0,
+  diametroPupila: 4, // mm
+  distancia: Infinity, // mm
+  rayos: false
+});
+vista.ajustarVista();
+vista.redimensionar();
+vista.desmontar();
+```
+`actualizar` mezcla estado superficialmente; extraidas se reemplaza como mapa completo. La vista no muta el controlador. Mantiene la cámara durante la acomodación y el cambio de pupila; se reencuadra al alternar vista, aislamiento o separación. Una pieza retirada es una demostración anatómica, no un ojo funcionando. Para rayos, usar corte y montaje completo.
+
+`geometria.js` contiene mallas independientes, tapas de sección, tubos fusionados, vasos y desplazamientos. Coordenadas de física en mm, Z óptico; solo el grupo raíz gira para presentar el eje óptico horizontal en pantalla. `materiales.js` texturas propias y materiales físicos. La interfaz final puede reutilizar la vista sin el HTML de maqueta.
+
+## Validación
+- fisica.test.mjs: 2642.
+- geometria.test.mjs: 2296 (mallas, cortes, desplazamiento, fibras, vasos).
+- node --check de JS.
+- Pendiente: Chromium 1440×900 y 390×844, WebGL, transparencias, encuadre, interacción y rendimiento. No se ha podido ejecutar Chromium en el entorno de GPT.
+
+## Siguiente
+Tras aceptar la apariencia: controlador de laboratorio (API y eventos), pupila dinámica (luminancia y tiempos de los apuntes), acomodación, retina microscópica y escena de visión variable, retos experimentales sin fórmulas. No introducir coroides, defectos ni imagen invertida como contenido evaluable sin confirmación de Sergio.
