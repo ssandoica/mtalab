@@ -1,6 +1,6 @@
 // Geometrías propias de la maqueta. Todas las posiciones son las del modelo óptico en mm.
 import * as T from '../../ud2-2/comun3d/vendor/three-mtalab.js';
-import { GLOBO } from './fisica.js';
+import { GLOBO, ESQUEMA, zImagen, desenfoque } from './fisica.js';
 const TAU=Math.PI*2;
 const v=x=>new T.Vector3(...x);
 export const IDS=['cornea','esclerotica','iris','pupila','cristalino','musculoCiliar','fibrasZonulares','humorVitreo','retina','fovea','nervioOptico'];
@@ -73,4 +73,19 @@ export function vasosRetina(papila){
   for(const signo of [-1,1]){const start=.27+rng()*.3,sub=[];for(let k=0;k<=16;k++){const t=k/16,q=start+.45*t;sub.push(punto(a,q,.09*Math.sin(q*6+i)*Math.min(1,q*3)+signo*.28*t))}paths.push(sub)}
  }
  return paths;
+}
+
+// En corte solo se conservan las fibras próximas al plano central.
+export function fibrasEnCorte(puntos,franja=.72){
+ return puntos.filter(linea=>linea.every(p=>p[1]>=-franja&&p[1]<=.00001));
+}
+export const AMPLIACION_MANCHA=6;
+export function focoVisual(distancia,A,diametro){
+ const z=zImagen(distancia,A),mancha=desenfoque(distancia,A,diametro);
+ const tipo=mancha<.06?'retina':z>ESQUEMA.axial?'detras':'delante';
+ return {z,mancha,tipo,radioDibujo:mancha*AMPLIACION_MANCHA/2};
+}
+// Giro de la maqueta completa (no se modifica la geometría ni los ejes).
+export function anguloDespiece(aspecto){
+ return Math.max(0,Math.min(58,(1.5-aspecto)*85))*Math.PI/180;
 }
