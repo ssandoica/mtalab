@@ -19,18 +19,30 @@ export function pintarOrganico(cv,base,variacion=12,seed=91){
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const k=(y*w+x)*4,onda=Math.sin(x*.085+y*.067)*.23+Math.sin(y*.031-x*.037)*.17+(random()-.5)*.8;for(let c=0;c<3;c++)im.data[k+c]=base[c]+variacion*onda;im.data[k+3]=255}g.putImageData(im,0,0);
 }
 function textura(draw,n=512){const c=document.createElement('canvas');c.width=c.height=n;draw(c);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t}
+// Estudio de luz virtual: reflejos de dos paneles difusos sobre el vidrio.
+function entornoVidrio(){
+ const w=256,h=128,c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');
+ const fondo=g.createLinearGradient(0,0,0,h);fondo.addColorStop(0,'#677c91');fondo.addColorStop(.55,'#263543');fondo.addColorStop(1,'#0e1720');g.fillStyle=fondo;g.fillRect(0,0,w,h);
+ for(const [x,y,a,b,color] of [[48,34,40,22,'#fff5dc'],[174,29,25,36,'#c7e9ff']]){
+  g.fillStyle=color;g.fillRect(x,y,a,b);
+ }
+ const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;
+ // EquirectangularReflectionMapping (303) en el subset Three de MTA LAB.
+ t.mapping=303;return t;
+}
 export function crearMateriales(){
  const iris=textura(pintarIris,768),esclera=textura(c=>pintarOrganico(c,[231,222,210],17)),retina=textura(c=>pintarOrganico(c,[173,70,42],23)),ciliar=textura(c=>pintarOrganico(c,[145,62,47],35));
+ const reflejos=entornoVidrio();
  const fis=(o)=>new T.MeshPhysicalMaterial({side:T.DoubleSide,...o}),std=(o)=>new T.MeshStandardMaterial({side:T.DoubleSide,...o});
  const mats={
   esclerotica:fis({map:esclera,color:0xfff8ef,roughness:.43,metalness:0,clearcoat:.32,clearcoatRoughness:.29}),
   cornea:fis({color:0xe9f9ff,roughness:.075,clearcoat:1,clearcoatRoughness:.025,transmission:.72,ior:1.377,thickness:.45,transparent:true,opacity:.48,depthWrite:false}),
   iris:std({map:iris,roughness:.63,metalness:0,color:0xffffff}),
   pupila:new T.MeshBasicMaterial({color:0x070b0b,side:T.DoubleSide,transparent:true,opacity:1,depthWrite:false}),
-  cristalino:fis({color:0xfff0d7,roughness:.09,clearcoat:.8,clearcoatRoughness:.05,transmission:.74,ior:1.42,thickness:.6,transparent:true,opacity:.52,depthWrite:false}),
+  cristalino:fis({color:0xffe6c6,roughness:.055,clearcoat:1,clearcoatRoughness:.035,transmission:.94,ior:1.42,thickness:1.4,attenuationColor:0xffd5a5,attenuationDistance:16,transparent:true,opacity:.74,depthWrite:false,envMap:reflejos,envMapIntensity:1.15,forceSinglePass:true}),
   musculoCiliar:std({map:ciliar,roughness:.58,metalness:0}),
   fibrasZonulares:std({color:0xffe6bc,roughness:.54,transparent:true,opacity:.9}),
-  humorVitreo:fis({color:0xe5f5ff,roughness:.17,transmission:.8,ior:1.336,thickness:.6,transparent:true,opacity:.10,depthWrite:false}),
+  humorVitreo:std({color:0x9bd3e6,roughness:.3,transparent:true,opacity:.12,depthWrite:false,forceSinglePass:true}),
   retina:fis({map:retina,roughness:.52,clearcoat:.24,clearcoatRoughness:.38}),
   fovea:std({color:0x803326,roughness:.67}),
   nervioOptico:fis({color:0xf0c6a9,roughness:.62,clearcoat:.12}),
@@ -38,6 +50,6 @@ export function crearMateriales(){
   vasoRetina:std({color:0x8e3030,roughness:.62}),
   papila:std({color:0xf4a46e,roughness:.6})
  };
- const corte={esclerotica:std({color:0xd9c7b1,roughness:.7}),retina:std({color:0xdf8054,roughness:.68}),iris:std({color:0x674430,roughness:.7}),musculoCiliar:std({color:0xb86a4b,roughness:.68}),cornea:fis({color:0xdff4fd,transparent:true,opacity:.32,roughness:.17,depthWrite:false}),cristalino:fis({color:0xffe6ba,transparent:true,opacity:.35,roughness:.19,depthWrite:false}),humorVitreo:std({color:0xc2ecf6,transparent:true,opacity:.055,depthWrite:false})};
- return {mats,corte,desmontar(){for(const m of [...Object.values(mats),...Object.values(corte)])m.dispose();for(const t of [iris,esclera,retina,ciliar])t.dispose()}};
+ const corte={esclerotica:std({color:0xd9c7b1,roughness:.7}),retina:std({color:0xdf8054,roughness:.68}),iris:std({color:0x674430,roughness:.7}),musculoCiliar:std({color:0xb86a4b,roughness:.68}),cornea:fis({color:0xdff4fd,transparent:true,opacity:.32,roughness:.17,depthWrite:false}),cristalino:new T.MeshBasicMaterial({color:0xc49b63,side:T.DoubleSide,transparent:true,opacity:.53,depthWrite:false,forceSinglePass:true}),humorVitreo:new T.MeshBasicMaterial({color:0xa5d5e4,side:T.DoubleSide,transparent:true,opacity:.026,depthWrite:false,forceSinglePass:true})};
+ return {mats,corte,desmontar(){for(const m of [...Object.values(mats),...Object.values(corte)])m.dispose();for(const t of [iris,esclera,retina,ciliar,reflejos])t.dispose()}};
 }
