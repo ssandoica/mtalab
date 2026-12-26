@@ -1,5 +1,5 @@
 import * as T from '../../ud2-2/comun3d/vendor/three-mtalab.js';
-import {piezas,trazar,ESQUEMA} from './fisica.js';
+import {piezas,trazar,ESQUEMA,GLOBO} from './fisica.js';
 import {IDS,PADRE,desplazamiento,geometriaRevolucion,tapasCorte,contornoSeccion,tubos,vasosEsclera,vasosRetina,fibrasEnCorte,focoVisual,anguloDespiece,AMPLIACION_MANCHA} from './geometria.js';
 import {crearMateriales} from './materiales.js';
 const dinamicas=new Set(['iris','pupila','cristalino','musculoCiliar','fibrasZonulares','humorVitreo']);
@@ -20,6 +20,7 @@ export function crearVistaAnatomia(host,{onSeleccion=()=>{},onExtraer=()=>{}}={}
  const modelo=new T.Group();modelo.quaternion.setFromRotationMatrix(new T.Matrix4().set(0,0,1,0,1,0,0,0,0,1,0,0,0,0,0,1));const orientacionBase=modelo.quaternion.clone();escena.add(modelo);
  const grupos={};for(const id of IDS){const g=new T.Group();modelo.add(g);grupos[id]=g}
  const rayos=new T.Group();modelo.add(rayos);
+ const zonaMarca=new T.Mesh(new T.RingGeometry(.19,.28,48),new T.MeshBasicMaterial({color:0xffe6aa,side:T.DoubleSide,depthTest:false,transparent:true,opacity:.95}));zonaMarca.renderOrder=14;zonaMarca.visible=false;modelo.add(zonaMarca);
  const {mats,corte,desmontar:limpiarMats}=crearMateriales();
  const selectionMat=new T.MeshBasicMaterial({color:0x5bfcf4,side:T.DoubleSide,transparent:true,opacity:.85,depthWrite:false});
  const rayMat=new T.LineBasicMaterial({color:0x6af4fa,transparent:true,opacity:.92,depthTest:false});
@@ -27,7 +28,8 @@ export function crearVistaAnatomia(host,{onSeleccion=()=>{},onExtraer=()=>{}}={}
  const extrapoladoMat=new T.LineDashedMaterial({color:0x9be6ef,dashSize:.28,gapSize:.18,transparent:true,opacity:.83,depthTest:false});
  const focoMat=new T.MeshBasicMaterial({color:0xffcb82,depthTest:false});
  const manchaMat=new T.LineBasicMaterial({color:0xffcb82,depthTest:false,transparent:true,opacity:.94});
- const rayFinalMat=new T.MeshBasicMaterial({color:0x6af4fa,depthTest:false});
+ const rayFinalMat=new T.MeshBasicMaterial({color:0x6af4fa,depthTest:false,transparent:true});
+ const rayBloqueadoMat=new T.LineBasicMaterial({color:0x90c8ce,transparent:true,opacity:.38,depthTest:false});
  const clear=g=>{for(const o of [...g.children]){o.traverse(m=>m.geometry?.dispose());g.remove(o)}};
  function mesh(g,geo,mat,id,orden=0){const m=new T.Mesh(geo,mat);m.userData.id=id;m.renderOrder=orden;g.add(m);return m}
  function disco(g,p,mat,id,cut=false,offset=.025){const normal=vector(p.normal),m=mesh(g,new T.CircleGeometry(p.radio,80,cut?Math.PI:0,cut?Math.PI:Math.PI*2),mat,id,4);m.position.copy(vector(p.posicion||p.centro).addScaledVector(normal,offset));m.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),normal);return m}
@@ -59,10 +61,13 @@ export function crearVistaAnatomia(host,{onSeleccion=()=>{},onExtraer=()=>{}}={}
  function actualizarRayos(){
   clear(rayos);leyenda.hidden=true;if(!estado.rayos||estado.aislada||estado.vista!=='corte'||Object.values(estado.extraidas).some(x=>Math.abs(x)>.01))return;
   const f=focoVisual(estado.distancia,estado.A,estado.diametroPupila);
+  if(estado.enfoqueFisica)f.tipo=estado.enfoqueFisica.posicion==='sobre'?'retina':estado.enfoqueFisica.posicion;
+  // Escala de visibilidad ilustrativa del flujo de abertura (no mide la luminancia incidente).
+  const luz=estado.luzRelativa;rayMat.opacity=Number.isFinite(luz)?Math.max(.22,Math.min(.95,.50+.35*Math.log1p(luz))):.92;rayFinalMat.transparent=Number.isFinite(luz);rayFinalMat.opacity=Number.isFinite(luz)?rayMat.opacity:1;
   const d=estado.distancia,alturas=[-3.8,-2.5,-1.25,0,1.25,2.5,3.8],entrada=-10;
   for(const h of alturas){
     const tr=trazar({z:entrada,y:Number.isFinite(d)?h*(1+entrada/d):h,dz:1,dy:Number.isFinite(d)?h/d:0},estado.A,estado.diametroPupila);
-    const line=new T.Line(new T.BufferGeometry().setFromPoints(tr.puntos.map(([z,y])=>new T.Vector3(y,.025,z))),rayMat);line.renderOrder=10;rayos.add(line);
+    const line=new T.Line(new T.BufferGeometry().setFromPoints(tr.puntos.map(([z,y])=>new T.Vector3(y,.025,z))),Number.isFinite(luz)&&!tr.retina?rayBloqueadoMat:rayMat);line.renderOrder=10;rayos.add(line);
     if(tr.retina){const [z,y]=tr.retina;
       if(f.tipo==='detras'&&f.z>z&&Math.abs(z-tr.puntos.at(-2)[0])>1e-8){
        const [zp,yp]=tr.puntos.at(-2),yf=y+(f.z-z)*(y-yp)/(z-zp);
@@ -86,7 +91,7 @@ export function crearVistaAnatomia(host,{onSeleccion=()=>{},onExtraer=()=>{}}={}
   if(estado.vista==='despiece'&&!estado.aislada)modelo.quaternion.premultiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),anguloDespiece(cam.aspect)));
  }
  function ajustarVista(){
-  orientacion();modelo.updateMatrixWorld(true);const box=new T.Box3();
+  orientacion();if(estado.retinaAmpliada){enfocarRetina();return;}modelo.updateMatrixWorld(true);const box=new T.Box3();
   for(const id of IDS)if(grupos[id].visible&&grupos[id].children.length)box.expandByObject(grupos[id]);
   if(rayos.children.length)box.expandByObject(rayos);
   if(box.isEmpty())return;
@@ -99,13 +104,16 @@ export function crearVistaAnatomia(host,{onSeleccion=()=>{},onExtraer=()=>{}}={}
  function actualizar(cambio={}){
   estado={...estado,...cambio,extraidas:cambio.extraidas??estado.extraidas};
   const cut=estado.vista==='corte',rebuild=!anterior||cut!==(anterior.vista==='corte'),dif=!anterior||estado.A!==anterior.A||estado.diametroPupila!==anterior.diametroPupila;
-  if(rebuild||dif){partes=piezas(estado.A,estado.diametroPupila);for(const id of IDS)if(rebuild||(dinamicas.has(id)&&(estado.A!==anterior.A||id==='iris'||id==='pupila')))construir(id,cut)}
+  if(rebuild||dif){partes=estado.piezasFisica||piezas(estado.A,estado.diametroPupila);for(const id of IDS)if(rebuild||(dinamicas.has(id)&&(estado.A!==anterior.A||id==='iris'||id==='pupila')))construir(id,cut)}
   const sel=PADRE[estado.seleccion]||estado.seleccion;
   for(const id of IDS){const g=grupos[id];g.position.z=desplazamiento(id,estado);g.visible=(!estado.aislada||id===sel||PADRE[id]===sel)&&(id!=='pupila'||estado.seleccion==='pupila'||(estado.vista==='completo'&&!estado.aislada&&!Object.values(estado.extraidas).some(x=>Math.abs(x)>.01)));if(id==='pupila')for(const m of g.children){if(m.userData.borde)m.visible=estado.seleccion==='pupila';if(m.userData.aspecto)m.visible=estado.vista==='completo'&&!estado.aislada&&!Object.values(estado.extraidas).some(x=>Math.abs(x)>.01)}}
   // Resalte discreto, sin sustituir el material anatómico.
   for(const id of IDS){const m=mats[id];if(m?.emissive){const resaltar=id===estado.seleccion&&!['cornea','cristalino','humorVitreo'].includes(id);m.emissive.setHex(resaltar?0x176c69:0);m.emissiveIntensity=resaltar?.22:0}}
-  if(!anterior||dif||anterior.rayos!==estado.rayos||anterior.vista!==estado.vista||anterior.aislada!==estado.aislada||anterior.distancia!==estado.distancia||anterior.extraidas!==estado.extraidas)actualizarRayos();
-  if(!anterior||anterior.vista!==estado.vista||anterior.aislada!==estado.aislada||(estado.aislada&&estado.seleccion!==anterior.seleccion)||anterior.despiece!==estado.despiece||anterior.rayos!==estado.rayos)ajustarVista();
+  const zona=estado.zonaRetina;
+  zonaMarca.visible=Number.isFinite(zona)&&grupos.retina.visible;
+  if(zonaMarca.visible){const a=zona/GLOBO.retinaR,dir=new T.Vector3(Math.sin(a),0,Math.cos(a));zonaMarca.position.copy(dir).multiplyScalar(GLOBO.retinaR-.08);zonaMarca.position.z+=GLOBO.centro+grupos.retina.position.z;zonaMarca.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),dir);}
+  if(!anterior||dif||anterior.luzRelativa!==estado.luzRelativa||anterior.rayos!==estado.rayos||anterior.vista!==estado.vista||anterior.aislada!==estado.aislada||anterior.distancia!==estado.distancia||anterior.extraidas!==estado.extraidas)actualizarRayos();
+  if(!anterior||anterior.vista!==estado.vista||anterior.aislada!==estado.aislada||(estado.aislada&&estado.seleccion!==anterior.seleccion)||anterior.despiece!==estado.despiece||anterior.retinaAmpliada!==estado.retinaAmpliada||anterior.rayos!==estado.rayos)ajustarVista();
   anterior={...estado};solicitarRender();
  }
  const resize=()=>{const r=host.getBoundingClientRect();if(!r.width||!r.height)return;cam.aspect=r.width/r.height;cam.updateProjectionMatrix();renderer.setSize(r.width,r.height,false);ajustarVista()};
@@ -137,5 +145,12 @@ export function crearVistaAnatomia(host,{onSeleccion=()=>{},onExtraer=()=>{}}={}
   }
   return posiciones;
  }
- return {actualizar,ajustarVista,redimensionar:resize,getScreenPositions,getRenderCount:()=>renderizados,desmontar(){activo=false;cancelAnimationFrame(frame);obs.disconnect();controls.dispose();for(const g of Object.values(grupos))clear(g);clear(rayos);limpiarMats();for(const m of [selectionMat,rayMat,rayFinalMat,lenteBorde,extrapoladoMat,focoMat,manchaMat])m.dispose();renderer.dispose();leyenda.remove();canvas.remove()}};
+ function enfocarRetina(){
+  modelo.updateMatrixWorld(true);const centro=modelo.localToWorld(new T.Vector3(0,0,GLOBO.centro+5));const origen=modelo.localToWorld(new T.Vector3(0,0,-32));controls.target.copy(centro);cam.position.copy(origen);cam.up.set(0,1,0);controls.update();solicitarRender();
+ }
+ function enfocarCiliar(){
+  modelo.updateMatrixWorld(true);const box=new T.Box3();for(const id of ['cristalino','musculoCiliar','fibrasZonulares'])box.expandByObject(grupos[id]);const c=box.getCenter(new T.Vector3()),s=box.getSize(new T.Vector3());const d=Math.max(s.y,s.x/Math.max(.45,cam.aspect),s.z*.64)*.85/Math.tan(cam.fov*Math.PI/360)+3;controls.target.copy(c);cam.position.copy(c).addScaledVector(vector([.02,.08,1]).normalize(),d);controls.update();solicitarRender();
+ }
+ return {actualizar,ajustarVista,enfocarRetina,enfocarCiliar,redimensionar:resize,getScreenPositions,getRenderCount:()=>renderizados,desmontar(){activo=false;cancelAnimationFrame(frame);obs.disconnect();controls.dispose();for(const g of Object.values(grupos))clear(g);clear(rayos);limpiarMats();zonaMarca.geometry.dispose();zonaMarca.material.dispose();for(const m of [selectionMat,rayMat,rayFinalMat,rayBloqueadoMat,lenteBorde,extrapoladoMat,focoMat,manchaMat])m.dispose();renderer.dispose();leyenda.remove();canvas.remove()}};
 }
+
