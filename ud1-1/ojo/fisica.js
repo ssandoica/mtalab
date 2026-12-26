@@ -87,6 +87,50 @@ export function trazar(rayo, A = 0, diametroPupila = 4, { modo = 'paraxial' } = 
   const r = [p[0] + t * d[0], p[1] + t * d[1]]; puntos.push(r); return { puntos, estado: 'retina', retina: r };
 }
 
+// ---------- haz de rayos desde un objeto (para dibujar la acomodación) ----------
+// Objeto: una flecha con la base en el eje a distancia d (mm; Infinity = lejos) y la punta vista a `angulo` grados
+// sobre el eje (tamaño angular fijo, para que el haz oblicuo se vea a cualquier distancia; es una elección didáctica).
+// Para cada punto (base 'eje' y 'punta') se lanzan rayos hacia toda la córnea; los que pasan la pupila llegan a la
+// retina (n rayos repartidos, incluidos los dos marginales) y se devuelven además algunos que para el iris.
+// Marcha paraxial (sin aberraciones), coherente con enfoque(). Distancias reales: comprimirlas al dibujar es cosa de la vista.
+export const HAZ = Object.freeze({ angulo: 5, rayos: 7, muestras: 241, alcance: 5.5 });
+export function haz(d = Infinity, A = 0, diametroPupila = 4, { n = HAZ.rayos, angulo = HAZ.angulo } = {}) {
+  if (d !== Infinity) { num(d, 'd'); if (d <= 0) throw new RangeError('d > 0') }
+  num(angulo, 'angulo'); const tg = Math.tan(angulo * Math.PI / 180);
+  const uno = (id, alto) => {
+    const origen = d === Infinity ? null : [-d, d * alto];
+    const sup = superficies(A), ip = pupila3D(A, diametroPupila);
+    // Marcha paraxial pura (y, u) entre planos de vértice: así el haz coincide con zImagen y desenfoque. Cada punto se
+    // dibuja sobre la superficie real (sagita en esa altura) y el último tramo corta la retina anatómica de GLOBO.
+    const lanza = yc => {
+      let y = yc, u = origen ? (yc - origen[1]) / d : -alto, n = 1, zPrev = 0;
+      const puntos = [origen ? origen.slice() : [-30, yc + 30 * alto]];
+      for (let i = 0; i < sup.length; i++) {
+        const s = sup[i]; if (i) y += u * (s.z - zPrev);
+        if (i === 2) { const yi = y - u * (s.z - ip.z); if (Math.abs(yi) > ip.radio) { puntos.push([ip.z, yi]); return { puntos, estado: 'iris', retina: null } } }
+        if (Math.abs(y) > (i < 2 ? LIMBO_R : radioCristalino(A))) return { puntos, estado: 'fuera', retina: null };
+        const zc = s.z + s.R; puntos.push([zEsfera(zc, Math.abs(s.R), Math.abs(y), s.R > 0), y]);
+        u = (n * u - y * (s.n - n) / s.R) / s.n; n = s.n; zPrev = s.z;
+      }
+      const m = Math.hypot(1, u), t = cortaEsfera([zPrev, y], [1 / m, u / m], GLOBO.centro, GLOBO.retinaR, 1);
+      if (t === null) return { puntos, estado: 'fuera', retina: null };
+      const r = [zPrev + t / m, y + t * u / m]; puntos.push(r); return { puntos, estado: 'retina', retina: r };
+    };
+    const todos = []; for (let i = 0; i < HAZ.muestras; i++) { const yc = -HAZ.alcance + 2 * HAZ.alcance * i / (HAZ.muestras - 1); todos.push({ yc, ...lanza(yc) }) }
+    const pasan = todos.filter(r => r.estado === 'retina'), iris = todos.filter(r => r.estado === 'iris');
+    const elige = (lista, k) => lista.length <= k ? lista : Array.from({ length: k }, (_, i) => lista[Math.round(i * (lista.length - 1) / (k - 1))]);
+    const rayos = elige(pasan, n).map(r => ({ puntos: r.puntos, retina: r.retina }));
+    const arriba = iris.filter(r => r.yc > (pasan[0]?.yc ?? 0)), abajo = iris.filter(r => r.yc < (pasan[0]?.yc ?? 0));
+    const bloqueados = [...elige(abajo.slice(-12), 2), ...elige(arriba.slice(0, 12), 2)].map(r => ({ puntos: r.puntos }));
+    const ys = rayos.map(r => r.retina[1]), zs = rayos.map(r => r.retina[0]);
+    const centroRetina = ys.length ? [zs.reduce((a, b) => a + b) / zs.length, ys.reduce((a, b) => a + b) / ys.length] : null;
+    const mancha = ys.length ? Math.max(...ys) - Math.min(...ys) : null;
+    return { id, origen, direccion: origen ? null : [1, -alto], rayos, bloqueados, centroRetina, mancha };
+  };
+  const eje = uno('eje', 0), punta = uno('punta', tg);
+  return { d, angulo, haces: [eje, punta], invertida: !!punta.centroRetina && punta.centroRetina[1] < 0 };
+}
+
 // ---------- enfoque (paraxial) ----------
 // Posición z (mm) de la imagen de un punto del eje a distancia d delante de la córnea (Infinity = lejos).
 export function zImagen(d, A = 0) {

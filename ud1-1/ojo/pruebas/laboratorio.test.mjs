@@ -56,4 +56,15 @@ const sesion = id => { const r = RETOS.find(x => x.id === id), L = crearLaborato
   ok(F.mapaActividad(ESCENAS_LUZ.estrellas).resumen.centroApagado && !F.mapaActividad(ESCENAS_LUZ.sol).resumen.centroApagado, 'centro apagado de noche');
   for (const L of [1e4, 1, 0.0005]) { const v = F.vision(L), m = F.mapaActividad(L); for (const x of m.muestras.filter((_, j) => j % 20 === 0)) { const d = F.densidad(x.e); ok(cerca(x.conos, d.conos * v.pesoConos, 1e-12) && cerca(x.bastones, d.bastones * v.pesoBastones, 1e-12), 'actividad = densidad × peso') } }
   const Lb = crearLaboratorio({ luminancia: ESCENAS_LUZ.luna }); ok(Lb.getFisica().retina.mapaActividad.resumen.zonaActiva === 'periferia', 'mapa en la física del laboratorio'); }
+// Haz de rayos desde el objeto (acomodación): rayos reales desde la base y la punta; la mancha del haz sigue a desenfoque().
+for (const d of DISTANCIAS) for (const A of [0, 0.5, 1]) for (const D of [2, 4, 7]) {
+  const h = F.haz(d, A, D), [eje, punta] = h.haces;
+  ok(eje.id === 'eje' && punta.id === 'punta' && h.invertida, 'haz: base y punta, imagen invertida');
+  for (const b of h.haces) { ok(b.rayos.length === F.HAZ.rayos && b.bloqueados.length > 0, 'haz: rayos que pasan y que para el iris ' + d + ' ' + A + ' ' + D);
+    ok(b.rayos.every(r => cerca(r.retina[0], r.puntos.at(-1)[0]) && r.puntos.length === 6), 'haz: objeto, 4 superficies y retina');
+    if (d !== Infinity) ok(b.rayos.every(r => cerca(r.puntos[0][0], -d)), 'haz: los rayos salen del objeto') }
+  ok(cerca(eje.centroRetina[1], 0, 1e-9), 'haz: la base se proyecta en el eje');
+  const m = F.desenfoque(d, A, D); ok(Math.abs(eje.mancha - m) < 0.03 + 0.05 * m, 'haz: mancha coherente con desenfoque ' + d + ' ' + A + ' ' + D + ': ' + eje.mancha + ' / ' + m) }
+{ const Ac = F.acomodacionPara(250).A; ok(F.haz(250, Ac).haces[0].mancha < F.TOLERANCIA_ENFOQUE && F.haz(250, 0).haces[0].mancha > 0.25, 'haz: acomodar junta los rayos en la retina') }
+{ const L = crearLaboratorio(); L.usuario('distancia', 500); ok(L.getFisica().haz.d === 500 && L.getFisica().haz.haces.length === 2, 'haz en la física del laboratorio') }
 console.log(`ojo · controlador, retina y retos: ${n} comprobaciones correctas`);

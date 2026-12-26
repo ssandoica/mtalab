@@ -47,6 +47,7 @@ export function calcular(e) {
   return {
     piezas, superficies: F.superficies(A), puntoProximo: F.PUNTO_PROXIMO,
     enfoque,                                                     // { zFoco, dz, mancha, posicion: 'delante'|'sobre'|'detras' }
+    haz: F.haz(d, A, D),                                         // rayos desde la base y la punta del objeto (ver fisica.haz)
     acomodacionNecesaria: F.acomodacionPara(d),                  // { A, alcanzable }
     imagen: d === Infinity ? null : F.imagenRetina(100, d, A),   // objeto de referencia de 100 mm (uso pendiente de Sergio)
     // luzRelativa: luz que entra por la pupila respecto a la de una escena de interior (área de la abertura, Ø² relativo).
