@@ -247,6 +247,6 @@ export function piezas(A = 0, diametroPupila = 4) {
     nervioOptico: P('nervioOptico', 'Nervio óptico', 'tubo', { puntos: ejeNervio, radio: NERVIO.radio, papila }),
   };
 }
-export const RETINA = Object.freeze({ phiMax: 110 });                                  // hasta ≈ z 9 mm; por confirmar
+export const RETINA = Object.freeze({ phiMax: 123 });                                  // hasta z ≈ 7 mm, junto al ciliar (ora serrata); visual
 export const FOVEA = Object.freeze({ diametro: 1.5 });                                // Webvision: 1,2–1,5 mm
 export const NERVIO = Object.freeze({ distanciaFovea: 4, papila: 1.8, radio: 1.6, largo: 8 }); // papila a 3-4 mm nasal (Wikipedia); radio y largo visuales
