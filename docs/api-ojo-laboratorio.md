@@ -60,7 +60,7 @@ Evento: `{ origen: 'usuario' | 'api' | 'tiempo', control, anterior, estado, fisi
 | `imagen` | `imagenRetina(100, d, A)` → `{ altura, invertida, aumento }`. **Pendiente de Sergio**: no se muestra hasta que decida si se comenta la imagen invertida |
 | `pupila` | `{ actual, objetivo, enMovimiento, cerrando, luzRelativa }`. `luzRelativa` = (Ø / Ø en interior)²: luz que entra respecto a una escena de interior, para dibujarla, sin cifras |
 | `vision` | `{ regimen: 'fotopica' \| 'mesopica' \| 'escotopica', pesoConos, pesoBastones, saturacion, agudeza }` |
-| `retina` | `{ zona, densidad: { conos, bastones }, mosaico: { fraccionConos, conos: { rojo, verde, azul } }, enFovea, sinBastones }` |
+| `retina` | `{ zona, densidad: { conos, bastones }, mosaico: { fraccionConos, conos: { rojo, verde, azul } }, enFovea, sinBastones, mapaActividad }`. `mapaActividad` = `mapaActividad(L)`: `{ muestras: [{ e, conos, bastones, total }] (0-12 mm, paso 0,05), resumen: { regimen, zonaActiva: 'centro' \| 'periferia' \| 'ambas', centroApagado } }`. Actividad = densidad × peso del régimen; zona activa si una duplica a la otra (centro ≤ 0,5 mm; periferia 3-8 mm) |
 | `adaptacion` | `{ t, conos, bastones, total, acelerada }` |
 
 Detalles:
@@ -95,3 +95,16 @@ Los textos de instrucción, ayuda y acierto los propone GPT con el vocabulario d
 ## 5. Fuera de este laboratorio
 
 Defectos y correcciones; persistencia, Phi y FCF (1.1.9); coroides. La imagen invertida y la analogía con la cámara están pendientes de Sergio: no aparecen en los apuntes.
+
+## `fisica.haz` · rayos desde el objeto (acomodación)
+
+`F.haz(d, A, Ø, { n = 7, angulo = 5 })`, también en `lab.getFisica().haz` con la distancia, la acomodación y la pupila del estado.
+
+- Objeto: flecha con la base en el eje a `d` mm (Infinity = lejos) y la punta vista a `angulo` grados sobre el eje. El tamaño angular fijo es una elección didáctica para que el haz oblicuo se vea a cualquier distancia.
+- `haces: [eje, punta]`, cada uno `{ id, origen: [z, y] | null, direccion: [dz, dy] | null (lejos), rayos: [{ puntos, retina }], bloqueados: [{ puntos }], centroRetina: [z, y], mancha }`.
+  - `rayos`: n rayos que pasan la pupila, repartidos entre los dos marginales. `puntos` = objeto, córnea anterior, córnea posterior, cristalino anterior, cristalino posterior, retina (mm, plano meridional z-y).
+  - `bloqueados`: algunos rayos que entran por la córnea y para el iris (terminan en el plano de la pupila).
+  - Lejos: `origen` es null y el primer punto está a z = −30 sobre la dirección de llegada; la vista lo prolonga hacia atrás.
+- Marcha paraxial (sin aberraciones), coherente con `enfoque()` y `desenfoque()`: con el objeto enfocado los rayos de la base se juntan en la retina; sin acomodar a 25 cm llegan separados (≈0,3 mm con pupila de 4 mm).
+- `invertida`: la punta cae por debajo del eje en la retina.
+- Distancias reales. Si la vista comprime la distancia del objeto para que quepa, dibuja el tramo exterior desde el objeto dibujado hasta `puntos[1]` y lo declara en «Modelo y límites». Dentro del ojo no se toca nada.
