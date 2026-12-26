@@ -27,12 +27,20 @@ export function geometriaRevolucion(p,{corte=false,segmentos=160}={}){
 }
 // Caras de sección: cada semiperfil se rellena en el plano y=0, sin
 // reconstruir ni alterar los radios del contrato.
-export function tapasCorte(p){
+// El cristalino tiene una sección continua: la unión de los dos
+// semiperfiles elimina el segmento artificial sobre el eje óptico.
+export function contornoSeccion(p){
  if(!p.perfil)return [];
- const geos=[];for(const signo of [-1,1]){
-  const forma=new T.Shape();for(let i=0;i<p.perfil.length;i++){const [r,z]=p.perfil[i];if(i)forma.lineTo(r*signo,z);else forma.moveTo(r*signo,z)}forma.closePath();
-  const g=new T.ShapeGeometry(forma);g.rotateX(Math.PI/2);g.translate(0,.001,0);geos.push(g)
- }return geos;
+ if(p.id==='cristalino'){
+  return [[...p.perfil,...p.perfil.slice(1,-1).reverse().map(([r,z])=>[-r,z])]];
+ }
+ return [-1,1].map(signo=>p.perfil.map(([r,z])=>[r*signo,z]));
+}
+export function tapasCorte(p){
+ return contornoSeccion(p).map(perfil=>{
+  const forma=new T.Shape();for(let i=0;i<perfil.length;i++){const [r,z]=perfil[i];if(i)forma.lineTo(r,z);else forma.moveTo(r,z)}forma.closePath();
+  const g=new T.ShapeGeometry(forma);g.rotateX(Math.PI/2);g.translate(0,.001,0);return g;
+ });
 }
 // Tubos combinados: fibras y vasos, sin miles de objetos individuales.
 export function tubos(trayectorias,radio,{lados=6,corte=false,radioEn=null}={}){
