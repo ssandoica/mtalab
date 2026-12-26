@@ -56,4 +56,5 @@ Tras aceptar la apariencia: controlador de laboratorio (API y eventos), pupila d
 - Despiece diagonal en aspectos estrechos; se gira todo el grupo, sin cambiar las posiciones ópticas.
 - Rendering bajo demanda. Sin bucle en reposo; invalida cámara, estado y redimensionado. DPR ≤1,5, resolución de transmisión 0,5. Geometría dinámica de 88 segmentos radiales; cuando solo cambia el diámetro de pupila se reconstruyen iris y pupila.
 - Instrumentación de maqueta: `window.__ojoMaqueta.getState()`, `getScreenPositions()` (centros en coordenadas clientX/clientY) y `getRenderCount()` para probar arrastre, tacto y reposo. También disponibles los dos últimos métodos en la API de la vista.
-- Pruebas actualizadas: física 2642; visual/geometría 2576. Materiales y textura de reflejos instanciados en Node con canvas. Pendiente comprobar la apariencia y el rendimiento WebGL real en Chromium, especialmente el cristalino y el encuadre móvil.
+- Pruebas actualizadas: física 2642; visual/geometría 2577. Materiales y textura de reflejos instanciados en Node con canvas. Pendiente comprobar la apariencia y el rendimiento WebGL real en Chromium, especialmente el cristalino y el encuadre móvil.
+- La posición del foco se clasifica por su distancia axial a la retina (±0,05 mm), independientemente de la pupila. La pupila modifica el diámetro de la mancha, no el punto focal.
