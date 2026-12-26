@@ -48,3 +48,12 @@ vista.desmontar();
 
 ## Siguiente
 Tras aceptar la apariencia: controlador de laboratorio (API y eventos), pupila dinámica (luminancia y tiempos de los apuntes), acomodación, retina microscópica y escena de visión variable, retos experimentales sin fórmulas. No introducir coroides, defectos ni imagen invertida como contenido evaluable sin confirmación de Sergio.
+
+## Revisión v2 (tras Chromium de Claude en b471276)
+- Corte: vítreo sin tapa y superficie casi transparente; cristalino con sección ámbar y borde. Fibras: únicamente las seis próximas al plano central (144 en el modelo completo), más finas.
+- Cristalino: transmisión 0,94 y reflejos de un entorno de estudio procedural, tono ámbar leve. Córnea exterior conserva el material original. Vítreo sin transmisión.
+- Desenfoque: `focoVisual(d,A,Ø)` deriva de `zImagen` y `desenfoque`; punto de foco, prolongación discontinua detrás de la retina y marca del diámetro de la mancha ×6 claramente rotulada. Los rayos reales siguen acabando en la retina. La marca no altera los cálculos.
+- Despiece diagonal en aspectos estrechos; se gira todo el grupo, sin cambiar las posiciones ópticas.
+- Rendering bajo demanda. Sin bucle en reposo; invalida cámara, estado y redimensionado. DPR ≤1,5, resolución de transmisión 0,5. Geometría dinámica de 88 segmentos radiales; cuando solo cambia el diámetro de pupila se reconstruyen iris y pupila.
+- Instrumentación de maqueta: `window.__ojoMaqueta.getState()`, `getScreenPositions()` (centros en coordenadas clientX/clientY) y `getRenderCount()` para probar arrastre, tacto y reposo. También disponibles los dos últimos métodos en la API de la vista.
+- Pruebas actualizadas: física 2642; visual/geometría 2576. Materiales y textura de reflejos instanciados en Node con canvas. Pendiente comprobar la apariencia y el rendimiento WebGL real en Chromium, especialmente el cristalino y el encuadre móvil.
