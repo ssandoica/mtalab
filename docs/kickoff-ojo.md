@@ -213,7 +213,7 @@ Córnea y esclerótica comparten exactamente la misma cara del limbo, sin hueco 
 
 - Centro z = 13,118. Esclerótica de R 12 (exterior) a R 11,399 (interior), espesor 0,6 (visual).
 - Retina de R 11,079 a 11,399, sin coroides. Su vértice (z = 24,197) coincide con el óptico.
-- Retina hasta 110° desde el polo (z ≈ 9,3; por confirmar).
+- Retina hasta 123° desde el polo (z ≈ 7,1), junto al músculo ciliar, para que en el corte no quede pared blanca a la vista.
 - Papila a 4 mm de arco de la fóvea, por el lado nasal (−X).
 
 ### Rayos: `trazar(rayo, A, Ø, { modo })`
