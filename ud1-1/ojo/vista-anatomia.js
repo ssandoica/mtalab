@@ -1,6 +1,6 @@
 import * as T from '../../ud2-2/comun3d/vendor/three-mtalab.js';
 import {piezas,trazar,ESQUEMA} from './fisica.js';
-import {IDS,PADRE,desplazamiento,geometriaRevolucion,tapasCorte,tubos,vasosEsclera,vasosRetina,fibrasEnCorte,focoVisual,anguloDespiece,AMPLIACION_MANCHA} from './geometria.js';
+import {IDS,PADRE,desplazamiento,geometriaRevolucion,tapasCorte,contornoSeccion,tubos,vasosEsclera,vasosRetina,fibrasEnCorte,focoVisual,anguloDespiece,AMPLIACION_MANCHA} from './geometria.js';
 import {crearMateriales} from './materiales.js';
 const dinamicas=new Set(['iris','pupila','cristalino','musculoCiliar','fibrasZonulares','humorVitreo']);
 const inicial={vista:'completo',despiece:.75,seleccion:null,aislada:false,extraidas:{},A:0,diametroPupila:4,rayos:false,distancia:Infinity,herramienta:'orbitar'};
@@ -38,8 +38,8 @@ export function crearVistaAnatomia(host,{onSeleccion=()=>{},onExtraer=()=>{}}={}
     mesh(g,geometriaRevolucion(p,{corte:cut,segmentos:dinamicas.has(id)?88:144}),material,id,id==='cornea'?3:id==='cristalino'?2:id==='humorVitreo'?1:0);
     // El vítreo no tiene tapa artificial: evita la banda frontal en el corte.
     if(cut&&id!=='humorVitreo')for(const geo of tapasCorte(p))mesh(g,geo,corte[id]||mats[id],id,id==='cristalino'?4:0);
-    if(cut&&id==='cristalino')for(const signo of [-1,1]){
-      const perfil=[...p.perfil,p.perfil[0]].map(([r,z])=>new T.Vector3(signo*r,.022,z));
+    if(cut&&id==='cristalino')for(const contorno of contornoSeccion(p)){
+      const perfil=[...contorno,contorno[0]].map(([r,z])=>new T.Vector3(r,.022,z));
       const borde=new T.Line(new T.BufferGeometry().setFromPoints(perfil),lenteBorde);borde.renderOrder=5;g.add(borde);
     }
     if(id==='esclerotica')mesh(g,tubos(vasosEsclera(),.028,{lados:5,corte:cut}),mats.vasoExterior,id);
