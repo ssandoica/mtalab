@@ -53,7 +53,7 @@ a{color:var(--accent)}button,input,select{font:inherit;color:inherit}button{curs
 .wrap{max-width:1440px}.labhead{margin-bottom:10px}.labhead h2{font-size:clamp(23px,3vw,30px)}
 #content .onda-guia{margin:0 0 10px}.onda-guia summary,.onda-modelo summary{cursor:pointer;font-weight:800}.onda-guia summary span{float:right;color:var(--accent);font-family:var(--mono)}.onda-guia .row{margin-top:9px}.onda-guia .feedback{margin:4px 0}.onda-guia select{max-width:100%}.onda-guia .reto-list{display:flex;flex-wrap:wrap;gap:6px;margin:9px 0}.onda-guia .reto-list button[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}.onda-guia .reto-list button[data-ok=true]{border-color:#69e6c6}.onda-modelo{margin:12px 0;color:var(--muted)}.onda-modelo li{margin:6px 0}.onda-practica{scroll-margin-top:85px}.onda-practica .step{margin:9px 0}.onda-practica h3{margin:0}.onda-practica .fields input{max-width:260px}.onda-practica .fields label{flex:0 1 270px}.onda-practica .feedback{margin:6px 0}.onda-practica .resolucion{margin-top:12px}.onda-practica .result{font-weight:700}.onda-actions{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.onda-guia [aria-invalid=true]{border-color:var(--bad)}
 @media(max-width:600px){.top .school{display:none}.onda-guia .reto-list button{font-size:12px;padding:6px 9px}.onda-practica .fields label{flex-basis:100%}.labhead h2{font-size:24px}.onda-guia summary span{float:none;margin-left:10px}}
-</style><link rel="stylesheet" href="ondas/ondas.css"><link rel="stylesheet" href="espectro/espectro.css"><link rel="stylesheet" href="propiedades/propiedades.css"><link rel="stylesheet" href="ojo/anatomia-ui.css"></head>
+</style><link rel="stylesheet" href="ondas/ondas.css"><link rel="stylesheet" href="espectro/espectro.css"><link rel="stylesheet" href="propiedades/propiedades.css"><link rel="stylesheet" href="ojo/anatomia-ui.css"><link rel="stylesheet" href="ojo/experiencias/experiencias.css"></head>
 <body><header class="top">
 <span class="brand">MTA<span>Lab</span><small>/ Medios técnicos</small></span>
 <a class="pill" href="../"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M3 11l9-7 9 7M5 10v10h14V10"/></svg>Inicio</a>
@@ -75,8 +75,9 @@ async function route(){
  const host=document.createElement('div');host.className='loading';host.textContent='Cargando…';$('content').append(host);
  try{
   if(id==='ojo'){
-   const m=await import('./ojo/anatomia-ui.js');if(key!==token)return;
-   host.className='';host.replaceChildren();const ctl=m.montar(host);window.__ojoMaqueta=ctl;cleanup=()=>{if(window.__ojoMaqueta===ctl)delete window.__ojoMaqueta;ctl.desmontar()};return;
+   // Laboratorio completo del ojo: anatomía (aprobada), acomodación, pupila y retina.
+   const m=await import('./ojo/experiencias/experiencias.js');if(key!==token)return;
+   host.className='ojo-alumnos';host.id='app';host.replaceChildren();const ctl=m.montar(host);window.__ojoLab=ctl;cleanup=()=>{if(window.__ojoLab===ctl)delete window.__ojoLab;ctl.desmontar();host.removeAttribute('id')};return;
   }
   if(id==='propiedades'&&tab==='difraccion'){
    const [m,r]=await Promise.all([import('./propiedades/difraccion/lab.js'),import('./propiedades/difraccion/retos-ui.js')]);if(key!==token)return;
