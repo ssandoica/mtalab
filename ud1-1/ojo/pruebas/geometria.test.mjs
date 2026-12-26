@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {piezas,GLOBO,acomodacionPara,ESQUEMA,desenfoque,zImagen} from '../fisica.js';
-import {IDS,DESPIECE,PADRE,desplazamiento,geometriaRevolucion,tapasCorte,tubos,vasosEsclera,vasosRetina,fibrasEnCorte,focoVisual,anguloDespiece,AMPLIACION_MANCHA} from '../geometria.js';
+import {IDS,DESPIECE,PADRE,desplazamiento,geometriaRevolucion,tapasCorte,contornoSeccion,tubos,vasosEsclera,vasosRetina,fibrasEnCorte,focoVisual,anguloDespiece,AMPLIACION_MANCHA} from '../geometria.js';
 let n=0;const ok=(v)=>{assert.ok(v);n++};
 function valida(g){const pos=g.attributes.position.array;ok(pos.length>0&&pos.length%3===0);ok(pos.every(Number.isFinite));ok(g.attributes.normal.array.every(Number.isFinite));if(g.index)ok(g.index.array.every(i=>i<pos.length/3));g.dispose()}
 for(const A of [0,.25,.5,.75,1])for(const D of [2,4,8]){
@@ -27,4 +27,12 @@ ok(focoVisual(250,0,4).tipo==='detras');ok(focoVisual(250,acomodacionPara(250).A
 ok(focoVisual(250,0,8).radioDibujo>focoVisual(250,0,2).radioDibujo);
 ok(focoVisual(1000,0,2).tipo==='detras'&&focoVisual(1000,0,8).tipo==='detras');
 ok(anguloDespiece(1.8)===0);ok(anguloDespiece(.8)>anguloDespiece(1.2));ok(anguloDespiece(.5)<=Math.PI*58/180);
+// La tapa del cristalino no tiene una unión dibujada sobre el eje.
+for(const a of [0,.25,.5,.75,1]){
+ const p=piezas(a).cristalino,[c]=contornoSeccion(p);
+ ok(contornoSeccion(p).length===1);ok(tapasCorte(p).length===1);
+ ok(c.some(pt=>pt[0]>0)&&c.some(pt=>pt[0]<0));
+ ok(c.filter(pt=>pt[0]===0).length===2);
+ ok(c.every((pt,i)=>pt[0]!==0||c[(i+1)%c.length][0]!==0));
+}
 console.log('ojo · mallas, cortes, vasos y despiece:',n,'comprobaciones correctas');
