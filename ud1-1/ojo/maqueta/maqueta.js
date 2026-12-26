@@ -1,6 +1,6 @@
 import {crearVistaAnatomia} from '../vista-anatomia.js';
-import {IDS,PADRE} from '../geometria.js';
-import {acomodacionPara,desenfoque} from '../fisica.js';
+import {IDS,PADRE,focoVisual} from '../geometria.js';
+import {acomodacionPara} from '../fisica.js';
 const $=s=>document.querySelector(s);
 const partes={
  cornea:['Córnea','La luz entra por esta superficie transparente y cambia de dirección.','#c2e6ee'],
@@ -18,7 +18,7 @@ const partes={
 let st={vista:'completo',despiece:.75,seleccion:null,aislada:false,extraidas:{},A:0,diametroPupila:4,distancia:Infinity,rayos:false,herramienta:'orbitar'};
 const lista=$('#lista');
 for(const id of IDS){const [nombre,,color]=partes[id],b=document.createElement('button');b.dataset.id=id;b.setAttribute('aria-pressed','false');const punto=document.createElement('span');punto.className='dot';punto.style.background=color;b.append(punto,document.createTextNode(nombre));b.onclick=()=>seleccionar(id);lista.append(b)}
-const vista=crearVistaAnatomia($('#ojo'),{onSeleccion:seleccionar,onExtraer:(id,mm)=>update({extraidas:{...st.extraidas,[id]:mm}})});
+const vista=crearVistaAnatomia($('#ojo'),{onSeleccion:seleccionar,onExtraer:(id,mm)=>update({extraidas:{...st.extraidas,[id]:mm},rayos:false})});
 function seleccionar(id){update({seleccion:id})}
 function update(cambio={}){
  st={...st,...cambio};vista.actualizar(st);
@@ -30,7 +30,8 @@ function update(cambio={}){
  $('#extraer').disabled=!info||!!PADRE[st.seleccion];$('#extraer').textContent=extraida?'Recolocar':'Extraer';$('#aislar').disabled=!info;$('#aislar').textContent=st.aislada?'Mostrar todas':'Aislar';
  $('#separacion-label').hidden=st.vista!=='despiece';$('#separacion').value=st.despiece;
  $('#arrastrar').setAttribute('aria-pressed',String(st.herramienta==='extraer'));$('#rayos').setAttribute('aria-pressed',String(st.rayos));$('#acomodacion').value=st.A;$('#diametro').value=st.diametroPupila;$('#diametro-lectura').value=st.diametroPupila.toFixed(1).replace('.',',')+' mm';$('#distancia').value=String(st.distancia);
- $('#enfoque').value=st.rayos?(desenfoque(st.distancia,st.A,st.diametroPupila)<.06?'La luz converge sobre la retina.':'Prueba a cambiar la acomodación y observa dónde convergen los rayos.'):'';
+ const f=focoVisual(st.distancia,st.A,st.diametroPupila);
+ $('#enfoque').value=st.rayos?({retina:'La luz converge sobre la retina.',detras:'La luz no llega a converger sobre la retina: su foco quedaría detrás.',delante:'La luz converge antes de llegar a la retina.'})[f.tipo]:'';
 }
 for(const b of document.querySelectorAll('[data-vista]'))b.onclick=()=>update({vista:b.dataset.vista,aislada:false,rayos:b.dataset.vista==='corte'&&st.rayos});
 $('#extraer').onclick=()=>{const id=st.seleccion;update({extraidas:{...st.extraidas,[id]:Math.abs(st.extraidas[id]||0)>.01?0:(['cornea','iris','cristalino'].includes(id)?-22:22)},aislada:false,rayos:false});vista.ajustarVista()};
@@ -44,5 +45,6 @@ $('#diametro').oninput=e=>update({diametroPupila:Number(e.target.value)});
 $('#distancia').onchange=e=>update({distancia:Number(e.target.value)});
 $('#rayos').onclick=()=>update(st.rayos?{rayos:false}:{vista:'corte',aislada:false,extraidas:{},rayos:true});
 $('#enfocar').onclick=()=>update({A:acomodacionPara(st.distancia).A});
-window.addEventListener('pagehide',e=>{if(!e.persisted) vista.desmontar()});
+window.__ojoMaqueta={getState:()=>({...st,extraidas:{...st.extraidas}}),getScreenPositions:vista.getScreenPositions,getRenderCount:vista.getRenderCount};
+window.addEventListener('pagehide',e=>{if(!e.persisted){vista.desmontar();delete window.__ojoMaqueta}});
 update();
