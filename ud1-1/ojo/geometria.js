@@ -82,7 +82,7 @@ export function fibrasEnCorte(puntos,franja=.72){
 export const AMPLIACION_MANCHA=6;
 export function focoVisual(distancia,A,diametro){
  const z=zImagen(distancia,A),mancha=desenfoque(distancia,A,diametro);
- const tipo=mancha<.06?'retina':z>ESQUEMA.axial?'detras':'delante';
+ const tipo=Math.abs(z-ESQUEMA.axial)<.05?'retina':z>ESQUEMA.axial?'detras':'delante';
  return {z,mancha,tipo,radioDibujo:mancha*AMPLIACION_MANCHA/2};
 }
 // Giro de la maqueta completa (no se modifica la geometría ni los ejes).
