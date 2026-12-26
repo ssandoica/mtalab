@@ -1,6 +1,13 @@
 import * as T from '../../../ud2-2/comun3d/vendor/three-mtalab.js';
 // Mosaico ilustrativo y estable: la mezcla de tipos procede exclusivamente de física.retina.mosaico.
 export const COLORES={rojo:0xe98b85,verde:0x91ce96,azul:0x83aeea,baston:0xd9cdb5};
+const INACTIVO=0x202428;
+// Codificación visual (no fotometría): el color de identificación solo aparece al responder.
+export function aspectoActividad(id,vision){
+ const peso=Math.max(0,Math.min(1,id==='baston'?vision.pesoBastones:vision.pesoConos));
+ const color=new T.Color(INACTIVO).lerp(new T.Color(COLORES[id]),peso);
+ return {peso,color:color.getHex(),emision:.68*peso};
+}
 function rng(seed){return()=>{seed=(Math.imul(seed,1664525)+1013904223)|0;return(seed>>>0)/4294967296}}
 export function poblacion(mosaico,n=168){
  const conos=Math.round(mosaico.fraccionConos*n),nAzul=Math.round(conos*mosaico.conos.azul),nRojo=Math.round((conos-nAzul)*mosaico.conos.rojo/(mosaico.conos.rojo+mosaico.conos.verde||1)),nVerde=conos-nAzul-nRojo;
@@ -26,7 +33,7 @@ export function crearMicroscopia(host){
  function redimensionar(){const {width,height}=host.getBoundingClientRect();if(!width||!height)return;cam.aspect=width/height;cam.updateProjectionMatrix();renderer.setSize(width,height,false);render()}
  const obs=new ResizeObserver(redimensionar);obs.observe(host);controles.addEventListener('change',render);
  function actualizar(f){const ids=poblacion(f.retina.mosaico),nueva=ids.join(',');if(nueva!==clave){clave=nueva;grupo.clear();const random=rng(876);for(let i=0;i<ids.length;i++){const id=ids[i],col=i%14,fila=Math.floor(i/14),m=new T.Mesh(geo[id==='baston'?'baston':'cono'],mats[id]);m.position.set((col-6.5)*.84+(fila%2?.18:-.18)+(random()-.5)*.12,0,(fila-5.5)*.78+(random()-.5)*.12);m.scale.y=.94+random()*.12;m.rotation.y=random()*Math.PI;m.rotation.z=(random()-.5)*.08;grupo.add(m)}}
- for(const [id,m] of Object.entries(mats))m.emissiveIntensity=.08+.64*(id==='baston'?f.vision.pesoBastones:f.vision.pesoConos);
+ for(const [id,m] of Object.entries(mats)){const a=aspectoActividad(id,f.vision);m.color.setHex(a.color);m.emissive.setHex(COLORES[id]);m.emissiveIntensity=a.emision;}
  render();}
- return {actualizar,redimensionar,ajustarVista(){cam.position.set(13,15,20);controles.target.set(0,.8,0);controles.update();render()},getRenderCount:()=>renders,desmontar(){activo=false;cancelAnimationFrame(frame);obs.disconnect();controles.dispose();Object.values(geo).forEach(g=>g.dispose());Object.values(mats).forEach(m=>m.dispose());base.geometry.dispose();base.material.dispose();renderer.dispose();canvas.remove()}};
+ return {actualizar,redimensionar,ajustarVista(){cam.position.set(13,15,20);controles.target.set(0,.8,0);controles.update();render()},getRenderCount:()=>renders,getActividad:()=>Object.fromEntries(Object.entries(mats).map(([id,m])=>[id,{color:m.color.getHex(),emision:m.emissiveIntensity}])),desmontar(){activo=false;cancelAnimationFrame(frame);obs.disconnect();controles.dispose();Object.values(geo).forEach(g=>g.dispose());Object.values(mats).forEach(m=>m.dispose());base.geometry.dispose();base.material.dispose();renderer.dispose();canvas.remove()}};
 }
