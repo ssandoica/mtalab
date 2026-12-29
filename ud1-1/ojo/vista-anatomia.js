@@ -3,7 +3,7 @@ import {piezas,trazar,ESQUEMA,GLOBO} from './fisica.js';
 import {IDS,PADRE,desplazamiento,geometriaRevolucion,tapasCorte,contornoSeccion,tubos,vasosEsclera,vasosRetina,fibrasEnCorte,focoVisual,anguloDespiece,AMPLIACION_MANCHA} from './geometria.js';
 import {crearMateriales} from './materiales.js';
 import {distanciaEncuadre,orientacionFrontal} from './encuadre.js';
-import {distanciaDibujo,puntosDibujo,hacesVisibles,LIMITES_ACOMODACION} from './experiencias/haz-visual.js';
+import {distanciaDibujo,puntosDibujo,hacesVisibles,LIMITES_ACOMODACION,LIMITES_ACOMODACION_COMPACTA} from './experiencias/haz-visual.js';
 const dinamicas=new Set(['iris','pupila','cristalino','musculoCiliar','fibrasZonulares','humorVitreo']);
 const inicial={vista:'completo',despiece:.75,seleccion:null,aislada:false,extraidas:{},A:0,diametroPupila:4,rayos:false,distancia:Infinity,herramienta:'orbitar'};
 const vector=a=>new T.Vector3(...a);
@@ -21,7 +21,7 @@ export function crearVistaAnatomia(host,{onSeleccion=()=>{},onExtraer=()=>{}}={}
  for(const [color,p,pot] of [[0xffe6ce,[-28,44,35],3.1],[0x9bd3ff,[26,22,-25],2.2],[0xffe6c8,[-25,-15,25],.65]]){const l=new T.DirectionalLight(color,pot);l.position.set(...p);escena.add(l)}
  const modelo=new T.Group();modelo.quaternion.setFromRotationMatrix(new T.Matrix4().set(0,0,1,0,1,0,0,0,0,1,0,0,0,0,0,1));const orientacionBase=modelo.quaternion.clone();escena.add(modelo);
  const grupos={};for(const id of IDS){const g=new T.Group();modelo.add(g);grupos[id]=g}
- const rayos=new T.Group(),referencia=new T.Group();modelo.add(rayos,referencia);
+ const rayos=new T.Group(),referencia=new T.Group();let ultimoHazCompacto=false;modelo.add(rayos,referencia);
  const zonaMarca=new T.Mesh(new T.RingGeometry(.19,.28,48),new T.MeshBasicMaterial({color:0xffe6aa,side:T.DoubleSide,depthTest:false,transparent:true,opacity:.95}));zonaMarca.renderOrder=14;zonaMarca.visible=false;modelo.add(zonaMarca);
  const {mats,corte,desmontar:limpiarMats}=crearMateriales();
  const papilaAmpliadaMat=new T.MeshStandardMaterial({color:0xf5c99b,emissive:0xc38f4f,emissiveIntensity:.13,roughness:.65,side:T.DoubleSide});
@@ -75,11 +75,14 @@ export function crearVistaAnatomia(host,{onSeleccion=()=>{},onExtraer=()=>{}}={}
    const l=new T.Line(new T.BufferGeometry().setFromPoints(pts),referenciaMat);l.computeLineDistances();l.renderOrder=14;referencia.add(l);
   }
  }
+ // La variante de pantalla estrecha solo afecta a la acomodación, no a Pupila.
+ const hazCompacto=()=>!!estado.mostrarReferencia&&window.matchMedia('(max-width:550px)').matches;
  function actualizarHaz(){
-  const h=estado.hazFisica,d=estado.distancia, f=estado.enfoqueFisica;
+  const h=estado.hazFisica,d=estado.distancia, f=estado.enfoqueFisica,compacta=hazCompacto();
+  ultimoHazCompacto=compacta;
   if(Number.isFinite(d)){
    // Flecha esquemática; su tamaño también es gráfico, no un dato óptico.
-   const z=-distanciaDibujo(d);
+   const z=-distanciaDibujo(d,compacta);
    const shape=new T.Shape();shape.moveTo(-.25,0);shape.lineTo(.25,0);shape.lineTo(.25,3.1);shape.lineTo(.85,3.1);shape.lineTo(0,4.2);shape.lineTo(-.85,3.1);shape.lineTo(-.25,3.1);shape.closePath();
    const geo=new T.ShapeGeometry(shape);const pos=geo.attributes.position;
    for(let i=0;i<pos.count;i++){const a=pos.getX(i),b=pos.getY(i);pos.setXYZ(i,b,.045,z+a)}geo.computeBoundingSphere();
@@ -87,7 +90,7 @@ export function crearVistaAnatomia(host,{onSeleccion=()=>{},onExtraer=()=>{}}={}
   }
   for(const haz of hacesVisibles(h,estado.mostrarPunta)){
    for(const [lista,bloqueado] of [[haz.rayos,false],[haz.bloqueados,true]])for(const r of lista){
-    const pts=puntosDibujo(r,haz,d);if(pts.length<2)continue;
+    const pts=puntosDibujo(r,haz,d,compacta);if(pts.length<2)continue;
     const line=new T.Line(new T.BufferGeometry().setFromPoints(pts.map(([z,y])=>new T.Vector3(y,.025,z))),bloqueado?rayBloqueadoMat:haz.id==='punta'?puntaMat:rayMat);line.renderOrder=10;rayos.add(line);
     if(!bloqueado&&r.retina){
      const [z,y]=r.retina;
@@ -137,10 +140,12 @@ export function crearVistaAnatomia(host,{onSeleccion=()=>{},onExtraer=()=>{}}={}
   if(estado.vista==='despiece'&&!estado.aislada)modelo.quaternion.premultiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),anguloDespiece(cam.aspect)));
  }
  function ajustarVista(){
+  const movilAc=estado.encuadre==='acomodacion'&&hazCompacto(),fov=movilAc?18:35;if(cam.fov!==fov){cam.fov=fov;cam.updateProjectionMatrix()}
   orientacion();if(estado.retinaAmpliada){enfocarRetina();return;}if(estado.encuadre==='pupila'){enfocarPupila();return;}if(estado.encuadre==='ciliar'){enfocarCiliar();return;}modelo.updateMatrixWorld(true);
   if(estado.encuadre==='acomodacion'){
-   const caja=new T.Box3(vector(LIMITES_ACOMODACION.min),vector(LIMITES_ACOMODACION.max)).applyMatrix4(modelo.matrixWorld);
-   aplicarEncuadre(caja,vector([0,0,1]),.94);return;
+   const limites=movilAc?LIMITES_ACOMODACION_COMPACTA:LIMITES_ACOMODACION;
+   const caja=new T.Box3(vector(limites.min),vector(limites.max)).applyMatrix4(modelo.matrixWorld);
+   aplicarEncuadre(caja,vector([0,0,1]),movilAc?.96:.94);return;
   }
   const box=new T.Box3();
   for(const id of IDS)if(grupos[id].visible&&grupos[id].children.length)box.expandByObject(grupos[id]);
@@ -169,7 +174,7 @@ export function crearVistaAnatomia(host,{onSeleccion=()=>{},onExtraer=()=>{}}={}
   if(!anterior||anterior.vista!==estado.vista||anterior.aislada!==estado.aislada||(estado.aislada&&estado.seleccion!==anterior.seleccion)||anterior.despiece!==estado.despiece||anterior.retinaAmpliada!==estado.retinaAmpliada||anterior.encuadre!==estado.encuadre||anterior.rayos!==estado.rayos||(estado.hazFisica&&estado.encuadre!=='acomodacion'&&anterior.distancia!==estado.distancia))ajustarVista();
   anterior={...estado};solicitarRender();
  }
- const resize=()=>{const r=host.getBoundingClientRect();if(!r.width||!r.height)return;cam.aspect=r.width/r.height;cam.updateProjectionMatrix();renderer.setSize(r.width,r.height,false);ajustarVista()};
+ const resize=()=>{const r=host.getBoundingClientRect();if(!r.width||!r.height)return;cam.aspect=r.width/r.height;cam.updateProjectionMatrix();renderer.setSize(r.width,r.height,false);if(estado.hazFisica&&estado.mostrarReferencia&&ultimoHazCompacto!==hazCompacto())actualizarRayos();ajustarVista()};
  const obs=new ResizeObserver(resize);obs.observe(host);
  const picker=new T.Raycaster();
  function hit(e){
