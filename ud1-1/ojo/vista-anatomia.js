@@ -3,7 +3,7 @@ import {piezas,trazar,ESQUEMA,GLOBO} from './fisica.js';
 import {IDS,PADRE,desplazamiento,geometriaRevolucion,tapasCorte,contornoSeccion,tubos,vasosEsclera,vasosRetina,fibrasEnCorte,focoVisual,anguloDespiece,AMPLIACION_MANCHA} from './geometria.js';
 import {crearMateriales} from './materiales.js';
 import {distanciaEncuadre,orientacionFrontal} from './encuadre.js';
-import {distanciaDibujo,puntosDibujo,hacesVisibles} from './experiencias/haz-visual.js';
+import {distanciaDibujo,puntosDibujo,hacesVisibles,LIMITES_ACOMODACION} from './experiencias/haz-visual.js';
 const dinamicas=new Set(['iris','pupila','cristalino','musculoCiliar','fibrasZonulares','humorVitreo']);
 const inicial={vista:'completo',despiece:.75,seleccion:null,aislada:false,extraidas:{},A:0,diametroPupila:4,rayos:false,distancia:Infinity,herramienta:'orbitar'};
 const vector=a=>new T.Vector3(...a);
@@ -34,7 +34,7 @@ export function crearVistaAnatomia(host,{onSeleccion=()=>{},onExtraer=()=>{}}={}
  const rayFinalMat=new T.MeshBasicMaterial({color:0x6af4fa,depthTest:false,transparent:true});
  const objetoMat=new T.MeshBasicMaterial({color:0xffb965,depthTest:false});
  const puntaMat=new T.LineBasicMaterial({color:0xf8cb80,transparent:true,opacity:.88,depthTest:false});
- const referenciaMat=new T.LineDashedMaterial({color:0xf5ebca,dashSize:.14,gapSize:.10,depthTest:false,transparent:true,opacity:.95});
+ const referenciaMat=new T.LineDashedMaterial({color:0x7be9f5,dashSize:.22,gapSize:.13,depthTest:false,transparent:true,opacity:.95});
  const rayBloqueadoMat=new T.LineBasicMaterial({color:0x90c8ce,transparent:true,opacity:.38,depthTest:false});
  const clear=g=>{for(const o of [...g.children]){o.traverse(m=>m.geometry?.dispose());g.remove(o)}};
  function mesh(g,geo,mat,id,orden=0){const m=new T.Mesh(geo,mat);m.userData.id=id;m.renderOrder=orden;g.add(m);return m}
@@ -101,7 +101,7 @@ export function crearVistaAnatomia(host,{onSeleccion=()=>{},onExtraer=()=>{}}={}
   }
   if(f?.posicion!=='sobre'&&Number.isFinite(f?.zFoco)){const foco=new T.Mesh(new T.SphereGeometry(.10,10,8),focoMat);foco.position.set(0,.065,f.zFoco);foco.renderOrder=12;rayos.add(foco);}
   leyenda.textContent=(d===Infinity?'Objeto lejano · rayos paralelos':'Flecha: objeto · distancia comprimida')+' · '+(f?.posicion==='detras'?'Foco detrás de la retina':f?.posicion==='delante'?'Foco delante de la retina':'Enfoque sobre la retina');
-  leyenda.hidden=false;
+  leyenda.hidden=!!estado.mostrarReferencia; // En Acomodación, leyenda exterior al lienzo.
  }
  function actualizarRayos(){
   clear(rayos);leyenda.hidden=true;if(!estado.rayos||estado.aislada||estado.vista!=='corte'||Object.values(estado.extraidas).some(x=>Math.abs(x)>.01))return;
@@ -137,7 +137,12 @@ export function crearVistaAnatomia(host,{onSeleccion=()=>{},onExtraer=()=>{}}={}
   if(estado.vista==='despiece'&&!estado.aislada)modelo.quaternion.premultiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),anguloDespiece(cam.aspect)));
  }
  function ajustarVista(){
-  orientacion();if(estado.retinaAmpliada){enfocarRetina();return;}if(estado.encuadre==='pupila'){enfocarPupila();return;}if(estado.encuadre==='ciliar'){enfocarCiliar();return;}modelo.updateMatrixWorld(true);const box=new T.Box3();
+  orientacion();if(estado.retinaAmpliada){enfocarRetina();return;}if(estado.encuadre==='pupila'){enfocarPupila();return;}if(estado.encuadre==='ciliar'){enfocarCiliar();return;}modelo.updateMatrixWorld(true);
+  if(estado.encuadre==='acomodacion'){
+   const caja=new T.Box3(vector(LIMITES_ACOMODACION.min),vector(LIMITES_ACOMODACION.max)).applyMatrix4(modelo.matrixWorld);
+   aplicarEncuadre(caja,vector([0,0,1]),.94);return;
+  }
+  const box=new T.Box3();
   for(const id of IDS)if(grupos[id].visible&&grupos[id].children.length)box.expandByObject(grupos[id]);
   if(rayos.children.length)box.expandByObject(rayos);
   if(box.isEmpty())return;
@@ -161,7 +166,7 @@ export function crearVistaAnatomia(host,{onSeleccion=()=>{},onExtraer=()=>{}}={}
   if(zonaMarca.visible){const a=zona/GLOBO.retinaR,dir=new T.Vector3(Math.sin(a),0,Math.cos(a));zonaMarca.position.copy(dir).multiplyScalar(GLOBO.retinaR-.08);zonaMarca.position.z+=GLOBO.centro+grupos.retina.position.z;zonaMarca.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),dir);}
   if(!anterior||dif||anterior.mostrarReferencia!==estado.mostrarReferencia||anterior.vista!==estado.vista||anterior.aislada!==estado.aislada)actualizarReferencia();
   if(!anterior||dif||anterior.mostrarPunta!==estado.mostrarPunta||!!anterior.hazFisica!==!!estado.hazFisica||anterior.luzRelativa!==estado.luzRelativa||anterior.rayos!==estado.rayos||anterior.vista!==estado.vista||anterior.aislada!==estado.aislada||anterior.distancia!==estado.distancia||anterior.extraidas!==estado.extraidas)actualizarRayos();
-  if(!anterior||anterior.vista!==estado.vista||anterior.aislada!==estado.aislada||(estado.aislada&&estado.seleccion!==anterior.seleccion)||anterior.despiece!==estado.despiece||anterior.retinaAmpliada!==estado.retinaAmpliada||anterior.encuadre!==estado.encuadre||anterior.rayos!==estado.rayos||(estado.hazFisica&&anterior.distancia!==estado.distancia))ajustarVista();
+  if(!anterior||anterior.vista!==estado.vista||anterior.aislada!==estado.aislada||(estado.aislada&&estado.seleccion!==anterior.seleccion)||anterior.despiece!==estado.despiece||anterior.retinaAmpliada!==estado.retinaAmpliada||anterior.encuadre!==estado.encuadre||anterior.rayos!==estado.rayos||(estado.hazFisica&&estado.encuadre!=='acomodacion'&&anterior.distancia!==estado.distancia))ajustarVista();
   anterior={...estado};solicitarRender();
  }
  const resize=()=>{const r=host.getBoundingClientRect();if(!r.width||!r.height)return;cam.aspect=r.width/r.height;cam.updateProjectionMatrix();renderer.setSize(r.width,r.height,false);ajustarVista()};
@@ -212,5 +217,6 @@ export function crearVistaAnatomia(host,{onSeleccion=()=>{},onExtraer=()=>{}}={}
  }
  return {actualizar,ajustarVista,enfocarRetina,enfocarCiliar,enfocarPupila,redimensionar:resize,getScreenPositions,getRetinaPositions,getCamara,getRenderCount:()=>renderizados,desmontar(){activo=false;cancelAnimationFrame(frame);obs.disconnect();controls.dispose();for(const g of Object.values(grupos))clear(g);clear(rayos);clear(referencia);limpiarMats();zonaMarca.geometry.dispose();zonaMarca.material.dispose();papilaAmpliadaMat.dispose();for(const m of [selectionMat,rayMat,rayFinalMat,rayBloqueadoMat,lenteBorde,extrapoladoMat,focoMat,manchaMat,objetoMat,puntaMat,referenciaMat])m.dispose();renderer.dispose();leyenda.remove();canvas.remove()}};
 }
+
 
 

@@ -79,3 +79,33 @@
 #panel-acomodacion .detalle-optico #lente-detalle{max-width:330px}
 #panel-acomodacion .detalle-optico #mancha-detalle{max-width:330px}
 .retina-photo[data-mirada-abajo=true] .retina-gaze span,.retina-photo[data-mirada-abajo=true] .retina-periferia span{top:auto;bottom:19px}
+
+
+/* Acomodación: encabezado y leyenda fuera del visor óptico. Altura de
+   encabezado fija para que cambiar la distancia no dispare ResizeObserver. */
+.lab-grid[data-experiencia=acomodacion] .lab-stage {
+ display:grid;grid-template-columns:minmax(0,1fr) auto;
+ grid-template-rows:48px minmax(0,1fr);height:clamp(370px,54vh,600px)
+}
+.lab-grid[data-experiencia=acomodacion] .lab-stage>.viewport {
+ position:relative;inset:auto;grid-column:1/-1;grid-row:2;min-height:0;min-width:0;width:100%;height:100%
+}
+.lab-grid[data-experiencia=acomodacion] .stage-tag {
+ position:static;grid-column:1;grid-row:1;align-self:center;max-width:none;padding:7px 12px;line-height:1.35
+}
+.lab-grid[data-experiencia=acomodacion] .reset-view {
+ position:static;grid-column:2;grid-row:1;align-self:center;margin:0 10px 0 4px;white-space:nowrap;font-size:12px
+}
+.leyenda-acomodacion {
+ display:flex;flex-wrap:wrap;gap:6px 12px;padding:9px 12px;border-top:1px solid var(--line);font-size:11px;color:#c3d4dd;line-height:1.4
+}
+.leyenda-acomodacion span {display:inline-flex;gap:5px;align-items:center}
+.leyenda-acomodacion i {display:inline-block;width:16px;height:2px;background:#6af4fa;border-radius:1px}
+.leyenda-acomodacion i.rayo-bloqueado {background:#527580}
+.ref-relajado {border-top:3px dashed #7be9f5}
+@media(max-width:850px) {
+ .lab-grid[data-experiencia=acomodacion] .lab-stage {height:clamp(355px,98vw,470px);grid-template-rows:50px minmax(0,1fr)}
+ .lab-grid[data-experiencia=acomodacion] .stage-tag {padding:6px 9px;font-size:11px}
+ .lab-grid[data-experiencia=acomodacion] .reset-view {margin-right:8px;padding:7px 8px;font-size:11px}
+ .leyenda-acomodacion {padding:8px 10px;gap:5px 9px}
+}

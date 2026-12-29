@@ -5,14 +5,17 @@ import {hacesVisibles} from './haz-visual.js';
 export const HTML_DETALLE=`<section class="acomodacion-detalles" id="acomodacion-detalles" hidden aria-label="Detalles ampliados del enfoque">
  <article class="detalle-optico"><div class="detalle-titulo"><h3>Cristalino y músculo ciliar</h3><span id="zoom-lente" class="small">Detalle ampliado</span></div>
  <canvas id="lente-detalle" width="360" height="300" role="img" aria-label="Corte ampliado del cristalino, fibras y ciliar, con contorno relajado"></canvas>
- <div class="small" id="grosor-lente"></div><div class="legend detalle-leyenda"><span><i style="background:#d7c3a3"></i>Cristalino actual</span><span><i class="ref-relajado"></i>Relajado (referencia)</span><span><i style="background:#b96c57"></i>Músculo ciliar</span><span><i style="background:#f0d195"></i>Fibras</span></div></article>
+ <div class="small" id="grosor-lente"></div><div class="legend detalle-leyenda"><span><i style="background:#d7c3a3"></i>Cristalino actual</span><span><i class="ref-relajado"></i>Relajado (referencia)</span><span><i style="background:#f5ae67"></i>Zona de cambio</span><span><i style="background:#b96c57"></i>Músculo ciliar</span><span><i style="background:#f0d195"></i>Fibras</span></div></article>
  <article class="detalle-optico"><div class="detalle-titulo"><h3>Mancha en la retina</h3><span class="small">Ampliación fija · escala 0,5 mm</span></div>
  <canvas id="mancha-detalle" width="440" height="250" role="img" aria-label="Diámetro meridional de la mancha en la retina"></canvas><p class="small" id="mancha-estado" role="status"></p></article>
  </section>`;
 const fondo='#101923',ref=piezas(0,4);
-function poligono(ctx,perfil,map,relleno,borde,discontinuo=false){
- if(!perfil.length)return;ctx.beginPath();for(let i=0;i<perfil.length;i++){const [x,y]=map(perfil[i]);i?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.closePath();
- if(relleno){ctx.fillStyle=relleno;ctx.fill()}if(borde){ctx.strokeStyle=borde;ctx.lineWidth=1.8;ctx.setLineDash(discontinuo?[5,4]:[]);ctx.stroke();ctx.setLineDash([])}
+function subtrazo(ctx,perfil,map){
+ if(!perfil.length)return;for(let i=0;i<perfil.length;i++){const [x,y]=map(perfil[i]);i?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.closePath();
+}
+function poligono(ctx,perfil,map,relleno,borde,discontinuo=false,grosor=1.8){
+ if(!perfil.length)return;ctx.beginPath();subtrazo(ctx,perfil,map);
+ if(relleno){ctx.fillStyle=relleno;ctx.fill()}if(borde){ctx.strokeStyle=borde;ctx.lineWidth=grosor;ctx.setLineDash(discontinuo?[6,4]:[]);ctx.stroke();ctx.setLineDash([])}
 }
 function lente(canvas,p,zoom){
  const ctx=canvas.getContext('2d');if(!ctx)return;
@@ -28,15 +31,21 @@ function lente(canvas,p,zoom){
   ctx.beginPath();fibra.forEach(([r,,z],i)=>{const [x,y]=map([r,z]);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.strokeStyle='#f0d195';ctx.lineWidth=2;ctx.stroke();
  }
  const grad=ctx.createLinearGradient(w*.35,0,w*.65,0);grad.addColorStop(0,'#e1ba8c80');grad.addColorStop(.5,'#c7e5dfae');grad.addColorStop(1,'#e4c49c90');
- for(const perfil of contornoSeccion(p.cristalino))poligono(ctx,perfil,map,grad,'#f1d7ad');
- for(const perfil of contornoSeccion(ref.cristalino))poligono(ctx,perfil,map,null,'#fff5d5',true);
+ const actual=contornoSeccion(p.cristalino),relajado=contornoSeccion(ref.cristalino);
+ for(const perfil of actual)poligono(ctx,perfil,map,grad,null);
+ // La regla par-impar colorea EXACTAMENTE la diferencia simétrica entre ambos
+ // contornos reales: ninguna coordenada del cristalino se desplaza ni exagera.
+ ctx.beginPath();for(const perfil of [...actual,...relajado])subtrazo(ctx,perfil,map);
+ ctx.fillStyle='#f5ae67bd';ctx.fill('evenodd');
+ for(const perfil of actual)poligono(ctx,perfil,map,null,'#ffe0ae',false,2.4);
+ for(const perfil of relajado)poligono(ctx,perfil,map,null,'#7be9f5',true,3.2);
  // Escala de geometría, sin depender de las dimensiones físicas de pantalla.
  ctx.lineWidth=2;ctx.strokeStyle='#abd2d3';ctx.beginPath();ctx.moveTo(16,h-16);ctx.lineTo(16+2*escala,h-16);ctx.stroke();
  ctx.fillStyle='#bdced2';ctx.font='12px system-ui';ctx.fillText('2 mm',16,h-22);
 }
 export function diameterText(d){
  if(!Number.isFinite(d))return 'Sin rayos que lleguen a la retina';
- return d<.01?'Menos de 0,01 mm':d.toFixed(2).replace('.',',')+' mm';
+ return d<.001?'Menos de 0,001 mm':d.toFixed(d<.1?3:2).replace('.',',')+' mm';
 }
 function manchas(canvas,haz,punta){
  const ctx=canvas.getContext('2d');if(!ctx)return;
@@ -69,3 +78,4 @@ export function crearDetalleAcomodacion(host){
   $('#mancha-estado').textContent=f.enfoque.posicion==='sobre'?'Los rayos convergen sobre la retina.':f.enfoque.posicion==='detras'?'Los rayos aún no se han juntado al llegar a la retina.':'Los rayos se han cruzado antes de llegar a la retina.';
  }};
 }
+

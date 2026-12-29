@@ -1,7 +1,9 @@
+import {GLOBO,piezas,enfoque} from '../fisica.js';
+
 // Transformación exclusivamente gráfica del tramo exterior del haz.
 // Dentro del ojo no se cambia ninguna coordenada del motor.
 export function distanciaDibujo(d){
- return d===Infinity?28:12+16*Math.log(d/100)/Math.log(6000/100);
+ return d===Infinity?45:8+33*Math.log(d/100)/Math.log(6000/100);
 }
 export function origenDibujo(haz, d){
  if(!haz.origen)return null;
@@ -18,3 +20,15 @@ export function puntosDibujo(rayo,haz,d){
 export function hacesVisibles(haz, mostrarPunta=false){
  return haz.haces.filter(h=>h.id==='eje'||mostrarPunta);
 }
+
+
+// Volumen fijo en coordenadas anatómicas [radial, profundidad, eje óptico].
+// Incluye todo el recorrido visual del objeto, el globo, el nervio y el foco
+// más retrasado del selector (10 cm sin acomodar), con margen. No cambia con A, d ni Ø.
+const nervio=piezas(0,4).nervioOptico;
+const radial=GLOBO.escleraExt+1;
+const final=Math.max(GLOBO.polo,...nervio.puntos.map(p=>p[2]+nervio.radio),enfoque(100,0,4).zFoco)+1;
+export const LIMITES_ACOMODACION=Object.freeze({
+ min:Object.freeze([-radial,-radial,-distanciaDibujo(Infinity)-1]),
+ max:Object.freeze([radial,radial,final])
+});
