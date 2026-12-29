@@ -3,7 +3,7 @@ import * as T from '../../../ud2-2/comun3d/vendor/three-mtalab.js';
 import {distanciaEncuadre} from '../encuadre.js';
 import {haz,piezas,mapaActividad,enfoque} from '../fisica.js';
 import {ESCENAS_LUZ,DISTANCIAS,crearLaboratorio} from '../lab.js';
-import {puntosDibujo,distanciaDibujo,hacesVisibles,origenDibujo,LIMITES_ACOMODACION} from '../experiencias/haz-visual.js';
+import {puntosDibujo,distanciaDibujo,hacesVisibles,origenDibujo,LIMITES_ACOMODACION,LIMITES_ACOMODACION_COMPACTA} from '../experiencias/haz-visual.js';
 import {ZONAS_TIRA,celdasZona} from '../experiencias/retina-actividad.js';
 import {diameterText} from '../experiencias/acomodacion-detalle.js';
 let n=0;const ok=v=>{assert.ok(v);n++};
@@ -41,6 +41,32 @@ for(const [w,h] of [[320,332],[700,440]]){
     for(const [z,y] of puntosDibujo(r,g,distancia)){
      const local=new T.Vector3(y,.025,z);ok(cajaLocal.containsPoint(local));
      const p=local.applyMatrix4(orientation).project(cam);ok(Math.abs(p.x)<.95&&Math.abs(p.y)<.95);
+    }
+   }
+  }
+ }
+}
+// Variante compacta: conserva los mismos puntos físicos y la cámara fija.
+ok(distanciaDibujo(100,true)===5&&distanciaDibujo(6000,true)===22&&distanciaDibujo(Infinity,true)===25);
+for(let i=0;i<DISTANCIAS.length-1;i++)ok(distanciaDibujo(DISTANCIAS[i],true)>distanciaDibujo(DISTANCIAS[i+1],true));
+const localCompacta=new T.Box3(new T.Vector3(...LIMITES_ACOMODACION_COMPACTA.min),new T.Vector3(...LIMITES_ACOMODACION_COMPACTA.max));
+const compacta=localCompacta.clone().applyMatrix4(orientation),centroCompacto=compacta.getCenter(new T.Vector3());
+for(const [w,h] of [[300,195],[340,223],[480,280]]){
+ const cam=new T.PerspectiveCamera(18,w/h,.05,500),d=distanciaEncuadre(compacta,centroCompacto,dir,w/h,18,.96);
+ cam.position.copy(centroCompacto).addScaledVector(dir,d);cam.lookAt(centroCompacto);cam.updateMatrixWorld(true);
+ let anterior=-Infinity;
+ for(const distancia of DISTANCIAS){
+  const punto=new T.Vector3(0,.045,-distanciaDibujo(distancia,true)).applyMatrix4(orientation).project(cam);
+  const x=(punto.x+1)*w/2;ok(Math.abs(punto.x)<.96);if(Number.isFinite(anterior))ok(x-anterior>5);anterior=x;
+  for(const A of [0,.5,1]) for(const D of [2,4,8]){
+   const h=haz(distancia,A,D);
+   ok(localCompacta.containsPoint(new T.Vector3(0,0,enfoque(distancia,A,D).zFoco)));
+   for(const g of h.haces) for(const r of [...g.rayos,...g.bloqueados]){
+    const pts=puntosDibujo(r,g,distancia,true);
+    assert.deepEqual(pts.slice(1),r.puntos.slice(1));n++;
+    for(const [z,y] of pts){
+     const local=new T.Vector3(y,.025,z);ok(localCompacta.containsPoint(local));
+     const p=local.applyMatrix4(orientation).project(cam);ok(Math.abs(p.x)<.97&&Math.abs(p.y)<.97);
     }
    }
   }

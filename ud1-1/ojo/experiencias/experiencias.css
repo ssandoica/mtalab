@@ -109,3 +109,11 @@
  .lab-grid[data-experiencia=acomodacion] .reset-view {margin-right:8px;padding:7px 8px;font-size:11px}
  .leyenda-acomodacion {padding:8px 10px;gap:5px 9px}
 }
+
+/* Variante móvil de revisión: menos vacío alrededor del banco óptico.
+   El detalle ciliar manual y la versión de escritorio no se modifican. */
+@media(max-width:550px) {
+ .lab-grid[data-experiencia=acomodacion] .lab-stage[data-encuadre=acomodacion] {
+  height:clamp(245px,70vw,330px)
+ }
+}
